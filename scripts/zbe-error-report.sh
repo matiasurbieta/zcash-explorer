@@ -6,6 +6,9 @@
 # cron surfaces it. Set KUMA_PUSH_URL to also report up/down to Uptime Kuma.
 #
 # Usage: zbe-error-report.sh [hours]   (default 24)
+#        zbe-error-report.sh --tip mainnet [testnet]
+#   --tip only checks the chain tip of the listed networks and pushes the
+#   result to Kuma; meant for a */5 cron so a dead node pages within minutes.
 set -uo pipefail
 
 HOURS="${1:-24}"
@@ -47,10 +50,11 @@ tip_age() {   # port -> seconds since the tip block was mined, or "?"
 }
 
 check_tip() {
-  local label="$1" port="$2" max="$3" age
+  local label="$1" port="$2" max="$3" required="${4:-}" age
   # Not every host runs both networks; a closed port means "not deployed here",
-  # which is not something to alert about every morning.
-  if ! timeout 3 bash -c "</dev/tcp/127.0.0.1/$port" 2>/dev/null; then
+  # which is not something to alert about every morning. Networks named on the
+  # command line (--tip) are expected, so there a closed port is an outage.
+  if [ -z "$required" ] && ! timeout 3 bash -c "</dev/tcp/127.0.0.1/$port" 2>/dev/null; then
     echo "$label: sin nodo en :$port (omitido)"
     return
   fi
@@ -63,6 +67,29 @@ check_tip() {
     [ "$age" -gt "$max" ] && alert "$label: cadena detenida hace $((age / 60)) min (max $((max / 60)))"
   fi
 }
+
+push_kuma() {
+  [ -n "$KUMA_PUSH_URL" ] || return 0
+  if [ ${#ALERTS[@]} -eq 0 ]; then
+    curl -m 10 -sS "${KUMA_PUSH_URL}&status=up&msg=OK" >/dev/null
+  else
+    curl -m 10 -sS -G --data-urlencode "msg=${ALERTS[0]}" "${KUMA_PUSH_URL}&status=down" >/dev/null
+  fi
+}
+
+if [ "$HOURS" = "--tip" ]; then
+  shift
+  for net in "$@"; do
+    case "$net" in
+      mainnet) check_tip mainnet 8232 "$MAINNET_TIP_AGE_MAX" required ;;
+      testnet) check_tip testnet 18232 "$TESTNET_TIP_AGE_MAX" required ;;
+      *) alert "red desconocida: $net" ;;
+    esac
+  done
+  push_kuma
+  [ ${#ALERTS[@]} -eq 0 ]
+  exit
+fi
 
 REPORT=$(mktemp)
 
@@ -155,12 +182,6 @@ rm -f "$REPORT"
 # Keep the report log from becoming the next runaway log.
 tail -c 5242880 "$REPORT_LOG" > "${REPORT_LOG}.tmp" && mv "${REPORT_LOG}.tmp" "$REPORT_LOG"
 
-if [ -n "$KUMA_PUSH_URL" ]; then
-  if [ ${#ALERTS[@]} -eq 0 ]; then
-    curl -m 10 -sS "${KUMA_PUSH_URL}&status=up&msg=OK" >/dev/null
-  else
-    curl -m 10 -sS --data-urlencode "msg=${ALERTS[0]}" "${KUMA_PUSH_URL}&status=down" >/dev/null
-  fi
-fi
+push_kuma
 
 [ ${#ALERTS[@]} -eq 0 ]
