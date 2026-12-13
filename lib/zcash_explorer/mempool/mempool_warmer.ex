@@ -23,6 +23,7 @@ defmodule ZcashExplorer.Mempool.MempoolWarmer do
 
   defp handle_result({:ok, raw_mempool}) do
     mempool_info = Enum.map(raw_mempool, fn {k, v} -> %{"txid" => k, "info" => v} end)
+    Phoenix.PubSub.broadcast(ZcashExplorer.PubSub, "mempool", {:raw_mempool, mempool_info})
     {:ok, [{"raw_mempool", mempool_info}]}
   end
 end

@@ -30,10 +30,11 @@ defmodule ZcashExplorer.Application do
       },
       {
         Cachex,
-        # Raw transactions are cached here by transaction_controller; their `hex`
-        # field runs to tens of KB, so without a bound the cache grew until the
-        # OOM killer took the node down. 10k entries caps it at a few hundred MB;
-        # the warmers rewrite their keys every 15s so LRW never evicts them.
+        # Funding-transaction outputs (Transactions.Prevouts) and /blocks listings
+        # pile up here. Raw transactions with their `hex` used to be cached too and
+        # grew the cache until the OOM killer took the node down, so it stays
+        # bounded: 10k entries, and the warmers rewrite their keys every 15s so
+        # LRW never evicts them.
         name: :app_cache,
         limit: limit(size: 10_000, policy: Cachex.Policy.LRW, reclaim: 0.1),
         expiration: expiration(default: :timer.hours(1), interval: :timer.minutes(5)),
@@ -41,8 +42,7 @@ defmodule ZcashExplorer.Application do
           warmer(module: ZcashExplorer.Metrics.MetricsWarmer, state: {}),
           warmer(module: ZcashExplorer.Metrics.MempoolInfoWarmer, state: {}),
           warmer(module: ZcashExplorer.Metrics.NetworkSolpsWarmer, state: {}),
-          warmer(module: ZcashExplorer.Blocks.BlockWarmer, state: {}),
-          warmer(module: ZcashExplorer.Transactions.TransactionWarmer, state: {}),
+          warmer(module: ZcashExplorer.Blocks.RecentBlocks, state: {}),
           warmer(module: ZcashExplorer.Mempool.MempoolWarmer, state: {}),
           warmer(module: ZcashExplorer.Nodes.NodeWarmer, state: {}),
           warmer(module: ZcashExplorer.Metrics.InfoWarmer, state: {})

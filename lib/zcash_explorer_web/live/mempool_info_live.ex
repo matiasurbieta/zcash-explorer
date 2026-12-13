@@ -12,7 +12,7 @@ defmodule ZcashExplorerWeb.MempoolInfoLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Process.send_after(self(), :update, 1000)
+    if connected?(socket), do: Phoenix.PubSub.subscribe(ZcashExplorer.PubSub, "mempool")
 
     case ZcashExplorer.Cache.fetch("raw_mempool") do
       {:ok, info} ->
@@ -24,9 +24,7 @@ defmodule ZcashExplorerWeb.MempoolInfoLive do
   end
 
   @impl true
-  def handle_info(:update, socket) do
-    Process.send_after(self(), :update, 1000)
-    info = ZcashExplorer.Cache.get("raw_mempool", [])
-    {:noreply, assign(socket, :mempool_info, length(info))}
+  def handle_info({:raw_mempool, mempool}, socket) do
+    {:noreply, assign(socket, :mempool_info, length(mempool))}
   end
 end

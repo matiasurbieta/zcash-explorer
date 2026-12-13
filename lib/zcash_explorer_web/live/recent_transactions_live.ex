@@ -86,7 +86,7 @@ defmodule ZcashExplorerWeb.RecentTransactionsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Process.send_after(self(), :update, 1000)
+    if connected?(socket), do: Phoenix.PubSub.subscribe(ZcashExplorer.PubSub, "recent_blocks")
 
     case ZcashExplorer.Cache.fetch("transaction_cache") do
       {:ok, info} ->
@@ -106,9 +106,7 @@ defmodule ZcashExplorerWeb.RecentTransactionsLive do
   end
 
   @impl true
-  def handle_info(:update, socket) do
-    Process.send_after(self(), :update, 1000)
-    info = ZcashExplorer.Cache.get("transaction_cache", [])
-    {:noreply, assign(socket, :transaction_cache, info)}
+  def handle_info({:recent_blocks, _block_cache, transaction_cache}, socket) do
+    {:noreply, assign(socket, :transaction_cache, transaction_cache)}
   end
 end
