@@ -2,16 +2,29 @@ defmodule ZcashExplorerWeb.BlockController do
   use ZcashExplorerWeb, :controller
 
   @default_limit 20
+  # Each listed block costs two RPC calls on a cache miss, and `limit` comes
+  # straight from the query string.
+  @max_limit 50
+  # zebra finalizes blocks deeper than this; a listing entirely below it can't
+  # change, so it is kept for the cache-wide hour instead of 15s.
+  @reorg_window 100
 
+  # `hash` may also be a height, which a reorg can point at another block;
+  # CacheControl keys off confirmations, so both are cached only once final.
   def get_block(conn, %{"hash" => hash}) do
     case Zcashex.getblock(hash, 1) do
-      {:ok, basic_block_data} -> render_block(conn, hash, basic_block_data)
-      {:error, _reason} -> not_found(conn, hash)
+      {:ok, basic_block_data} ->
+        conn
+        |> ZcashExplorerWeb.CacheControl.for_confirmations(basic_block_data["confirmations"])
+        |> render_block(hash, basic_block_data)
+
+      {:error, _reason} ->
+        conn |> ZcashExplorerWeb.CacheControl.no_store() |> not_found(hash)
     end
   end
 
   def index(conn, params) do
-    limit = parse_int(params["limit"]) || @default_limit
+    limit = min(parse_int(params["limit"]) || @default_limit, @max_limit)
 
     case parse_int(params["block"]) || tip_height() do
       nil ->
@@ -73,7 +86,7 @@ defmodule ZcashExplorerWeb.BlockController do
       # listing would never refresh. This Cachex version ignores a per-commit
       # ttl, so without it the entry would inherit the cache-wide 1h default.
       {:commit, headers} ->
-        Cachex.expire(:app_cache, key, :timer.seconds(15))
+        unless final?(from_block), do: Cachex.expire(:app_cache, key, :timer.seconds(15))
         headers
 
       {:ok, headers} ->
@@ -120,6 +133,13 @@ defmodule ZcashExplorerWeb.BlockController do
   end
 
   defp cached_tip, do: ZcashExplorer.Cache.field("metrics", "blocks")
+
+  defp final?(height) do
+    case cached_tip() do
+      tip when is_integer(tip) -> height <= tip - @reorg_window
+      _ -> false
+    end
+  end
 
   defp parse_int(nil), do: nil
 

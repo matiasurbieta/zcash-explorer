@@ -2,6 +2,10 @@ defmodule ZcashExplorerWeb.AddressController do
   use ZcashExplorerWeb, :controller
 
   @tx_page_size 20
+  # `s` and `e` come from the query string and every transaction in the range is
+  # fetched, so an unbounded range let one request make thousands of RPC calls.
+  @max_range 1_000
+  @fetch_concurrency 8
 
   # Shielded and unified addresses have no transparent balance or tx index, so
   # they must be routed away before any of the t-addr RPC calls below. These
@@ -51,6 +55,7 @@ defmodule ZcashExplorerWeb.AddressController do
     latest_block = latest_block()
     # if requesting for a block that's not yet mined, cap the request to the latest block
     capped_e = min(e, latest_block)
+    s = max(s, capped_e - @max_range)
 
     with {:ok, balance} <- Zcashex.getaddressbalance(address),
          {:ok, txids} <- Zcashex.getaddresstxids(address, max(s, 0), capped_e) do
@@ -81,11 +86,15 @@ defmodule ZcashExplorerWeb.AddressController do
   # The template reads delta["satoshis"] and feeds it to zatoshi_to_zec/1, so
   # the sum has to come from "valueZat", not the ZEC-denominated "value".
   defp fetch_txs(txids, address) do
-    Enum.flat_map(txids, fn txid ->
-      case Zcashex.getrawtransaction(txid, 1) do
-        {:ok, tx} -> [Map.put(tx, "satoshis", received_zat(tx, address))]
-        {:error, _reason} -> []
-      end
+    txids
+    |> Task.async_stream(&Zcashex.getrawtransaction(&1, 1),
+      max_concurrency: @fetch_concurrency,
+      timeout: 12_000,
+      on_timeout: :kill_task
+    )
+    |> Enum.flat_map(fn
+      {:ok, {:ok, tx}} -> [Map.put(tx, "satoshis", received_zat(tx, address))]
+      _ -> []
     end)
   end
 

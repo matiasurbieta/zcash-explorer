@@ -1,6 +1,10 @@
 defmodule ZcashExplorerWeb.PageController do
   use ZcashExplorerWeb, :controller
 
+  # Three clients poll these ~126k times a day; they read warmer output that
+  # only changes every 15s, so nginx and Cloudflare can answer for us.
+  plug :cache_recent when action in [:blockchain_info_api, :supply]
+
   def index(conn, _params) do
     render(conn, "index.html", page_title: "Zcash Explorer - Search the Zcash Blockchain")
   end
@@ -214,4 +218,6 @@ defmodule ZcashExplorerWeb.PageController do
       end
     end
   end
+
+  defp cache_recent(conn, _opts), do: ZcashExplorerWeb.CacheControl.recent(conn)
 end

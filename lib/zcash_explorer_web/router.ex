@@ -11,16 +11,30 @@ defmodule ZcashExplorerWeb.Router do
     plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
   end
 
+  # nginx and Cloudflare skip any response that sets a cookie, so the block and
+  # transaction pages run without a session. They need none: no forms, no
+  # flash, no LiveViews. Their cache headers come from CacheControl.
+  pipeline :public_cacheable do
+    plug :accepts, ["html"]
+    plug :put_secure_browser_headers
+    plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
+    plug :merge_assigns, public_cache: true
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
+  end
+
+  scope "/", ZcashExplorerWeb do
+    pipe_through :public_cacheable
+    get "/blocks/:hash", BlockController, :get_block
+    get "/transactions/:txid", TransactionController, :get_transaction
   end
 
   scope "/", ZcashExplorerWeb do
     pipe_through :browser
 
     get "/", PageController, :index
-    get "/blocks/:hash", BlockController, :get_block
-    get "/transactions/:txid", TransactionController, :get_transaction
     live "/metrics/difficulty", DifficultyLive
     live "/metrics/block_count", BlockCountLive
     live "/metrics/blockchain_size", BlockChainSizeLive
