@@ -24,7 +24,7 @@
                 Mined on
                 </dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= mined_time @block_data.time %>
+                <%= mined_time @block_data.time, @block_data.confirmations %>
                 </dd>
               </div>
               <div class="sm:col-span-1">
@@ -121,7 +121,7 @@
           </div>
           <div class="py-3 flex justify-between text-sm font-medium">
             <dt class="text-gray-500 dark:text-gray-300">Confirmations</dt>
-            <dd class="text-gray-900 dark:text-gray-100"><%= @block_data.confirmations %></dd>
+            <dd class="text-gray-900 dark:text-gray-100"><%= confirmations_text(@block_data.confirmations) %></dd>
           </div>
           <div class="py-3 flex justify-between text-sm font-medium">
             <dt class="text-gray-500 dark:text-gray-300">Bits</dt>

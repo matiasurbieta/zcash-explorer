@@ -13,6 +13,9 @@ defmodule ZcashExplorerWeb.CacheControl do
 
   @final_confirmations 100
 
+  @doc "Past the reorg window: the page is cached for a day and must read the same all day."
+  def final?(n), do: is_integer(n) and n >= @final_confirmations
+
   def for_confirmations(conn, n) when is_integer(n) and n >= @final_confirmations,
     do: put(conn, "public, max-age=86400")
 

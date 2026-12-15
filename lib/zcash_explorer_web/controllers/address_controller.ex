@@ -13,6 +13,7 @@ defmodule ZcashExplorerWeb.AddressController do
   # was discarded, so a z-addr fell through and crashed getaddressbalance/1.
   def get_address(conn, %{"address" => "zc" <> _ = address}), do: render_z_address(conn, address)
   def get_address(conn, %{"address" => "zs" <> _ = address}), do: render_z_address(conn, address)
+  def get_address(conn, %{"address" => "zt" <> _ = address}), do: render_z_address(conn, address)
 
   def get_address(conn, %{"address" => "u" <> _ = address}),
     do: get_ua(conn, %{"address" => address})

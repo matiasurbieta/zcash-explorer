@@ -4,34 +4,36 @@ defmodule ZcashExplorerWeb.NodesLive do
   @impl true
   def render(assigns) do
     ~L"""
-    <div class="shadow overflow-hidden border-gray-200 rounded-lg overflow-x-auto">
-    <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-      <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-    <tr>
-         <th scope="col" class="px-6 py-3">Address</th>
-         <th scope="col" class="px-4 py-3">Version</th>
-          <th scope="col" class="px-4 py-3">Block Height</th>
-        </tr>
-       </thead>
-       <tbody class="bg-white-500 divide-y divide-gray-200">
-       <%= for node <- @zcash_nodes do %>
-       <tr class="bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
-       <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-indigo-600 hover:text-indigo-500 animate-pulse dark:text-white dark:hover:text-white">
-       <%= node["addr"] %>
-        </td>
-        <td class="px-4 py-4 whitespace-nowrap text-sm font-medium">
-            <%= node["subver"] %>
-        </td>
-        <td class="px-4 py-4 whitespace-nowrap text-sm font-medium">
-            <%= node["synced_blocks"] %>
-        </td>
-       </tr>
-      <% end %>
-    </tbody>
-    </table>
+    <dl class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
+    <%= for {label, value} <- summary(@zcash_nodes) do %>
+    <div class="px-4 py-5 bg-white shadow rounded-lg overflow-hidden sm:p-6 dark:bg-gray-800">
+      <dt class="text-sm font-medium text-gray-500 truncate"><%= label %></dt>
+      <dd class="mt-1 text-3xl font-semibold text-gray-900 dark:text-white"><%= value %></dd>
     </div>
+    <% end %>
+    </dl>
     """
   end
+
+  @doc """
+  What the page says about the node's peers. Their addresses are not shown:
+  publishing them told anyone where this node's peers are. zebra's
+  getpeerinfo carries only addr, inbound and, when measured, pingtime.
+  """
+  def summary(nodes) do
+    inbound = Enum.count(nodes, & &1["inbound"])
+    pings = nodes |> Enum.map(& &1["pingtime"]) |> Enum.filter(&is_number/1) |> Enum.sort()
+
+    [
+      {"Peers", length(nodes)},
+      {"Inbound", inbound},
+      {"Outbound", length(nodes) - inbound},
+      {"Median ping", median_ms(pings)}
+    ]
+  end
+
+  defp median_ms([]), do: "Not available"
+  defp median_ms(pings), do: "#{round(Enum.at(pings, div(length(pings), 2)) * 1000)} ms"
 
   @impl true
   def mount(_params, _session, socket) do

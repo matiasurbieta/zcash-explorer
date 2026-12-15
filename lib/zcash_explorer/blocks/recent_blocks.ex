@@ -5,15 +5,16 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
 
   This replaces two warmers that each re-fetched the same 21 full blocks every
   15s, the second one also calling getrawtransaction for 20 transactions the
-  verbosity-2 blocks already contained. Now a tick costs getblockcount plus one
-  getblock for the tip and one per new block.
+  verbosity-2 blocks already contained. Now a tick costs one getbestblockhash
+  while the tip stands still, and getblockcount plus one getblock for the tip
+  and one per new block when it moves.
 
   Blocks near the tip can be reverted by a reorg (zebra finalizes only beyond
   99 blocks), so cached blocks are re-checked every tick: walking down from the
   freshly fetched tip, a block whose `previousblockhash` doesn't match the cached
   block below it means that cached block left the best chain, and it is fetched
-  again. The tip itself is always re-fetched, so a competing block at the same
-  height is caught too.
+  again. When the best hash changes the tip itself is re-fetched, so a
+  competing block at the same height is caught too.
   """
   use Cachex.Warmer
   require Logger
@@ -27,9 +28,14 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
   def interval, do: :timer.seconds(15)
 
   def execute(_state) do
-    with {:ok, tip} <- Zcashex.getblockcount(),
+    with {:ok, best} <- Zcashex.getbestblockhash(),
          [_ | _] = blocks <-
-           refresh(Cache.get("recent_blocks", []), tip, &Zcashex.getblock(&1, 2)) do
+           update(
+             Cache.get("recent_blocks", []),
+             best,
+             &Zcashex.getblockcount/0,
+             &Zcashex.getblock(&1, 2)
+           ) do
       block_cache = Enum.map(blocks, &block_summary/1)
       transaction_cache = recent_transactions(blocks)
 
@@ -52,6 +58,18 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
         Logger.error("Error while warming the recent blocks cache. #{inspect(other)}")
         :ignore
     end
+  end
+
+  @doc """
+  The window for the node's best block hash `best`. Between blocks the head
+  has not moved and nothing is fetched (this used to re-fetch the tip at
+  verbosity 2, up to ~600 KB, every 15 s); otherwise the window is refreshed
+  up to the current tip.
+  """
+  def update([%{"hash" => best} | _] = cached, best, _tip, _fetch), do: cached
+
+  def update(cached, _best, tip, fetch) do
+    with {:ok, tip} <- tip.(), do: refresh(cached, tip, fetch)
   end
 
   @doc """

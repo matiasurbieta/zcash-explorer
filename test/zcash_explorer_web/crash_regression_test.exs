@@ -1,18 +1,19 @@
 defmodule ZcashExplorerWeb.CrashRegressionTest do
   @moduledoc """
   Covers the shapes that produced 500s in production: transactions whose
-  pool/fee guards matched no clause, a shielded coinbase with no payout
-  address, and zebrad's z_validateaddress reply.
+  pool guards matched no clause, and a shielded coinbase with no payout
+  address.
   """
   use ExUnit.Case, async: true
 
-  alias ZcashExplorerWeb.{BlockView, SearchController, TransactionView}
+  alias ZcashExplorerWeb.{BlockView, TransactionView}
 
-  describe "fee/pool helpers fall through instead of raising" do
+  describe "pool helpers fall through instead of raising" do
     # Real shape of mainnet tx
     # 6f84eb33a16020bf226fd71c85556428c84a65d480e84eac2d8a6868b6beca0a as zebrad
     # returns it: shielded spends AND outputs with valueBalance exactly 0, which
-    # matched no mixed_tx_fees/1 guard (they require valueBalance > 0 or < 0).
+    # matched no guard of the old per-shape helpers (they required
+    # valueBalance > 0 or < 0). The fee itself now comes from Transactions.Fee.
     @unhandled %{
       vjoinsplit: [],
       vin: [%{value: 3.3564e-4}],
@@ -24,19 +25,6 @@ defmodule ZcashExplorerWeb.CrashRegressionTest do
       orchard: %{actions: [], valueBalance: 0.0},
       ironwood: nil
     }
-
-    test "mixed_tx_fees/1" do
-      assert is_binary(TransactionView.mixed_tx_fees(@unhandled))
-    end
-
-    test "unknown_tx_fees/1" do
-      assert is_binary(TransactionView.unknown_tx_fees(@unhandled))
-    end
-
-    test "shielding_tx_fee/1 and deshielding_tx_fees/1" do
-      assert is_binary(TransactionView.shielding_tx_fee(@unhandled))
-      assert is_binary(TransactionView.deshielding_tx_fees(@unhandled))
-    end
 
     test "get_shielded_pool_label/1" do
       assert is_binary(TransactionView.get_shielded_pool_label(@unhandled))
@@ -145,32 +133,6 @@ defmodule ZcashExplorerWeb.CrashRegressionTest do
       {:ok, second} = Cachex.ttl(c, "k")
 
       assert second < first, "el ttl se deslizo: #{second} >= #{first}"
-    end
-  end
-
-  describe "search address predicates" do
-    test "accepts zebrad's address_type key" do
-      zebrad = {:ok, %{"isvalid" => true, "address_type" => "sapling"}}
-      assert SearchController.is_valid_zaddr?(zebrad)
-    end
-
-    test "still accepts zcashd's type key" do
-      zcashd = {:ok, %{"isvalid" => true, "type" => "sapling"}}
-      assert SearchController.is_valid_zaddr?(zcashd)
-    end
-
-    test "unified addresses are not z-addresses" do
-      ua = {:ok, %{"isvalid" => true, "address_type" => "unified"}}
-      refute SearchController.is_valid_zaddr?(ua)
-      assert SearchController.is_valid_unified_address?(ua)
-    end
-
-    test "a timed-out RPC is not a valid anything" do
-      refute SearchController.is_valid_zaddr?({:error, :timeout})
-      refute SearchController.is_valid_taddr?({:error, :timeout})
-      refute SearchController.is_valid_block?({:error, :timeout})
-      refute SearchController.is_valid_tx?({:error, :timeout})
-      refute SearchController.is_valid_unified_address?({:error, :timeout})
     end
   end
 end

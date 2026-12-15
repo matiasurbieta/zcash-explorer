@@ -1,0 +1,46 @@
+{
+ "authdigest": "cf5462b0055dd6c20975d6ef30f69a2199d34f820aa74551a13e10969f351c9f",
+ "blockhash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "blocktime": 1797215428,
+ "confirmations": 1688,
+ "expiryheight": 3836160,
+ "height": 3674502,
+ "in_active_chain": true,
+ "ironwood": {
+  "actions": [
+   {}
+  ],
+  "flags": {
+   "enableOutputs": true,
+   "enableSpends": true
+  },
+  "valueBalance": -0.02,
+  "valueBalanceZat": -2000000
+ },
+ "locktime": 0,
+ "orchard": {
+  "actions": [
+   {},
+   {}
+  ],
+  "flags": {
+   "enableOutputs": true,
+   "enableSpends": true
+  },
+  "valueBalance": 0.02015,
+  "valueBalanceZat": 2015000
+ },
+ "overwintered": true,
+ "size": 15150,
+ "time": 1797215428,
+ "txid": "82a6aa979379c37a3ea9a898bce000027863b2570c395772b82f494e303e19fc",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 6,
+ "versiongroupid": "d884b698",
+ "vin": [],
+ "vjoinsplit": [],
+ "vout": []
+}

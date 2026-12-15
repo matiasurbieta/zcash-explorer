@@ -59,6 +59,9 @@ defmodule ZcashExplorerWeb.VkLive do
   def mount(_params, session, socket) do
     if connected?(socket) do
       container_id = Map.get(session, "container_id")
+      # POST /api/vk/:hostname accepts results only for a registered id; the
+      # entry goes away with this process.
+      Registry.register(ZcashExplorer.VkRegistry, container_id, nil)
       Cachex.incr!(:app_cache, "nbjobs")
       Process.send_after(self(), :update, 3000)
       Phoenix.PubSub.subscribe(ZcashExplorer.PubSub, "VK:" <> "#{container_id}")

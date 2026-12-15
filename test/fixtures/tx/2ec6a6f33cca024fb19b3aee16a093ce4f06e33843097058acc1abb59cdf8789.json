@@ -1,0 +1,62 @@
+{
+ "authdigest": "03a4c4f9766781417d57f0b8d825f5c3004385a71afd1cb882d983a9e1ab4563",
+ "blockhash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "blocktime": 1797215428,
+ "confirmations": 1688,
+ "expiryheight": 3674502,
+ "height": 3674502,
+ "in_active_chain": true,
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "size": 174,
+ "time": 1797215428,
+ "txid": "2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 5,
+ "versiongroupid": "26a7270a",
+ "vin": [
+  {
+   "coinbase": "0386113804f09f8cb8164d696e6564206279206d696c6c6564676576696c6c65c1812854d072d122",
+   "sequence": 4294967295
+  }
+ ],
+ "vjoinsplit": [],
+ "vout": [
+  {
+   "n": 0,
+   "scriptPubKey": {
+    "addresses": [
+     "t1PEp2GJLSdhDfCKqc2J211WKDUS1NfoQNy"
+    ],
+    "asm": "OP_DUP OP_HASH160 3adb65035f409626fbdbd188443a88fb72aef386 OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9143adb65035f409626fbdbd188443a88fb72aef38688ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash"
+   },
+   "value": 0.41715428,
+   "valueZat": 41715428
+  },
+  {
+   "n": 1,
+   "scriptPubKey": {
+    "addresses": [
+     "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG"
+    ],
+    "asm": "OP_DUP OP_HASH160 2a7e627ed7e826b72168ab98740e563d0c52987a OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9142a7e627ed7e826b72168ab98740e563d0c52987a88ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash"
+   },
+   "value": 0.04166666,
+   "valueZat": 4166666
+  }
+ ]
+}

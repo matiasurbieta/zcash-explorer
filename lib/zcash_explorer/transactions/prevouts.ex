@@ -7,6 +7,10 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   its funding transaction. Inputs are resolved concurrently: one at a time, a
   60-input transaction made the slowest tx pages.
 
+  Works on the raw RPC map and sets `address`, `value` and the integer
+  `valueSat` that `Fee` needs. An input that cannot be resolved (a timeout, a
+  failed fetch) is left as it was, and the fee then reads as unknown.
+
   Only the funding transaction's outputs are cached. They are fixed by its txid,
   so a reorg can move the transaction but never change them, and they are a
   fraction of the full transaction with its raw hex.
@@ -15,10 +19,13 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   @concurrency 8
   @timeout 12_000
 
-  def enrich(%Zcashex.Transaction{vin: vin} = tx) do
+  @doc "`outputs` maps a funding txid to its vout list; tests pass a stub."
+  def enrich(%{} = tx, outputs \\ &outputs/1) do
+    vin = tx["vin"] || []
+
     enriched =
       vin
-      |> Task.async_stream(&enrich_input/1,
+      |> Task.async_stream(&enrich_input(&1, outputs),
         max_concurrency: @concurrency,
         timeout: @timeout,
         on_timeout: :kill_task
@@ -28,27 +35,23 @@ defmodule ZcashExplorer.Transactions.Prevouts do
         _timeout, original -> original
       end)
 
-    %{tx | vin: enriched}
+    Map.put(tx, "vin", enriched)
   end
 
-  defp enrich_input(%Zcashex.VInTX{address: address, value: value} = input)
-       when not is_nil(address) and not is_nil(value) do
-    input
-  end
-
-  defp enrich_input(%Zcashex.VInTX{txid: txid, vout: n} = input)
+  defp enrich_input(%{"txid" => txid, "vout" => n} = input, outputs)
        when is_binary(txid) and is_integer(n) do
-    case Enum.find(outputs(txid), &(&1["n"] == n)) do
+    case Enum.find(outputs.(txid), &(&1["n"] == n)) do
       %{"value" => value} = output ->
         address = output |> get_in(["scriptPubKey", "addresses"]) |> List.wrap() |> List.first()
-        %{input | value: value, address: address}
+        zat = output["valueZat"] || round(value * 100_000_000)
+        Map.merge(input, %{"address" => address, "value" => value, "valueSat" => zat})
 
       _ ->
         input
     end
   end
 
-  defp enrich_input(input), do: input
+  defp enrich_input(input, _outputs), do: input
 
   defp outputs(txid) do
     fallback = fn ->

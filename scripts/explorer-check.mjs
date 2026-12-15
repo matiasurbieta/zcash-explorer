@@ -34,7 +34,7 @@ const CRASH_MARKERS = [
   'Server Error',
 ];
 
-async function checkPage(page, url, expect) {
+async function checkPage(page, url, expect, reject = {}) {
   const consoleErrors = [];
   const onConsole = (m) => m.type() === 'error' && consoleErrors.push(m.text());
   page.on('console', onConsole);
@@ -49,6 +49,9 @@ async function checkPage(page, url, expect) {
     }
     for (const [label, needle] of Object.entries(expect)) {
       if (!body.includes(needle)) problems.push(`falta ${label}`);
+    }
+    for (const [label, needle] of Object.entries(reject)) {
+      if (body.includes(needle)) problems.push(`sobra ${label}`);
     }
     if (consoleErrors.length) problems.push(`console: ${consoleErrors.slice(0, 2).join(' | ')}`);
     return { url, status, problems };
@@ -69,8 +72,8 @@ async function runPool(browser, jobs) {
       while (true) {
         const i = next++;
         if (i >= jobs.length) break;
-        const { url, expect } = jobs[i];
-        const res = await checkPage(page, url, expect);
+        const { url, expect, reject } = jobs[i];
+        const res = await checkPage(page, url, expect, reject);
         results.push(res);
         process.stdout.write(res.problems.length ? 'x' : '.');
       }
@@ -96,6 +99,17 @@ for (const h of heights) {
 }
 console.log(`recolectadas ${txids.length} transacciones`);
 
+// Pages past zebra's reorg window are cached for a day, so they must say Final
+// and carry no relative age ("(3 min ago)" would read the same for 24 hours).
+const FINAL_HEIGHTS = Array.from({ length: 5 }, (_, i) => tip - 100 - i);
+const finalTxids = [];
+for (const h of FINAL_HEIGHTS) {
+  const block = await rpc('getblock', [String(h), 1]);
+  if (block.tx && block.tx.length) finalTxids.push(block.tx[0]);
+}
+const FINAL_EXPECT = { 'Final en la pagina': 'Final' };
+const FINAL_REJECT = { 'una edad relativa': ' ago)' };
+
 const browser = await chromium.launch();
 
 console.log('\n== BLOQUES ==');
@@ -111,6 +125,21 @@ const txJobs = txids.map((t) => ({
   expect: { 'el txid en la pagina': t },
 }));
 const txResults = await runPool(browser, txJobs);
+
+console.log('\n== PAGINAS FINALES (cacheadas un dia) ==');
+const finalJobs = [
+  ...FINAL_HEIGHTS.map((h) => ({
+    url: `${BASE}/blocks/${h}`,
+    expect: { 'la altura en la pagina': String(h), ...FINAL_EXPECT },
+    reject: FINAL_REJECT,
+  })),
+  ...finalTxids.map((t) => ({
+    url: `${BASE}/transactions/${t}`,
+    expect: { 'el txid en la pagina': t, ...FINAL_EXPECT },
+    reject: FINAL_REJECT,
+  })),
+];
+const finalResults = await runPool(browser, finalJobs);
 
 // The shapes that actually produced 500s in production. The last 100 blocks
 // and transactions are the happy path and pass on both images, so this is the
@@ -157,7 +186,11 @@ const report = (label, results) => {
 };
 
 const edgeBad = edgeResults.filter((r) => r.problems.length).length;
-const failed = report('Bloques', blockResults) + report('Transacciones', txResults) + edgeBad;
+const failed =
+  report('Bloques', blockResults) +
+  report('Transacciones', txResults) +
+  report('Paginas finales', finalResults) +
+  edgeBad;
 console.log(`\nCasos borde: ${edgeResults.length - edgeBad}/${edgeResults.length} OK`);
 console.log(`\nRESULTADO: ${failed === 0 ? 'todo OK' : failed + ' paginas con problemas'}`);
 process.exit(failed === 0 ? 0 : 1);

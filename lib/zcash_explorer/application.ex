@@ -10,6 +10,8 @@ defmodule ZcashExplorer.Application do
     children = [
       # Start the PubSub system
       {Phoenix.PubSub, name: ZcashExplorer.PubSub},
+      # Viewing-key containers whose page is open here (VkLive registers them)
+      {Registry, keys: :unique, name: ZcashExplorer.VkRegistry},
       # Start the Endpoint (http/https)
       ZcashExplorerWeb.Endpoint,
       # Start a worker by calling: ZcashExplorer.Worker.start_link(arg)

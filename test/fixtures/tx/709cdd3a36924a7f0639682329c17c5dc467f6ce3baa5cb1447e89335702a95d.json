@@ -1,0 +1,53 @@
+{
+ "authdigest": "44dc5e1212e91026a04b89bfb7724c40874895a67ebe92bc992580b3900d2f06",
+ "blockhash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "blocktime": 1797215428,
+ "confirmations": 1688,
+ "expiryheight": 0,
+ "height": 3674502,
+ "in_active_chain": true,
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "size": 207,
+ "time": 1797215428,
+ "txid": "709cdd3a36924a7f0639682329c17c5dc467f6ce3baa5cb1447e89335702a95d",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 5,
+ "versiongroupid": "26a7270a",
+ "vin": [
+  {
+   "scriptSig": {
+    "asm": "3045022100bddb419afb9dff5f545ca2a000fe4887e74e77c39daf0952e2a054fb18fe53aa02204defcb09b591f4633596465587c3d4a432af642439616a7e2736b438b9a4595d[ALL] 0372b2a6e06401773d237bc166f49fa9396c74fcefa59e808dd73b752d284556e5",
+    "hex": "483045022100bddb419afb9dff5f545ca2a000fe4887e74e77c39daf0952e2a054fb18fe53aa02204defcb09b591f4633596465587c3d4a432af642439616a7e2736b438b9a4595d01210372b2a6e06401773d237bc166f49fa9396c74fcefa59e808dd73b752d284556e5"
+   },
+   "sequence": 4294967295,
+   "txid": "ed1a7cb9c3b031df4e33db15f903d2ec77bf8cc4b681a417d35bd4a1699af654",
+   "vout": 570
+  }
+ ],
+ "vjoinsplit": [],
+ "vout": [
+  {
+   "n": 0,
+   "scriptPubKey": {
+    "addresses": [
+     "t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F"
+    ],
+    "asm": "OP_DUP OP_HASH160 9f087e955c052c9dc1663fb06b6ac0c2fa869f79 OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9149f087e955c052c9dc1663fb06b6ac0c2fa869f7988ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash"
+   },
+   "value": 0.03034541,
+   "valueZat": 3034541
+  }
+ ]
+}

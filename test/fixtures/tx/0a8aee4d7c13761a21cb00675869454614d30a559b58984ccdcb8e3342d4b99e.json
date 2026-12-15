@@ -1,0 +1,50 @@
+{
+ "authdigest": "3b043effd8d2059b8ab87b0da209bee58f4417794e5965a38ff752277cbf41d8",
+ "blockhash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "blocktime": 1797215428,
+ "confirmations": 1688,
+ "expiryheight": 3674622,
+ "height": 3674502,
+ "in_active_chain": true,
+ "ironwood": {
+  "actions": [
+   {},
+   {}
+  ],
+  "flags": {
+   "enableOutputs": true,
+   "enableSpends": true
+  },
+  "valueBalance": -32.7887605,
+  "valueBalanceZat": -3278876050
+ },
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "size": 9313,
+ "time": 1797215428,
+ "txid": "0a8aee4d7c13761a21cb00675869454614d30a559b58984ccdcb8e3342d4b99e",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 6,
+ "versiongroupid": "d884b698",
+ "vin": [
+  {
+   "scriptSig": {
+    "asm": "304402200e0cc40bb1ec3b2cd6dce962f80822683b8f0cab871803c46196ec2a0dae9de402200e2ac2cd1b565a77a4d73fe397ed19d2e29555f758535032a098c17b657ca7f8[ALL] 0341b0a86985662f89eaaec50b691ab00ccaf8d38a37fe73197089120bf483094a",
+    "hex": "47304402200e0cc40bb1ec3b2cd6dce962f80822683b8f0cab871803c46196ec2a0dae9de402200e2ac2cd1b565a77a4d73fe397ed19d2e29555f758535032a098c17b657ca7f801210341b0a86985662f89eaaec50b691ab00ccaf8d38a37fe73197089120bf483094a"
+   },
+   "sequence": 4294967295,
+   "txid": "eabaf621a01376497f5bef022982cea95f2e43efebed8f81ba57c1b44667238f",
+   "vout": 1
+  }
+ ],
+ "vjoinsplit": [],
+ "vout": []
+}

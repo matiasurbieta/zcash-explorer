@@ -17,11 +17,7 @@
                 Confirmations
                 </dt>
                 <dd class="mt-1 text-xl font-semibold text-gray-900 dark:text-gray-50">
-                <%= if @tx.confirmations == nil do %>
-                0
-                <% else %>
-                <%= @tx.confirmations %>
-                <% end %>
+                <%= ZcashExplorerWeb.BlockView.confirmations_text(@tx.confirmations || 0) %>
 
                 </dd>
               </div>
@@ -31,7 +27,7 @@
                 Time (UTC)
                 </dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= ZcashExplorerWeb.BlockView.mined_time(@tx.time) %>
+                <%= ZcashExplorerWeb.BlockView.mined_time(@tx.time, @tx.confirmations) %>
                 </dd>
               </div>
 
@@ -168,32 +164,7 @@
                 Transaction fee
                 </dt>
                 <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "coinbase" do %>
-                  0.0 <%= if @zcash_network == "mainnet", do: "ZEC", else: "TAZ" %>
-                  <% end %>
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "transparent" do %>
-                    <%= transparent_tx_fee(@tx) %>
-                  <% end %>
-
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielded" do %>
-                    <%= format_zec(get_shielded_pool_value(@tx)) %>
-                  <% end %>
-
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielding" do %>
-                  <%= shielding_tx_fee(@tx) %>
-                <% end %>
-
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "deshielding" do %>
-                    <%= deshielding_tx_fees(@tx) %>
-                  <% end %>
-
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "mixed" do %>
-                    <%= mixed_tx_fees(@tx) %>
-                  <% end %>
-
-                  <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "unknown" do %>
-                    <%= unknown_tx_fees(@tx) %>
-                  <% end %>
+                  <%= fee_text(@tx, @fee, @zcash_network) %>
 
                 </dd>
               </div>

@@ -1,0 +1,17 @@
+{
+ "height": 3674498,
+ "note": "Only the outputs the fixtures spend.",
+ "txid": "eabaf621a01376497f5bef022982cea95f2e43efebed8f81ba57c1b44667238f",
+ "vout": [
+  {
+   "n": 1,
+   "scriptPubKey": {
+    "addresses": [
+     "t1KoXqhMLmm19hxF4jB2cadnCN8nCChzi9v"
+    ]
+   },
+   "value": 32.7887905,
+   "valueZat": 3278879050
+  }
+ ]
+}

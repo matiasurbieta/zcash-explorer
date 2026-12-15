@@ -148,12 +148,20 @@ defmodule ZcashExplorerWeb.PageController do
     end
   end
 
-  def vk_from_zecwalletcli(conn, params) do
-    container_id = Map.get(params, "hostname")
-    chan = "VK:" <> "#{container_id}"
-    txs = Map.get(params, "_json")
-    Phoenix.PubSub.broadcast(ZcashExplorer.PubSub, chan, {:received_txs, txs})
-    json(conn, %{status: "received"})
+  # Anyone could post a tx list into any viewing-key session. Now only a
+  # container this host started, and whose page is still open, is accepted.
+  def vk_from_zecwalletcli(conn, %{"hostname" => container_id} = params) do
+    if Registry.lookup(ZcashExplorer.VkRegistry, container_id) != [] do
+      Phoenix.PubSub.broadcast(
+        ZcashExplorer.PubSub,
+        "VK:" <> container_id,
+        {:received_txs, Map.get(params, "_json")}
+      )
+
+      json(conn, %{status: "received"})
+    else
+      conn |> put_status(:not_found) |> json(%{error: "unknown container"})
+    end
   end
 
   def blockchain_info(conn, _params) do

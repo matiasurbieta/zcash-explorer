@@ -1,7 +1,7 @@
 defmodule ZcashExplorerWeb.TransactionController do
   use ZcashExplorerWeb, :controller
 
-  alias ZcashExplorer.Transactions.Prevouts
+  alias ZcashExplorer.Transactions.{Fee, Prevouts}
   alias ZcashExplorerWeb.CacheControl
 
   # The transaction itself is not cached: its block placement (blockhash,
@@ -10,14 +10,16 @@ defmodule ZcashExplorerWeb.TransactionController do
   def get_transaction(conn, %{"txid" => txid}) do
     case Zcashex.getrawtransaction(txid, 1) do
       {:ok, tx} ->
-        tx_data =
-          tx
-          |> Zcashex.Transaction.from_map()
-          |> Prevouts.enrich()
+        tx = Prevouts.enrich(tx)
+        tx_data = Zcashex.Transaction.from_map(tx)
 
         conn
         |> CacheControl.for_confirmations(tx_data.confirmations)
-        |> render("tx.html", tx: tx_data, page_title: "Zcash Transaction #{txid}")
+        |> render("tx.html",
+          tx: tx_data,
+          fee: Fee.zat(tx),
+          page_title: "Zcash Transaction #{txid}"
+        )
 
       {:error, _reason} ->
         conn

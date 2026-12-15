@@ -50,6 +50,24 @@ defmodule ZcashExplorer.Blocks.RecentBlocksTest do
     assert length(fetched()) == 21
   end
 
+  test "an unchanged best hash fetches nothing, not even the tip height" do
+    cached = RecentBlocks.refresh([], 30, fetcher(chain(30)))
+    _ = fetched()
+
+    no_call = fn -> flunk("getblockcount called") end
+    assert RecentBlocks.update(cached, "a30", no_call, fetcher(chain(30))) == cached
+    assert fetched() == []
+  end
+
+  test "a new best hash refreshes the window up to the new tip" do
+    a = chain(31)
+    cached = RecentBlocks.refresh([], 30, fetcher(a))
+    _ = fetched()
+
+    blocks = RecentBlocks.update(cached, "a31", fn -> {:ok, 31} end, fetcher(a))
+    assert hd(blocks)["height"] == 31
+  end
+
   test "a new block costs one fetch (plus re-checking the tip), not the whole window" do
     a = chain(31)
     cached = RecentBlocks.refresh([], 30, fetcher(a))

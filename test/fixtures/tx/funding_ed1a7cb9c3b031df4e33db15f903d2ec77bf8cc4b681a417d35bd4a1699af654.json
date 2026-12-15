@@ -1,0 +1,57 @@
+{
+ "height": 3674489,
+ "note": "Only the outputs the fixtures spend.",
+ "txid": "ed1a7cb9c3b031df4e33db15f903d2ec77bf8cc4b681a417d35bd4a1699af654",
+ "vout": [
+  {
+   "n": 199,
+   "scriptPubKey": {
+    "addresses": [
+     "t1MaK4iHLi8B4E98A4WPUzK8FJpCsHfW1GM"
+    ]
+   },
+   "value": 0.04020117,
+   "valueZat": 4020117
+  },
+  {
+   "n": 200,
+   "scriptPubKey": {
+    "addresses": [
+     "t1MeMJ8T1JqaxUeuaFSb7mjHozHEDEnY9RM"
+    ]
+   },
+   "value": 0.02111359,
+   "valueZat": 2111359
+  },
+  {
+   "n": 553,
+   "scriptPubKey": {
+    "addresses": [
+     "t1aYLztceeLJ7YnJKyj4xAbuqxrqiaz5Gqs"
+    ]
+   },
+   "value": 1.53370314,
+   "valueZat": 153370314
+  },
+  {
+   "n": 570,
+   "scriptPubKey": {
+    "addresses": [
+     "t1UdNSmCCR9vyVv8mioTsiGTVYj86QD67WH"
+    ]
+   },
+   "value": 0.03055241,
+   "valueZat": 3055241
+  },
+  {
+   "n": 915,
+   "scriptPubKey": {
+    "addresses": [
+     "t1T1p4vf3Vdq3BnKT4EFKquzWZLtqBw3v5w"
+    ]
+   },
+   "value": 0.0120475,
+   "valueZat": 1204750
+  }
+ ]
+}

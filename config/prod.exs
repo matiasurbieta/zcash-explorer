@@ -15,3 +15,7 @@ config :zcash_explorer, ZcashExplorerWeb.Endpoint,
 
 # Do not print debug messages in production
 config :logger, level: :info
+
+# No per-request log lines: they recorded every address, txid and search query
+# looked up. Errors (5xx crash reports) are still logged.
+config :phoenix, :logger, false

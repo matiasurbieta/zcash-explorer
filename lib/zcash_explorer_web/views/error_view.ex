@@ -18,6 +18,16 @@ defmodule ZcashExplorerWeb.ErrorView do
     "Invalid input"
   end
 
+  # Search refuses keys before any RPC. Only what is true goes here: nginx
+  # still logs the request line, so nothing claims the key was never stored.
+  def render("key_refused.html", %{kind: :viewing}) do
+    "This looks like a viewing key. Search does not take keys, so it was not sent to the node."
+  end
+
+  def render("key_refused.html", %{kind: :spending}) do
+    "This looks like a spending key. Search does not take keys, so it was not sent to the node. Do not share it."
+  end
+
   def render("404.html", _assigns) do
     "Not Found"
   end

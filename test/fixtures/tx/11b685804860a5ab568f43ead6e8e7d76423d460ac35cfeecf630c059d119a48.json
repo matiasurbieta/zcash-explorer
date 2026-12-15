@@ -1,0 +1,53 @@
+{
+ "authdigest": "5a22e3fa1263b7c25f7d984b18330c5860dfb690ec7e301de19218ef90641d46",
+ "blockhash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "blocktime": 1797215428,
+ "confirmations": 1688,
+ "expiryheight": 9999999,
+ "height": 3674502,
+ "in_active_chain": true,
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "size": 239,
+ "time": 1797215428,
+ "txid": "11b685804860a5ab568f43ead6e8e7d76423d460ac35cfeecf630c059d119a48",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 5,
+ "versiongroupid": "26a7270a",
+ "vin": [
+  {
+   "scriptSig": {
+    "asm": "3045022100d88eaba01bc503a43250a1fb6f92f25febe5d03f1de7266847e5b4b4693f21cf02207986f210011b1d5cf0982c58635d73e39870ef281bbdf6d88863e5be8f161226[ALL] 04ec1239f69fa967445aedb4ff94544556ac6e902fd7f1c4f131cdacc1edda7bda68230a385cf9cc55a5410dea7ba50524de1e6fabef6300daad4c3bf8c28ea2cf",
+    "hex": "483045022100d88eaba01bc503a43250a1fb6f92f25febe5d03f1de7266847e5b4b4693f21cf02207986f210011b1d5cf0982c58635d73e39870ef281bbdf6d88863e5be8f161226014104ec1239f69fa967445aedb4ff94544556ac6e902fd7f1c4f131cdacc1edda7bda68230a385cf9cc55a5410dea7ba50524de1e6fabef6300daad4c3bf8c28ea2cf"
+   },
+   "sequence": 4294967295,
+   "txid": "ed1a7cb9c3b031df4e33db15f903d2ec77bf8cc4b681a417d35bd4a1699af654",
+   "vout": 915
+  }
+ ],
+ "vjoinsplit": [],
+ "vout": [
+  {
+   "n": 0,
+   "scriptPubKey": {
+    "addresses": [
+     "t1K5hvUDrGU88N2KHhHh4nJPehAGTh372vQ"
+    ],
+    "asm": "OP_DUP OP_HASH160 0d420e4c0dc41a57ac9c42f0ef91b998fc6b1fd5 OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9140d420e4c0dc41a57ac9c42f0ef91b998fc6b1fd588ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash"
+   },
+   "value": 0.011902,
+   "valueZat": 1190200
+  }
+ ]
+}

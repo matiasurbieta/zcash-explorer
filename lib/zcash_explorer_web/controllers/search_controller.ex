@@ -1,79 +1,79 @@
 defmodule ZcashExplorerWeb.SearchController do
   use ZcashExplorerWeb, :controller
 
-  def search(conn, %{"qs" => qs}) do
-    qs = String.trim(qs)
-    # query zcashd to find out if the user has entered a valid resource
-    # Valid resources:
-    #  Block - height, hash
-    #  Transaction - hash
-    #  Address - Transparent , Shielded
-    # If zcashd responds that a resource is valid, we redirect the user
-    # to the appropriate resource view or redirect them to an error view.
-    tasks = [
-      Task.async(fn -> Zcashex.getblock(qs, 0) end),
-      Task.async(fn -> Zcashex.getrawtransaction(qs, 0) end),
-      Task.async(fn -> Zcashex.validateaddress(qs) end),
-      Task.async(fn -> Zcashex.z_validateaddress(qs) end)
-    ]
+  alias ZcashExplorerWeb.CacheControl
 
-    # order in which the tasks are above defined matters. A task that neither
-    # replied nor exited within the timeout yields nil, so unwrap defensively
-    # instead of matching {:ok, _} and crashing the request.
-    [block_resp, tx_resp, tadd_resp, zadd_resp] =
-      tasks
-      |> Task.yield_many(5000)
-      |> Enum.map(fn {task, res} ->
-        case res || Task.shutdown(task, :brutal_kill) do
-          {:ok, value} -> value
-          _ -> {:error, :timeout}
-        end
-      end)
+  # The input is classified by its shape before anything reaches the node.
+  # This used to send every query, keys included, to getblock (verbosity 0
+  # returns a whole raw block), getrawtransaction, validateaddress and
+  # z_validateaddress, and wait up to 5 s for them.
+  def search(conn, params) do
+    q = String.trim(params["q"] || params["qs"] || "")
 
-    cond do
-      is_valid_block?(block_resp) ->
-        redirect(conn, to: "/blocks/#{qs}")
-
-      is_valid_tx?(tx_resp) ->
-        redirect(conn, to: "/transactions/#{qs}")
-
-      is_valid_taddr?(tadd_resp) ->
-        redirect(conn, to: "/address/#{qs}")
-
-      is_valid_zaddr?(zadd_resp) ->
-        redirect(conn, to: "/address/#{qs}")
-
-      is_valid_unified_address?(zadd_resp) ->
-        redirect(conn, to: "/ua/#{qs}")
-
-      true ->
-        conn
-        |> put_status(:not_found)
-        |> put_view(ZcashExplorerWeb.ErrorView)
-        |> render(:invalid_input)
+    case classify(q) do
+      :height -> redirect(conn, to: "/blocks/#{q}")
+      :hash -> redirect(conn, to: hash_path(String.downcase(q)))
+      :transparent -> redirect(conn, to: "/address/#{q}")
+      :shielded -> redirect(conn, to: "/address/#{q}")
+      :unified -> redirect(conn, to: "/ua/#{q}")
+      {:key, kind} -> refuse(conn, 422, "key_refused.html", kind: kind)
+      :unknown -> refuse(conn, 404, "invalid_input.html", [])
     end
   end
 
-  def is_valid_block?({:ok, {:error, _reason}}), do: false
-  def is_valid_block?({:ok, _hex}), do: true
-  def is_valid_block?(_resp), do: false
+  @doc """
+  What a search string is, from its shape alone. Keys come first: a key must
+  never be mistaken for an address and looked up.
+  """
+  def classify(q) do
+    cond do
+      q =~ ~r/^(zxviews|zxviewtestsapling|zivks|zivktestsapling|uview|uivk|ZiVK|ZiVt)/ ->
+        {:key, :viewing}
 
-  def is_valid_tx?({:ok, _hex}), do: true
-  def is_valid_tx?(_resp), do: false
+      q =~ ~r/^(secret-extended-key-|SK[1-9A-HJ-NP-Za-km-z]{50,}|ST[1-9A-HJ-NP-Za-km-z]{50,})/ ->
+        {:key, :spending}
 
-  def is_valid_taddr?({:ok, %{"isvalid" => true}}), do: true
-  def is_valid_taddr?(_resp), do: false
+      # A WIF private key: 51 or 52 base58 characters starting 5, K or L
+      # (mainnet) or 9 or c (testnet). No address or hash has that shape.
+      q =~ ~r/^[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}$/ ->
+        {:key, :spending}
 
-  # zcashd reported the address kind under "type"; zebrad uses "address_type".
-  def is_valid_zaddr?({:ok, %{"isvalid" => true} = resp}),
-    do: address_type(resp) in ["sprout", "sapling"]
+      q =~ ~r/^\d{1,10}$/ ->
+        :height
 
-  def is_valid_zaddr?(_resp), do: false
+      q =~ ~r/^[0-9a-fA-F]{64}$/ ->
+        :hash
 
-  def is_valid_unified_address?({:ok, %{"isvalid" => true} = resp}),
-    do: address_type(resp) == "unified"
+      q =~ ~r/^(t1|t3|tm|t2)[1-9A-HJ-NP-Za-km-z]{33}$/ or
+          q =~ ~r/^(tex1|textest1)[02-9ac-hj-np-z]+$/ ->
+        :transparent
 
-  def is_valid_unified_address?(_resp), do: false
+      q =~ ~r/^(zs1|ztestsapling1)[02-9ac-hj-np-z]+$/ or q =~ ~r/^z[ct][1-9A-HJ-NP-Za-km-z]{93}$/ ->
+        :shielded
 
-  defp address_type(resp), do: resp["address_type"] || resp["type"]
+      q =~ ~r/^(u1|utest1)[02-9ac-hj-np-z]+$/ ->
+        :unified
+
+      true ->
+        :unknown
+    end
+  end
+
+  # A 64-hex string is a block hash or a txid; one small header lookup tells
+  # them apart. Anything else goes to the transaction page, which says so
+  # when the node does not know the txid either.
+  defp hash_path(hash) do
+    case Zcashex.getblockheader(hash) do
+      {:ok, %{"hash" => _}} -> "/blocks/#{hash}"
+      _ -> "/transactions/#{hash}"
+    end
+  end
+
+  defp refuse(conn, status, template, assigns) do
+    conn
+    |> CacheControl.no_store()
+    |> put_status(status)
+    |> put_view(ZcashExplorerWeb.ErrorView)
+    |> render(template, assigns)
+  end
 end

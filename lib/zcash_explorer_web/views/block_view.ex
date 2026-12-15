@@ -1,5 +1,6 @@
 defmodule ZcashExplorerWeb.BlockView do
   alias ZcashExplorer.Format
+  alias ZcashExplorerWeb.CacheControl
   alias ZcashExplorerWeb.TransactionView
   use ZcashExplorerWeb, :view
 
@@ -10,6 +11,17 @@ defmodule ZcashExplorerWeb.BlockView do
   def mined_time(timestamp) do
     "#{Format.datetime(timestamp)} (#{mined_time_rel(timestamp)})"
   end
+
+  # A final page is cached for a day, so it carries no relative age: "(3 min
+  # ago)" would read the same for 24 hours.
+  def mined_time(timestamp, confirmations) do
+    if CacheControl.final?(confirmations),
+      do: mined_time_without_rel(timestamp),
+      else: mined_time(timestamp)
+  end
+
+  @doc "A count only while it can still change; past the reorg window, Final."
+  def confirmations_text(n), do: if(CacheControl.final?(n), do: "Final", else: n)
 
   def mined_time_without_rel(timestamp), do: Format.datetime(timestamp)
 
