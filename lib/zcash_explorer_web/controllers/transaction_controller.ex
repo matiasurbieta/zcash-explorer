@@ -38,6 +38,6 @@ defmodule ZcashExplorerWeb.TransactionController do
 
     conn
     |> put_resp_content_type("application/json")
-    |> send_resp(status, Poison.encode!(body, pretty: true))
+    |> send_resp(status, Jason.encode!(body, pretty: true))
   end
 end

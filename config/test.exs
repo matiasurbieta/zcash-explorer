@@ -1,22 +1,24 @@
 import Config
 
-# Configure your database
-#
-# The MIX_TEST_PARTITION environment variable can be used
-# to provide built-in test partitioning in CI environment.
-# Run `mix help test` for more information.
-config :zcash_explorer, ZcashExplorer.Repo,
-  username: "postgres",
-  password: "postgres",
-  database: "zcash_explorer_test#{System.get_env("MIX_TEST_PARTITION")}",
-  hostname: "localhost",
-  pool: Ecto.Adapters.SQL.Sandbox
-
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :zcash_explorer, ZcashExplorerWeb.Endpoint,
   http: [port: 4002],
   server: false
 
+# No warmers in tests: each test puts what it needs in the cache, and nothing
+# calls a node. Port 1 refuses at once if a test does reach the RPC client.
+config :zcash_explorer, :warmers, false
+
+config :zcash_explorer, Zcashex,
+  zcashd_hostname: "127.0.0.1",
+  zcashd_port: "1",
+  zcashd_username: "",
+  zcashd_password: "",
+  vk_cpus: "0.2",
+  vk_mem: "512M",
+  vk_runnner_image: "none",
+  zcash_network: "mainnet"
+
 # Print only warnings and errors during test
-config :logger, level: :warn
+config :logger, level: :warning

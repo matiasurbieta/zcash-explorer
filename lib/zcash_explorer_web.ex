@@ -22,7 +22,6 @@ defmodule ZcashExplorerWeb do
       use Phoenix.Controller, namespace: ZcashExplorerWeb
       import Phoenix.LiveView.Controller
       import Plug.Conn
-      import ZcashExplorerWeb.Gettext
       alias ZcashExplorerWeb.Router.Helpers, as: Routes
     end
   end
@@ -57,7 +56,6 @@ defmodule ZcashExplorerWeb do
   def channel do
     quote do
       use Phoenix.Channel
-      import ZcashExplorerWeb.Gettext
     end
   end
 
@@ -86,8 +84,6 @@ defmodule ZcashExplorerWeb do
       # Import basic rendering functionality (render, render_layout, etc)
       import Phoenix.View
 
-      import ZcashExplorerWeb.ErrorHelpers
-      import ZcashExplorerWeb.Gettext
       import Phoenix.LiveView.Helpers
 
       alias ZcashExplorerWeb.Router.Helpers, as: Routes

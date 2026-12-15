@@ -78,7 +78,7 @@ defmodule ZcashExplorerWeb.VkLive do
       Process.send_after(self(), :update, 3000)
     end
 
-    cmd = MuonTrap.cmd("docker", ["logs", socket.assigns.message["container_id"]])
+    cmd = System.cmd("docker", ["logs", socket.assigns.message["container_id"]])
     logs = elem(cmd, 0) |> Phoenix.HTML.Format.text_to_html()
 
     {:noreply,
@@ -108,7 +108,7 @@ defmodule ZcashExplorerWeb.VkLive do
     if disconnected?(reason) do
       Cachex.decr!(:app_cache, "nbjobs")
       # stop the container when the user is no longer connected to the Socket
-      MuonTrap.cmd("docker", ["stop", container_id])
+      System.cmd("docker", ["stop", container_id])
     end
   end
 

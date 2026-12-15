@@ -5,7 +5,7 @@ defmodule ZcashExplorerWeb.BlockChainSizeLive do
   def render(assigns) do
     ~L"""
     <p class="text-2xl font-semibold text-gray-900 dark:dark:bg-slate-800 dark:text-slate-100">
-    <%= Sizeable.filesize(@blockchain_size) %>
+    <%= if is_integer(@blockchain_size), do: ZcashExplorer.Format.gb(@blockchain_size), else: "Not available" %>
     </p>
     """
   end
@@ -19,7 +19,7 @@ defmodule ZcashExplorerWeb.BlockChainSizeLive do
         {:ok, assign(socket, :blockchain_size, info["size_on_disk"])}
 
       {:error, _reason} ->
-        {:ok, assign(socket, :blockchain_size, "loading...")}
+        {:ok, assign(socket, :blockchain_size, nil)}
     end
   end
 

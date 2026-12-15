@@ -23,7 +23,7 @@ defmodule ZcashExplorerWeb.OrchardPoolLive do
         {:ok, assign(socket, :blockchain_info, info)}
 
       {:error, _reason} ->
-        {:ok, assign(socket, :blockchain_info, "loading...")}
+        {:ok, assign(socket, :blockchain_info, %{})}
     end
   end
 
@@ -40,8 +40,10 @@ defmodule ZcashExplorerWeb.OrchardPoolLive do
     value_pools |> get_value_pools() |> Map.get("orchard")
   end
 
-  defp get_value_pools(value_pools) do
+  defp get_value_pools(value_pools) when is_list(value_pools) do
     Enum.map(value_pools, fn %{"id" => name, "chainValue" => value} -> {name, value} end)
     |> Map.new()
   end
+
+  defp get_value_pools(_cold_cache), do: %{}
 end

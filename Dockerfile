@@ -1,7 +1,7 @@
 FROM elixir:1.18.3-otp-27-alpine AS build
 
 # install build dependencies
-RUN apk add --update --no-cache build-base --update nodejs npm git
+RUN apk add --update --no-cache nodejs npm git
 
 # prepare build dir
 WORKDIR /app

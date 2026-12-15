@@ -7,9 +7,6 @@
 # General application configuration
 import Config
 
-config :zcash_explorer,
-  ecto_repos: [ZcashExplorer.Repo]
-
 # Configures the endpoint
 config :zcash_explorer, ZcashExplorerWeb.Endpoint,
   url: [host: "localhost"],

@@ -62,7 +62,9 @@ defmodule ZcashExplorerWeb.RecentBlocksLive do
       {:error, _reason} ->
         # The template iterates this assign, so a cold cache has to fall back to
         # an empty list; "loading..." raised Protocol.UndefinedError on /mempool.
-        {:ok, assign(socket, :block_cache, [])}
+        # The header reads @chain, so it needs a value too.
+        {:ok,
+         assign(socket, block_cache: [], chain: ZcashExplorer.Cache.field("metrics", "chain"))}
     end
   end
 

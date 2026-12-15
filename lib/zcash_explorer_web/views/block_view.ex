@@ -1,4 +1,5 @@
 defmodule ZcashExplorerWeb.BlockView do
+  alias ZcashExplorer.Format
   alias ZcashExplorerWeb.TransactionView
   use ZcashExplorerWeb, :view
 
@@ -7,18 +8,12 @@ defmodule ZcashExplorerWeb.BlockView do
   end
 
   def mined_time(timestamp) do
-    abs = timestamp |> Timex.from_unix() |> Timex.format!("{ISOdate} {ISOtime}")
-    rel = timestamp |> Timex.from_unix() |> Timex.format!("{relative}", :relative)
-    abs <> " " <> "(#{rel})"
+    "#{Format.datetime(timestamp)} (#{mined_time_rel(timestamp)})"
   end
 
-  def mined_time_without_rel(timestamp) do
-    timestamp |> Timex.from_unix() |> Timex.format!("{ISOdate} {ISOtime}")
-  end
+  def mined_time_without_rel(timestamp), do: Format.datetime(timestamp)
 
-  def mined_time_rel(timestamp) do
-    timestamp |> Timex.from_unix() |> Timex.format!("{relative}", :relative)
-  end
+  def mined_time_rel(timestamp), do: Format.age(System.os_time(:second) - timestamp) <> " ago"
 
   def transaction_count(txs) do
     txs |> length()

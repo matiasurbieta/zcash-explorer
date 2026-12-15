@@ -109,7 +109,7 @@ defmodule ZcashExplorerWeb.PageController do
          true <- String.to_integer(height) >= 0,
          true <- cur_jobs <= 10 do
       cmd =
-        MuonTrap.cmd("docker", [
+        System.cmd("docker", [
           "create",
           "-t",
           "-i",
@@ -128,7 +128,7 @@ defmodule ZcashExplorerWeb.PageController do
         ])
 
       container_id = elem(cmd, 0) |> String.trim_trailing("\n") |> String.slice(0, 12)
-      Task.start(fn -> MuonTrap.cmd("docker", ["start", "-a", "-i", container_id]) end)
+      Task.start(fn -> System.cmd("docker", ["start", "-a", "-i", container_id]) end)
 
       render(conn, "vk_txs.html",
         csrf_token: get_csrf_token(),
@@ -182,42 +182,35 @@ defmodule ZcashExplorerWeb.PageController do
   - `/api/supply?q=circulatingSupply` → `"654321.09"`
   """
   def supply(conn, params) do
-    if params == %{} do
-      info = ZcashExplorer.Cache.get("metrics", %{})
-      build = ZcashExplorer.Cache.field("info", "build")
-      info = Map.put(info, "build", build)
-      # Extract the chainValue from the chainSupply map
-      value_pools = info["valuePools"]
-      json(conn, value_pools)
+    with {:ok, info} <- ZcashExplorer.Cache.fetch("metrics"),
+         pools when is_list(pools) <- info["valuePools"] do
+      supply_response(conn, params, info, pools)
     else
-      case params["q"] do
-        "totalSupply" ->
-          info = ZcashExplorer.Cache.get("metrics", %{})
-          build = ZcashExplorer.Cache.field("info", "build")
-          info = Map.put(info, "build", build)
-          # get total supply (chain value)
-          total_supply = get_in(info, ["chainSupply", "chainValue"])
-          send_resp(conn, 200, to_string(total_supply))
-
-        "circulatingSupply" ->
-          info = ZcashExplorer.Cache.get("metrics", %{})
-          build = ZcashExplorer.Cache.field("info", "build")
-          info = Map.put(info, "build", build)
-          total_supply = get_in(info, ["chainSupply", "chainValue"])
-
-          value_pools = info["valuePools"]
-          # Find the map where id == "lockbox"
-          lockbox = Enum.find(value_pools, fn pool -> pool["id"] == "lockbox" end)
-
-          lockbox_supply = lockbox["chainValue"]
-          circulating_supply = total_supply - lockbox_supply
-          send_resp(conn, 200, to_string(circulating_supply))
-
-        _ ->
-          send_resp(conn, 404, "valid query keys are 'totalSupply' and 'circulatingSupply'")
-      end
+      _cold_cache ->
+        conn
+        |> ZcashExplorerWeb.CacheControl.no_store()
+        |> send_resp(503, "supply not available yet")
     end
   end
+
+  defp supply_response(conn, params, _info, pools) when map_size(params) == 0,
+    do: json(conn, pools)
+
+  # Integer zats, so the text never carries float noise; a chain with no
+  # lockbox pool subtracts nothing.
+  defp supply_response(conn, %{"q" => "totalSupply"}, info, _pools),
+    do: send_resp(conn, 200, ZcashExplorer.Format.zec_plain(zat(info["chainSupply"])))
+
+  defp supply_response(conn, %{"q" => "circulatingSupply"}, info, pools) do
+    lockbox = Enum.find_value(pools, 0, &(&1["id"] == "lockbox" && zat(&1)))
+    send_resp(conn, 200, ZcashExplorer.Format.zec_plain(zat(info["chainSupply"]) - lockbox))
+  end
+
+  defp supply_response(conn, _params, _info, _pools),
+    do: send_resp(conn, 404, "valid query keys are 'totalSupply' and 'circulatingSupply'")
+
+  defp zat(%{"chainValueZat" => zat}) when is_integer(zat), do: zat
+  defp zat(%{"chainValue" => zec}), do: round(zec * 100_000_000)
 
   defp cache_recent(conn, _opts), do: ZcashExplorerWeb.CacheControl.recent(conn)
 end

@@ -8,10 +8,6 @@ defmodule ZcashExplorer.Application do
 
   def start(_type, _args) do
     children = [
-      # Start the Ecto repository
-      # ZcashExplorer.Repo,
-      # Start the Telemetry supervisor
-      ZcashExplorerWeb.Telemetry,
       # Start the PubSub system
       {Phoenix.PubSub, name: ZcashExplorer.PubSub},
       # Start the Endpoint (http/https)
@@ -38,15 +34,7 @@ defmodule ZcashExplorer.Application do
         name: :app_cache,
         limit: limit(size: 10_000, policy: Cachex.Policy.LRW, reclaim: 0.1),
         expiration: expiration(default: :timer.hours(1), interval: :timer.minutes(5)),
-        warmers: [
-          warmer(module: ZcashExplorer.Metrics.MetricsWarmer, state: {}),
-          warmer(module: ZcashExplorer.Metrics.MempoolInfoWarmer, state: {}),
-          warmer(module: ZcashExplorer.Metrics.NetworkSolpsWarmer, state: {}),
-          warmer(module: ZcashExplorer.Blocks.RecentBlocks, state: {}),
-          warmer(module: ZcashExplorer.Mempool.MempoolWarmer, state: {}),
-          warmer(module: ZcashExplorer.Nodes.NodeWarmer, state: {}),
-          warmer(module: ZcashExplorer.Metrics.InfoWarmer, state: {})
-        ]
+        warmers: warmers()
       }
     ]
 
@@ -54,6 +42,23 @@ defmodule ZcashExplorer.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: ZcashExplorer.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  # Tests turn the warmers off (config/test.exs) so each test owns the cache
+  # and no warmer calls the node.
+  defp warmers do
+    if Application.get_env(:zcash_explorer, :warmers, true) do
+      [
+        warmer(module: ZcashExplorer.Metrics.MetricsWarmer, state: {}),
+        warmer(module: ZcashExplorer.Metrics.NetworkSolpsWarmer, state: {}),
+        warmer(module: ZcashExplorer.Blocks.RecentBlocks, state: {}),
+        warmer(module: ZcashExplorer.Mempool.MempoolWarmer, state: {}),
+        warmer(module: ZcashExplorer.Nodes.NodeWarmer, state: {}),
+        warmer(module: ZcashExplorer.Metrics.InfoWarmer, state: {})
+      ]
+    else
+      []
+    end
   end
 
   # Tell Phoenix to update the endpoint configuration
