@@ -41,6 +41,18 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.gb(284_684_833_115) == "284.7 GB"
   end
 
+  test "date/1 prints the UTC date" do
+    assert Format.date(1_529_971_200) == "Jun 26, 2018"
+    assert Format.date(1_797_215_493) == "Dec 14, 2026"
+  end
+
+  test "zec/1 splits off the trailing zeros, with U+2212 for a minus" do
+    assert Format.zec(156_250_000) == {"1.5625", "0000"}
+    assert Format.zec(26_041_666) == {"0.26041666", ""}
+    assert Format.zec(7_000_000_000) == {"70.", "00000000"}
+    assert Format.zec(-49_999_990) == {"−0.4999999", "0"}
+  end
+
   test "zec_plain/1 keeps all 8 decimals and the sign" do
     assert Format.zec_plain(1_709_444_599_826_601) == "17094445.99826601"
     assert Format.zec_plain(7_000_000_000) == "70.00000000"

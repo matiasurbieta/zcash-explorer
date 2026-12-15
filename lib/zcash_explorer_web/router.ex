@@ -43,6 +43,13 @@ defmodule ZcashExplorerWeb.Router do
     get "/transactions/:txid", TransactionController, :get_transaction
     get "/strip", PageController, :strip
     get "/privacy.html", PageController, :privacy
+    get "/upgrades", PageController, :upgrades
+  end
+
+  # Sessionless too, but outside :public_cacheable: a calendar app may ask
+  # only for text/calendar, which that pipeline's html-only accepts refuses.
+  scope "/", ZcashExplorerWeb do
+    get "/upgrades/next.ics", PageController, :upgrades_ics
   end
 
   scope "/", ZcashExplorerWeb do
@@ -60,12 +67,12 @@ defmodule ZcashExplorerWeb.Router do
     get "/nodes", PageController, :nodes
     get "/vk", PageController, :vk
     post "/vk", PageController, :do_import_vk
-    get "/blockchain-info", PageController, :blockchain_info
     get "/ua/:address", AddressController, :get_ua
   end
 
-  # The old header-less LiveView routes. Nobody could check who still calls
-  # them, so each one points for good to the closest page.
+  # The old header-less LiveView routes, and pages that moved. Nobody could
+  # check who still calls them, so each one points for good to the closest
+  # page, never to another moved route.
   scope "/", ZcashExplorerWeb do
     get "/metrics/difficulty", PageController, :moved, assigns: %{to: "/"}
     get "/metrics/block_count", PageController, :moved, assigns: %{to: "/"}
@@ -75,10 +82,12 @@ defmodule ZcashExplorerWeb.Router do
     get "/index/recent_blocks", PageController, :moved, assigns: %{to: "/"}
     get "/index/recent_transactions", PageController, :moved, assigns: %{to: "/"}
     get "/live/raw_mempool", PageController, :moved, assigns: %{to: "/mempool"}
-    get "/live/orchard_pool", PageController, :moved, assigns: %{to: "/blockchain-info"}
+    # Phase 10 sends it to /pools.
+    get "/live/orchard_pool", PageController, :moved, assigns: %{to: "/"}
     get "/live/nodes", PageController, :moved, assigns: %{to: "/nodes"}
     get "/vkdetails", PageController, :moved, assigns: %{to: "/vk"}
-    get "/blockchain-info-live", PageController, :moved, assigns: %{to: "/blockchain-info"}
+    get "/blockchain-info-live", PageController, :moved, assigns: %{to: "/upgrades"}
+    get "/blockchain-info", PageController, :moved, assigns: %{to: "/upgrades"}
   end
 
   scope "/", ZcashExplorerWeb do

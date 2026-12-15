@@ -100,6 +100,11 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>kbd){display:none}
 .sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding-top:16px;border-top:2px solid var(--ink)}
 .zx .sec-head>:is(h2,.h2){padding-top:0;border-top:0}
 .zx .sec-head+*{margin-top:20px}
+.page-head+.lead{margin-top:16px}
+.lead+.small{margin-top:8px}
+.zx h3+.t-wrap{margin-top:8px}
+/* two blocks side by side, stacked once either would get under 420 px */
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start;gap:40px clamp(40px,7.5vw,108px)}
 .article{display:grid;grid-template-columns:minmax(0,1fr) 302px;align-items:start;gap:48px clamp(48px,9.25vw,133px)}
 .split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start;gap:48px clamp(40px,7.5vw,108px)}
 @media (max-width:900px){.article,.split{grid-template-columns:minmax(0,1fr)}}
@@ -139,9 +144,10 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>kbd){display:none}
 .search>input::-webkit-search-decoration,.search>input::-webkit-search-cancel-button{-webkit-appearance:none}
 .search>kbd{position:absolute;top:12px;right:12px}
 /* a Testnet tag takes about 90 px: a narrower search keeps the row on one line */
-@media (min-width:801px){.hdr:has(.tag) .search{flex-basis:120px}}
-/* 800 px: the wide row needs 781 px (more once Pools, Upgrades and API join). */
-@media (max-width:800px){
+@media (min-width:901px){.hdr:has(.tag) .search{flex-basis:120px}}
+/* 900 px: the wide row needs 872 px with Upgrades, 876 px with a Testnet tag
+   (more once Pools and API join). */
+@media (max-width:900px){
 .zx .search>input{font-size:16px}
 /* Phones with popover support: logo, Search and Menu; the rest in the panel. */
 @supports selector(:popover-open){
@@ -267,6 +273,27 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>kbd){display:none}
 .t tbody tr:hover>*{background:var(--hover)}
 .zx .t tfoot>tr>*{padding:12px;border-top:1px solid var(--edge);border-bottom:0;font-weight:600}
 .t .hash{font-size:13px}
+.t-nw td:not(:last-child){white-space:nowrap}
+.t-up{min-width:760px}
+.t-up thead th:nth-child(1){width:12%}
+.t-up thead th:nth-child(2),.t-up thead th:nth-child(3){width:15%}
+.t-up thead th:nth-child(4){width:13%}
+.t-up thead th:nth-child(5){width:45%}
+.t-nu7{min-width:480px}
+.t-nu7 thead th:nth-child(1){width:34%}
+.t-nu7 thead th:nth-child(2){width:28%}
+.t-nu7 thead th:nth-child(3){width:38%}
+
+/* data: the Upgrades timeline. --x is a height's share of the axis, in
+   percent; the server sets it, each label's row (up, dn or dn2) and --w, the
+   box's minimum width in px: 900, more when labels crowd. */
+.tl-wrap+.t-wrap{margin-top:40px}
+.tl{position:relative;min-width:calc(var(--w)*1px);height:148px}
+.tl-axis{position:absolute;top:52px;left:0;width:calc(var(--x)*1%);border-top:1px solid var(--edge)}
+.tl-l{position:absolute;left:calc(var(--x)*1%);display:flex;flex-direction:column;padding-left:6px;border-left:1px solid var(--ink-2);font:600 13px/18px var(--sans);color:var(--ink);white-space:nowrap}
+.tl-up{top:0;height:52px}
+.tl-dn{top:52px;height:48px;justify-content:flex-end}
+.tl-dn2{top:52px;height:92px;justify-content:flex-end}
 
 /* data: proportion bar and legend */
 .bar{display:flex;gap:2px;height:32px}

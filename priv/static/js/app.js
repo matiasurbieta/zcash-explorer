@@ -40,13 +40,16 @@
     root.classList.toggle("dark", t === "dark" || (t === "system" && darkOS.matches));
   }
   // UTC is what the server printed; Local and Unix rewrite it. Ages tick below.
+  // A time[data-date] stays a date under Local.
   function applyTime(format) {
     document.querySelectorAll("time[datetime]:not([data-age])").forEach(function (el) {
       var d = new Date(el.dateTime);
       if (isNaN(d)) return;
       if (el.dataset.utc == null) el.dataset.utc = el.textContent;
-      el.textContent =
-        format === "local" ? d.toLocaleString() : format === "unix" ? String(Math.floor(d / 1000)) : el.dataset.utc;
+      var local = el.hasAttribute("data-date")
+        ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+        : d.toLocaleString();
+      el.textContent = format === "local" ? local : format === "unix" ? String(Math.floor(d / 1000)) : el.dataset.utc;
     });
   }
   function applyAdvanced(on) {
@@ -104,9 +107,9 @@
     return true;
   }
 
-  // A phone turned sideways gets the wide header (app.css, 800 px), which
+  // A phone turned sideways gets the wide header (app.css, 900 px), which
   // lays the panel out in the row; an open panel would float over it.
-  var phone = window.matchMedia("(max-width: 800px)");
+  var phone = window.matchMedia("(max-width: 900px)");
   onChange(phone, function () {
     var panel = document.getElementById("hdr-menu");
     if (!phone.matches && panel && panel.hidePopover && panel.matches(":popover-open")) panel.hidePopover();

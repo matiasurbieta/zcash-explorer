@@ -8,6 +8,10 @@ defmodule ZcashExplorer.Format do
   def datetime(unix) when is_integer(unix),
     do: unix |> DateTime.from_unix!() |> Calendar.strftime("%Y-%m-%d %H:%M:%S")
 
+  @doc "Unix seconds as the UTC date `Jun 26, 2018`."
+  def date(unix) when is_integer(unix),
+    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y")
+
   @doc "Seconds as `36 s`, `4 min`, `2 h` or `3 d`. A negative span (clock skew) is `0 s`."
   def age(s) when is_integer(s) and s < 60, do: "#{max(s, 0)} s"
   def age(s) when is_integer(s) and s < 3_600, do: "#{div(s, 60)} min"
@@ -38,5 +42,16 @@ defmodule ZcashExplorer.Format do
     sign = if zat < 0, do: "-", else: ""
     zat = abs(zat)
     "#{sign}#{div(zat, 100_000_000)}." <> String.pad_leading("#{rem(zat, 100_000_000)}", 8, "0")
+  end
+
+  @doc """
+  Zats as ZEC with 8 decimals, split into the significant part and the trailing
+  zeros pages mute: `156250000` is `{"1.5625", "0000"}`. A minus is U+2212.
+  """
+  def zec(zat) when is_integer(zat) do
+    plain = zec_plain(abs(zat))
+    significant = String.trim_trailing(plain, "0")
+    sign = if zat < 0, do: "−", else: ""
+    {sign <> significant, String.duplicate("0", byte_size(plain) - byte_size(significant))}
   end
 end

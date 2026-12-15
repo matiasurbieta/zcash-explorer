@@ -9,7 +9,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
   # The test node refuses every call, so this is the not-found page.
   @tx_page "/transactions/" <> String.duplicate("ab", 32)
-  @session_pages ~w(/ /mempool /blockchain-info /nodes /broadcast /payment-disclosure /vk)
+  @session_pages ~w(/ /mempool /nodes /broadcast /payment-disclosure /vk)
 
   describe "Phoenix and LiveView client JS" do
     test "comes from the deps with an immutable cache", %{conn: conn} do
@@ -57,8 +57,10 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
   test "no page loads anything from another origin", %{conn: conn} do
     pages = Enum.map(@session_pages ++ ["/privacy.html"], &html_response(get(conn, &1), 200))
+    # 200 or, on a cold cache, 503: the same shell either way.
+    upgrades = get(conn, "/upgrades").resp_body
 
-    for html <- [html_response(get(conn, @tx_page), 404) | pages] do
+    for html <- [html_response(get(conn, @tx_page), 404), upgrades | pages] do
       for url <- fetched_urls(html),
           do: assert(url =~ ~r{^/[^/]} or url =~ ~r{^data:}, "loads #{url}")
 
@@ -96,13 +98,16 @@ defmodule ZcashExplorerWeb.FoundationTest do
       "/index/recent_blocks" => "/",
       "/index/recent_transactions" => "/",
       "/live/raw_mempool" => "/mempool",
-      "/live/orchard_pool" => "/blockchain-info",
+      "/live/orchard_pool" => "/",
       "/live/nodes" => "/nodes",
       "/vkdetails" => "/vk",
-      "/blockchain-info-live" => "/blockchain-info"
+      "/blockchain-info-live" => "/upgrades",
+      "/blockchain-info" => "/upgrades"
     }
 
     for {from, to} <- moved, do: assert(redirected_to(get(conn, from), 301) == to)
+    # No redirect leads to another one.
+    for {_from, to} <- moved, do: refute(Map.has_key?(moved, to))
   end
 
   # What the browser fetches on its own: scripts, images, and stylesheet,

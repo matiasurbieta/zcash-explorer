@@ -51,4 +51,14 @@ defmodule ZcashExplorerWeb.Components do
     <time datetime={@strip.time} data-age={@strip.age}><%= Format.age(@strip.age) %></time>
     """
   end
+
+  @doc "`zat` as ZEC with 8 decimals, the trailing zeros muted. The caller adds the unit."
+  def zec(assigns) do
+    {significant, zeros} = Format.zec(assigns.zat)
+    assigns = assign(assigns, significant: significant, zeros: zeros)
+
+    ~H"""
+    <%= @significant %><%= if @zeros != "" do %><span class="z"><%= @zeros %></span><% end %>
+    """
+  end
 end

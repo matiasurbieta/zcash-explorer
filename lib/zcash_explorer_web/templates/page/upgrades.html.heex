@@ -1,0 +1,88 @@
+<main class="wrap">
+  <div class="page-head"><h1>Network upgrades</h1></div>
+<%= if @rows do %>
+  <p class="lead"><%= Enum.count(@rows, &(&1.status == :active)) %> upgrades are active on <%= @zcash_network %>.<%= case @nu8 do %>
+    <% %{status: :not_scheduled} -> %> NU8 has no <%= @zcash_network %> activation height yet.
+    <% %{status: :scheduled, height: height, time: nil} -> %> NU8 activates at #<%= Format.int(height) %>.
+    <% %{status: :scheduled, height: height, time: time} -> %> NU8 activates at #<%= Format.int(height) %>, ≈ <.date unix={time} /> at 25 s per block. <a href="/upgrades/next.ics">Add to calendar</a>
+    <% _active -> %>
+  <% end %></p>
+  <%= if @nu8.status != :active do %>
+  <p class="small" id="nu8-drafts">Proposed for NU8 (drafts): <a href="https://zips.z.cash/zip-0219">ZIP&nbsp;219</a>, <a href="https://zips.z.cash/zip-0274">ZIP&nbsp;274</a>, <a href="https://zips.z.cash/zip-1018">ZIP&nbsp;1018</a>, <a href="https://zips.z.cash/zip-0317">ZIP&nbsp;317 rev&nbsp;3</a>.</p>
+  <% end %>
+
+  <section class="sec" aria-labelledby="up-h">
+    <div class="sec-head"><h2 id="up-h">Upgrades</h2></div>
+    <% tl = timeline(@rows, @tip) %>
+    <div class="t-wrap tl-wrap" tabindex="0" role="region" aria-label="Timeline by height">
+      <div class="tl num" role="img" aria-label={tl.label} style={"--w:#{tl.width}"}>
+        <span class="tl-axis" style={"--x:#{tl.axis}"}></span>
+        <%= for label <- tl.labels do %>
+        <div class={"tl-l tl-#{label.row}"} style={"--x:#{label.x}"}><%= label.name %></div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="t-wrap">
+      <table class="t t-nw t-up">
+        <caption class="sr">Network upgrades by activation height</caption>
+        <thead><tr><th scope="col">Upgrade</th><th scope="col" class="r">Activation height</th><th scope="col">Activated</th><th scope="col">Status</th><th scope="col">What changed</th></tr></thead>
+        <tbody>
+          <%= for row <- @rows do %>
+          <tr>
+            <th scope="row"><%= row.name %></th>
+            <%= cond do %>
+              <% row.height == nil -> %><td class="r">Not set</td>
+              <% row.height <= @tip -> %><td class="r"><a href={"/blocks/#{row.height}"}>#<%= Format.int(row.height) %></a></td>
+              <% true -> %><td class="r">#<%= Format.int(row.height) %></td>
+            <% end %>
+            <%= case row do %>
+              <% %{status: :not_scheduled} -> %><td class="muted">—</td>
+              <% %{time: nil} -> %><td>Not available</td>
+              <% %{status: :scheduled, time: time} -> %><td>≈ <.date unix={time} /> at 25 s per block</td>
+              <% %{time: time} -> %><td><.date unix={time} /></td>
+            <% end %>
+            <td><%= status_word(row.status) %></td>
+            <td><.what_changed name={row.name} drafts={@nu8.status != :active} /></td>
+          </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="rw-h">
+    <div class="sec-head"><h2 id="rw-h">Block reward schedule</h2></div>
+    <div class="pair">
+      <dl class="kv">
+        <%= case @halving do %>
+          <% {height, zat} -> %>
+          <div><dt>Next halving</dt><dd class="num">#<%= Format.int(height) %><%= if @halving_time do %>, ≈ <%= ZcashExplorer.Upgrades.month_phrase(@halving_time) %> at 25 s per block<% end %></dd></div>
+          <div><dt>Subsidy after it</dt><dd class="num"><.zec zat={zat} /><span class="unit"><%= unit(@zcash_network) %></span></dd></div>
+          <% nil -> %>
+          <div><dt>Next halving</dt><dd>Not available</dd></div>
+          <div><dt>Subsidy after it</dt><dd>Not available</dd></div>
+        <% end %>
+      </dl>
+      <div>
+        <h3>NU7 changes</h3>
+        <div class="t-wrap">
+          <table class="t t-nu7">
+            <caption class="sr">NU7 changes, before and after</caption>
+            <thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Target block time</th><td>75 s</td><td>25 s</td></tr>
+              <tr><th scope="row">Blocks per day</th><td>1,152</td><td>3,456</td></tr>
+              <tr><th scope="row">Subsidy (<%= unit(@zcash_network) %>)</th><td>1.5625<span class="z">0000</span></td><td>0.52083333</td></tr>
+              <tr><th scope="row">Issuance per day (<%= unit(@zcash_network) %>)</th><td>≈ 1,800 at 75 s</td><td>≈ 1,800 at 25 s, unchanged</td></tr>
+              <tr><th scope="row">Fees</th><td>100% to the miner</td><td>40% to the miner and 60% removed (<a href="https://zips.z.cash/zip-0235">ZIP 235</a>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+<% else %>
+  <p class="lead">Not available</p>
+<% end %>
+</main>
