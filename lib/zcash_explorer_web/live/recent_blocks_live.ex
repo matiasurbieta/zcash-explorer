@@ -47,6 +47,7 @@ defmodule ZcashExplorerWeb.RecentBlocksLive do
             <% end %>
     </tbody>
     </table>
+    </div>
     """
   end
 

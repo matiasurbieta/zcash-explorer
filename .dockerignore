@@ -1,5 +1,6 @@
 _build
 deps
-assets/node_modules
 test
 .env
+erl_crash.dump
+.playwright-mcp

@@ -52,7 +52,6 @@ defmodule ZcashExplorer.Application do
     if Application.get_env(:zcash_explorer, :warmers, true) do
       [
         warmer(module: ZcashExplorer.Metrics.MetricsWarmer, state: {}),
-        warmer(module: ZcashExplorer.Metrics.NetworkSolpsWarmer, state: {}),
         warmer(module: ZcashExplorer.Blocks.RecentBlocks, state: {}),
         warmer(module: ZcashExplorer.Mempool.MempoolWarmer, state: {}),
         warmer(module: ZcashExplorer.Nodes.NodeWarmer, state: {}),

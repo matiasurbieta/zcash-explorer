@@ -1,0 +1,117 @@
+defmodule ZcashExplorerWeb.FoundationTest do
+  @moduledoc """
+  The build without npm: what every page loads, from where, under which
+  headers, and where the old header-less routes went.
+  """
+  use ZcashExplorerWeb.ConnCase, async: true
+
+  alias ZcashExplorerWeb.LayoutView
+
+  # The test node refuses every call, so this is the not-found page.
+  @tx_page "/transactions/" <> String.duplicate("ab", 32)
+  @session_pages ~w(/ /mempool /blockchain-info /nodes /broadcast /payment-disclosure /vk)
+
+  describe "Phoenix and LiveView client JS" do
+    test "comes from the deps with an immutable cache", %{conn: conn} do
+      for app <- [:phoenix, :phoenix_live_view] do
+        conn = get(conn, LayoutView.vendor_path(app))
+        assert conn.status == 200
+        assert get_resp_header(conn, "cache-control") == ["public, max-age=31536000, immutable"]
+        assert conn.resp_body == File.read!(Application.app_dir(app, "priv/static/#{app}.min.js"))
+      end
+    end
+
+    test "nothing else in the deps' priv/static is served", %{conn: conn} do
+      vsn = Application.spec(:phoenix, :vsn)
+      assert_error_sent 404, fn -> get(conn, "/vendor/#{vsn}/phoenix.js") end
+    end
+
+    # Else a cache could keep today's client under a future version's URL.
+    test "no other version answers", %{conn: conn} do
+      for path <- [
+            "/vendor/9.9.9/phoenix_live_view.min.js?vsn=9.9.9",
+            "/vendor/phoenix_live_view.min.js?vsn=9.9.9"
+          ],
+          do: assert_error_sent(404, fn -> get(conn, path) end)
+    end
+
+    test "loads only on session pages", %{conn: conn} do
+      assert html_response(get(conn, "/"), 200) =~ LayoutView.vendor_path(:phoenix_live_view)
+      refute html_response(get(conn, @tx_page), 404) =~ "/vendor/"
+    end
+  end
+
+  describe "security headers" do
+    test "are on session and sessionless pages", %{conn: conn} do
+      for conn <- [get(conn, "/"), get(conn, @tx_page), get(conn, "/privacy.html")] do
+        assert get_resp_header(conn, "content-security-policy") == [
+                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " <>
+                   "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
+                   "base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+               ]
+
+        assert get_resp_header(conn, "referrer-policy") == ["same-origin"]
+      end
+    end
+  end
+
+  test "no page loads anything from another origin", %{conn: conn} do
+    pages = Enum.map(@session_pages ++ ["/privacy.html"], &html_response(get(conn, &1), 200))
+
+    for html <- [html_response(get(conn, @tx_page), 404) | pages] do
+      for url <- fetched_urls(html),
+          do: assert(url =~ ~r{^/[^/]} or url =~ ~r{^data:}, "loads #{url}")
+
+      # The CSP blocks inline scripts, so a page may only have script files.
+      refute html =~ ~r/<script(?![^>]*\ssrc=)[^>]*>/
+    end
+  end
+
+  describe "legacy.css" do
+    test "is linked before app.css on a page that has not moved to v2.1", %{conn: conn} do
+      html = html_response(get(conn, "/"), 200)
+      assert html =~ ~r{href="/css/legacy.css".*href="/css/app.css"}s
+    end
+
+    test "is left out once the page assigns v21" do
+      html =
+        Phoenix.View.render_to_string(LayoutView, "root.html",
+          conn: ZcashExplorerWeb.Endpoint,
+          v21: true,
+          inner_content: ""
+        )
+
+      refute html =~ "legacy.css"
+      assert html =~ ~s(href="/css/app.css")
+    end
+  end
+
+  test "the old header-less routes moved for good", %{conn: conn} do
+    moved = %{
+      "/metrics/difficulty" => "/",
+      "/metrics/block_count" => "/",
+      "/metrics/blockchain_size" => "/",
+      "/metrics/mempool_info" => "/",
+      "/metrics/networksolps" => "/",
+      "/index/recent_blocks" => "/",
+      "/index/recent_transactions" => "/",
+      "/live/raw_mempool" => "/mempool",
+      "/live/orchard_pool" => "/blockchain-info",
+      "/live/nodes" => "/nodes",
+      "/vkdetails" => "/vk",
+      "/blockchain-info-live" => "/blockchain-info"
+    }
+
+    for {from, to} <- moved, do: assert(redirected_to(get(conn, from), 301) == to)
+  end
+
+  # What the browser fetches on its own: scripts, images, and stylesheet,
+  # preload, preconnect and icon links. Plain <a> links are not fetched.
+  defp fetched_urls(html) do
+    for [tag] <- Regex.scan(~r/<(?:script|img|link)\b[^>]*>/i, html),
+        not String.starts_with?(tag, "<link") or
+          tag =~ ~r/rel="(stylesheet|preload|preconnect|dns-prefetch|icon)"/,
+        [_, url] <- Regex.scan(~r/\s(?:src|href)="([^"]*)"/, tag),
+        do: url
+  end
+end

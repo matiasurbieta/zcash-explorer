@@ -85,6 +85,7 @@ defmodule ZcashExplorerWeb do
       import Phoenix.View
 
       import Phoenix.LiveView.Helpers
+      import ZcashExplorerWeb.Components
 
       alias ZcashExplorerWeb.Router.Helpers, as: Routes
     end

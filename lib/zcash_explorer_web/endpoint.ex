@@ -20,7 +20,23 @@ defmodule ZcashExplorerWeb.Endpoint do
     at: "/",
     from: :zcash_explorer,
     gzip: true,
-    only: ~w(css fonts images js favicon.ico robots.txt privacy.html)
+    only: ~w(css fonts js favicon.ico robots.txt)
+
+  # The Phoenix and LiveView client JS straight from the deps, so it always
+  # matches mix.lock. The version is in the path, so a URL for any other
+  # version is a 404 that no cache can keep; LayoutView.vendor_path/1 adds
+  # ?vsn=, which gets an immutable cache header. The Docker build gzips both.
+  plug Plug.Static,
+    at: "/vendor/#{Application.spec(:phoenix, :vsn)}",
+    from: {:phoenix, "priv/static"},
+    gzip: true,
+    only: ~w(phoenix.min.js)
+
+  plug Plug.Static,
+    at: "/vendor/#{Application.spec(:phoenix_live_view, :vsn)}",
+    from: {:phoenix_live_view, "priv/static"},
+    gzip: true,
+    only: ~w(phoenix_live_view.min.js)
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

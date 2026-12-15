@@ -9,6 +9,32 @@ defmodule ZcashExplorerWeb.PageController do
     render(conn, "index.html", page_title: "Zcash Explorer - Search the Zcash Blockchain")
   end
 
+  # The status strip alone, for app.js to put into every page's empty shell.
+  # It reads only the warmers' cache, which they refresh every 15s.
+  def strip(conn, _params) do
+    case ZcashExplorerWeb.Strip.current() do
+      nil ->
+        conn |> ZcashExplorerWeb.CacheControl.no_store() |> send_resp(204, "")
+
+      strip ->
+        conn
+        |> ZcashExplorerWeb.CacheControl.recent()
+        |> html(Phoenix.HTML.Safe.to_iodata(ZcashExplorerWeb.Components.strip(%{strip: strip})))
+    end
+  end
+
+  # Today's policy inside the shell, without a session (Phase 6 rewrites the
+  # copy). 15s, so a deploy's change shows at once.
+  def privacy(conn, _params) do
+    conn
+    |> ZcashExplorerWeb.CacheControl.recent()
+    |> render("privacy.html", page_title: "Zcash Explorer - Privacy Policy")
+  end
+
+  # The router sets :to for each route that moved.
+  def moved(conn, _params),
+    do: conn |> put_status(:moved_permanently) |> redirect(to: conn.assigns.to)
+
   def broadcast(conn, _params) do
     render(conn, "broadcast.html",
       csrf_token: get_csrf_token(),

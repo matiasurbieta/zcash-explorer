@@ -2,25 +2,83 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-Compatible" content="IE=edge"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <%= live_title_tag assigns[:page_title] || " " %>
-    <%!-- z.cash fonts: DM Serif Display for h1; Inter body is bundled via @fontsource --%>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href={"#{Routes.static_path(@conn, "/css/app.css")}"}/>
-    <%= if assigns[:public_cache] do %><meta name="csrf-token" content=""><% else %><%= csrf_meta_tag() %><% end %>
-    <script defer type="text/javascript" src={"#{Routes.static_path(@conn, "/js/app.js")}"}></script>
-    <script>
-      if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    </script>
+    <script src={Routes.static_path(@conn, "/js/theme.js")}></script>
+    <link rel="preload" href={Routes.static_path(@conn, "/fonts/dm-serif-display-latin-400-normal.woff2")} as="font" type="font/woff2" crossorigin>
+    <%!-- Pages that have not moved to v2.1 yet keep today's Tailwind build. --%>
+    <%= unless assigns[:v21] do %><link rel="stylesheet" href={Routes.static_path(@conn, "/css/legacy.css")}/><% end %>
+    <link rel="stylesheet" href={Routes.static_path(@conn, "/css/app.css")}/>
+    <%!-- Cached pages carry no session, so no token and no LiveView. --%>
+    <%= unless assigns[:public_cache] do %>
+    <%= csrf_meta_tag() %>
+    <script defer src={vendor_path(:phoenix)}></script>
+    <script defer src={vendor_path(:phoenix_live_view)}></script>
+    <% end %>
+    <script defer src={Routes.static_path(@conn, "/js/app.js")}></script>
 </head>
-<body class="bg-zcash-light dark:bg-zcash-dark">
-<%= @inner_content %>
+<%!-- The v2.1 shell scopes its rules under .zx: the header and footer always,
+     the whole body only on pages that moved (v21), so legacy bodies keep
+     legacy.css alone. --%>
+<body class={if assigns[:v21], do: "zx", else: "bg-zcash-light dark:bg-zcash-dark"}>
+<header class="zx band">
+  <div class="wrap hdr">
+    <a class="logo" href="/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F3B724"></circle><path d="M14.5 5h3v4h5v3.4L14 19.6h8.5V23h-5v4h-3v-4h-5v-3.4l8.5-7.2H9.5V9h5z" fill="#271219"></path></svg><span>Zcash Explorer</span></a>
+    <%= if testnet?(assigns) do %><span class="tag">Testnet</span><% end %>
+    <%!-- Phones: these two open the panel below; wider screens lay it out in the row. --%>
+    <button type="button" class="btn btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Search" data-search><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg></button>
+    <button type="button" class="btn btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Menu"><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"></path></svg></button>
+    <div class="hdr-menu" id="hdr-menu" popover>
+      <nav class="nav" aria-label="Main">
+        <a class="navlink" href="/blocks" aria-current={current(@conn, "/blocks")}>Blocks</a>
+        <a class="navlink" href="/mempool" aria-current={current(@conn, "/mempool")}>Mempool</a>
+        <details class="menu" name="menu">
+          <summary class="navlink">Tools<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></summary>
+          <div class="menu-panel">
+            <a class="menu-item" href="/broadcast">Broadcast transaction</a>
+            <%= unless testnet?(assigns) do %><a class="menu-item" href="/vk">Viewing key</a><% end %>
+            <a class="menu-item" href="/payment-disclosure">Payment disclosure</a>
+            <a class="menu-item" href="/nodes">Node status</a>
+          </div>
+        </details>
+      </nav>
+      <form class="search" role="search" action="/search">
+        <label class="sr" for="q">Search by block height, transaction id or address</label>
+        <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
+        <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Height, txid or address">
+        <kbd aria-hidden="true">/</kbd>
+      </form>
+      <details class="menu prefs" name="menu">
+        <summary class="btn btn-icon" aria-label="Preferences"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><circle cx="10" cy="10" r="5.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg><span class="prefs-name">Preferences</span></summary>
+        <div class="menu-panel end prefs-panel">
+          <p class="h3">Preferences</p>
+          <fieldset>
+            <legend class="label">Theme</legend>
+            <div class="seg"><label><input class="sr" type="radio" name="theme" value="system" checked>System</label><label><input class="sr" type="radio" name="theme" value="light">Light</label><label><input class="sr" type="radio" name="theme" value="dark">Dark</label></div>
+          </fieldset>
+          <fieldset>
+            <legend class="label">Time</legend>
+            <div class="seg"><label><input class="sr" type="radio" name="time" value="utc" checked>UTC</label><label><input class="sr" type="radio" name="time" value="local">Local</label><label><input class="sr" type="radio" name="time" value="unix">Unix</label></div>
+          </fieldset>
+          <label class="switch-row">Advanced mode<span class="switch"><input type="checkbox" role="switch" name="advanced"><span aria-hidden="true"></span></span></label>
+          <p class="small">Saved in this browser.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  <.strip strip={nil} />
+</header>
+<div class="page"><%= @inner_content %></div>
+<footer class="zx band ftr">
+  <div class="wrap ftr-row">
+    <p>No accounts. No third-party requests.</p>
+    <p><a href="/privacy.html">Privacy statement</a> · <a href="https://github.com/nighthawk-apps/zcash-explorer">Source</a> · <a href="/nodes">Node status</a></p>
+    <p class="num">Build <span class="mono"><%= build_sha() %></span></p>
+    <%= if onion = onion(assigns) do %>
+    <p class="ftr-onion">Onion service <a class="mono" href={"http://#{onion}/"}><%= onion %></a><button type="button" class="btn btn-icon" data-copy={onion} aria-label="Copy the onion address"><svg class="ic i-copy" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M3 11V3a1 1 0 0 1 1-1h7"></path></svg><svg class="ic i-check" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3L13 4.5"></path></svg></button></p>
+    <% end %>
+  </div>
+</footer>
+<p class="sr" role="status" data-status></p>
 </body>
 </html>

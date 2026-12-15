@@ -51,6 +51,7 @@ defmodule ZcashExplorerWeb.VkLive do
     <% end %>
      </tbody>
     </table>
+    </div>
     <% end %>
     """
   end

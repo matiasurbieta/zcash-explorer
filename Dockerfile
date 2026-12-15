@@ -1,7 +1,8 @@
 FROM elixir:1.18.3-otp-27-alpine AS build
 
-# install build dependencies
-RUN apk add --update --no-cache nodejs npm git
+# git fetches zcashex from GitHub. Nothing else: there is no Node build, and
+# every dependency is pure Erlang/Elixir.
+RUN apk add --update --no-cache git
 
 # prepare build dir
 WORKDIR /app
@@ -13,22 +14,25 @@ RUN mix local.hex --force && \
 # set build ENV
 ENV MIX_ENV=prod
 
-
 COPY mix.exs mix.lock ./
 COPY config config
-RUN mix do deps.get, deps.compile
- 
-COPY assets/package.json  ./assets/
-RUN npm install --prefix=assets
+# Endpoint serves the Phoenix and LiveView client JS from the deps with
+# gzip: true; phx.digest compresses only our own priv/static.
+RUN mix deps.get && \
+    gzip -9k deps/phoenix/priv/static/phoenix.min.js \
+             deps/phoenix_live_view/priv/static/phoenix_live_view.min.js && \
+    mix deps.compile
 
-# should be before running npm deploy
+# The footer shows the commit it was built from (`make docker_build` passes it).
+# Set after the deps so a new commit does not rebuild them.
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
+
 COPY lib lib
 COPY rel rel
-
 COPY priv priv
-COPY assets assets
-RUN npm run deploy --prefix=assets
 
+# priv/static is committed as written; phx.digest adds the hashed copies.
 RUN mix phx.digest
 RUN mix do release
 

@@ -15,6 +15,28 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.age(3 * 86_400 + 5) == "3 d"
   end
 
+  test "int/1 separates thousands" do
+    assert Format.int(0) == "0"
+    assert Format.int(999) == "999"
+    assert Format.int(1_000) == "1,000"
+    assert Format.int(3_674_520) == "3,674,520"
+  end
+
+  test "kb/1 uses decimal kilobytes, rounded to a tenth" do
+    assert Format.kb(53_925) == "53.9 kB"
+    assert Format.kb(53_950) == "54.0 kB"
+    assert Format.kb(250) == "0.3 kB"
+    assert Format.kb(2_000_000) == "2,000.0 kB"
+  end
+
+  test "percent/2 rounds to 2 decimals without floats" do
+    assert Format.percent(493_196_422_302_701, 1_709_444_599_826_601) == "28.85%"
+    assert Format.percent(1, 3) == "33.33%"
+    assert Format.percent(2, 3) == "66.67%"
+    assert Format.percent(1, 20) == "5.00%"
+    assert Format.percent(0, 7) == "0.00%"
+  end
+
   test "gb/1 uses decimal gigabytes" do
     assert Format.gb(284_684_833_115) == "284.7 GB"
   end

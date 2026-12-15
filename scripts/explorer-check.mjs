@@ -1,5 +1,7 @@
 // Drives a real browser over the last N blocks and N transactions of the
-// explorer and reports any page that errors, 500s, or renders a crash marker.
+// explorer and reports any page that errors, 500s, renders a crash marker,
+// requests anything from another origin, or (Home and Mempool) leaves a
+// LiveView unconnected.
 //
 //   node explorer-check.mjs <baseUrl> [count] [rpcUrl]
 import { chromium } from 'playwright';
@@ -34,16 +36,45 @@ const CRASH_MARKERS = [
   'Server Error',
 ];
 
+// Home and Mempool are LiveViews: every root on them must connect. Other
+// pages may have none (cached pages ship no LiveView JS).
+const LIVE_PATHS = ['/', '/mempool'];
+
 async function checkPage(page, url, expect, reject = {}) {
   const consoleErrors = [];
+  const otherOrigins = [];
+  const origin = new URL(url).origin;
   const onConsole = (m) => m.type() === 'error' && consoleErrors.push(m.text());
+  // Nothing a page loads may come from another host.
+  const onRequest = (r) => {
+    const u = r.url();
+    if (/^https?:/.test(u) && new URL(u).origin !== origin) otherOrigins.push(u);
+  };
   page.on('console', onConsole);
+  page.on('request', onRequest);
   try {
-    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    const resp = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
     const status = resp ? resp.status() : 0;
-    const body = await page.content();
+    // What the server sent, not what app.js added later: the status strip
+    // says "Final up to #…" on every page, and a cached page must say Final
+    // on its own.
+    const body = resp ? await resp.text() : '';
     const problems = [];
     if (status !== 200) problems.push(`HTTP ${status}`);
+    if (LIVE_PATHS.includes(new URL(url).pathname)) {
+      const connected = await page
+        .waitForFunction(
+          () => {
+            const roots = [...document.querySelectorAll('[data-phx-session]')];
+            return roots.length > 0 && roots.every((r) => r.classList.contains('phx-connected'));
+          },
+          null,
+          { timeout: 15000 }
+        )
+        .then(() => true, () => false);
+      if (!connected) problems.push('LiveView sin conectar');
+    }
+    if (otherOrigins.length) problems.push(`otro origen: ${otherOrigins.slice(0, 2).join(' | ')}`);
     for (const marker of CRASH_MARKERS) {
       if (body.includes(marker)) problems.push(`marcador de crash: "${marker}"`);
     }
@@ -59,6 +90,7 @@ async function checkPage(page, url, expect, reject = {}) {
     return { url, status: 0, problems: [`excepcion: ${e.message.split('\n')[0]}`] };
   } finally {
     page.off('console', onConsole);
+    page.off('request', onRequest);
   }
 }
 
@@ -157,7 +189,8 @@ const EDGE = [
   ['busqueda de direccion sapling',
    '/search?qs=zs1das2v8wedfwnkugaufv7zfzlnmmjwl4dq0grhx5whuy2l2efz4janalwpkrwv9kxfy9yjxdfgfy'],
   ['listado de bloques con limit no numerico', '/blocks?limit=abc'],
-  ['mempool (itera un assign que puede venir vacio)', '/mempool'],
+  ['home (LiveView conectado)', '/'],
+  ['mempool (itera un assign que puede venir vacio; LiveView conectado)', '/mempool'],
   ['nodos (idem)', '/nodes'],
 ];
 const edgeResults = [];

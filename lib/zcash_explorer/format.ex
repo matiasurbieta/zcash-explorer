@@ -14,6 +14,21 @@ defmodule ZcashExplorer.Format do
   def age(s) when is_integer(s) and s < 86_400, do: "#{div(s, 3_600)} h"
   def age(s) when is_integer(s), do: "#{div(s, 86_400)} d"
 
+  @doc "An integer with thousands separators: `3674520` is `3,674,520`."
+  def int(n) when is_integer(n), do: Regex.replace(~r/\B(?=(\d{3})+$)/, "#{n}", ",")
+
+  @doc "Bytes as kilobytes with one decimal (1 kB = 1,000 B): `53925` is `53.9 kB`."
+  def kb(bytes) when is_integer(bytes) do
+    tenths = div(bytes + 50, 100)
+    "#{int(div(tenths, 10))}.#{rem(tenths, 10)} kB"
+  end
+
+  @doc "`part` of `whole` as a percentage with 2 decimals, in integers: `28.85%`."
+  def percent(part, whole) when is_integer(part) and is_integer(whole) and whole > 0 do
+    hundredths = div(part * 20_000 + whole, whole * 2)
+    "#{div(hundredths, 100)}." <> String.pad_leading("#{rem(hundredths, 100)}", 2, "0") <> "%"
+  end
+
   @doc "Bytes as gigabytes with one decimal (1 GB = 10^9 B): `284.7 GB`."
   def gb(bytes) when is_integer(bytes),
     do: :erlang.float_to_binary(bytes / 1.0e9, decimals: 1) <> " GB"

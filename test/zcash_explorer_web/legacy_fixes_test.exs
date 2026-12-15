@@ -43,7 +43,9 @@ defmodule ZcashExplorerWeb.LegacyFixesTest do
 
   describe "POST /api/vk/:hostname" do
     test "refuses a container nobody here started", %{conn: conn} do
-      conn = post(conn, "/api/vk/0123456789ab", %{"_json" => []})
+      # Not the id the next test registers: Registry drops an entry only after
+      # it sees the owner exit, so a shared id could still be listed here.
+      conn = post(conn, "/api/vk/fedcba987654", %{"_json" => []})
       assert json_response(conn, 404) == %{"error" => "unknown container"}
     end
 

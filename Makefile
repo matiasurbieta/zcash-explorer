@@ -6,7 +6,7 @@ DOCKER_GHCR_IMAGE_NAME = ghcr.io/nighthawk-apps/zcash-explorer
 
 # Build the Docker image
 docker_build:
-	docker build -t $(DOCKER_IMAGE_NAME) .
+	docker build --build-arg GIT_SHA=$(shell git rev-parse --short HEAD) -t $(DOCKER_IMAGE_NAME) .
 
 # Run the Docker container
 docker_run:

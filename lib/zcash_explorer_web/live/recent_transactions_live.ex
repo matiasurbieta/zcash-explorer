@@ -81,6 +81,7 @@ defmodule ZcashExplorerWeb.RecentTransactionsLive do
             <% end %>
     </tbody>
     </table>
+    </div>
     """
   end
 

@@ -1,31 +1,13 @@
 import Config
 
 # For development, we disable any cache and enable
-# debugging and code reloading.
-#
-# The watchers configuration can be used to run external
-# watchers to your application. For example, we use it
-# with webpack to recompile .js and .css sources.
+# debugging and code reloading. There is nothing to watch: the
+# files in priv/static are served as written.
 config :zcash_explorer, ZcashExplorerWeb.Endpoint,
   http: [port: 4000],
   debug_errors: true,
   code_reloader: true,
-  check_origin: false,
-  watchers: [
-    node: [
-      "node_modules/webpack/bin/webpack.js",
-      "--mode",
-      "development",
-      "--watch-stdin",
-      cd: Path.expand("../assets", __DIR__),
-      env: [{"NODE_OPTIONS", "--openssl-legacy-provider"}]
-    ],
-    npm: [
-      "run",
-      "watch:css",
-      cd: Path.expand("../assets", __DIR__)
-    ]
-  ]
+  check_origin: false
 
 be_onion_address =
   case File.read("onion_address.txt") do
