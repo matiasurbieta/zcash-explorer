@@ -1,0 +1,121 @@
+defmodule ZcashExplorer.Addresses.HistoryTest do
+  use ExUnit.Case, async: true
+
+  alias ZcashExplorer.Addresses.History
+
+  @addr "t1A"
+
+  # The address's transactions: {txid, height, received zats, spends}. A spend
+  # points at an earlier output of the address ({txid, vout}).
+  @history [
+    {"t100", 100, 50_000, []},
+    {"t3660000", 3_660_000, 20_000, []},
+    {"t3674000", 3_674_000, 0, [{"t100", 0}]},
+    {"t3674500a", 3_674_500, 7_000, []},
+    {"t3674500b", 3_674_500, 3_000, [{"t3660000", 0}]}
+  ]
+
+  defp node_stub do
+    parent = self()
+
+    txids = fn @addr, start, stop ->
+      send(parent, {:txids, start, stop})
+      {:ok, for({txid, h, _, _} <- @history, h in start..stop, do: txid)}
+    end
+
+    tx = fn txid ->
+      {^txid, h, received, spends} = List.keyfind(@history, txid, 0)
+      vin = for {funding, n} <- spends, do: %{"txid" => funding, "vout" => n}
+
+      vout = [
+        %{
+          "n" => 0,
+          "valueZat" => received,
+          "value" => received / 1.0e8,
+          "scriptPubKey" => %{"addresses" => [@addr]}
+        }
+      ]
+
+      {:ok, %{"txid" => txid, "height" => h, "vin" => vin, "vout" => vout}}
+    end
+
+    outputs = fn funding ->
+      {:ok, %{"vout" => vout}} = tx.(funding)
+      vout
+    end
+
+    [txids: txids, tx: tx, outputs: outputs]
+  end
+
+  defp calls do
+    receive do
+      {:txids, start, stop} -> [{start, stop} | calls()]
+    after
+      0 -> []
+    end
+  end
+
+  defp ids(rows), do: Enum.map(rows, & &1["txid"])
+
+  test "the first page stops at the first window that fills it" do
+    {:ok, rows, next} = History.page(@addr, 3_674_521, 2, node_stub())
+
+    assert ids(rows) == ["t3674500b", "t3674500a"]
+    assert next == 3_674_500
+    # One window, plus the boundary block's own lookup.
+    assert calls() == [{3_673_521, 3_674_520}, {3_674_500, 3_674_500}]
+  end
+
+  test "windows double until the page fills, so old history is found" do
+    {:ok, rows, next} = History.page(@addr, 3_674_500, 2, node_stub())
+
+    assert ids(rows) == ["t3674000", "t3660000"]
+    assert next == 3_660_000
+    sizes = for {start, stop} <- calls(), start != stop, do: stop - start + 1
+    assert Enum.take(sizes, 4) == [1_000, 2_000, 4_000, 8_000]
+  end
+
+  test "the last page reaches genesis and has no next page" do
+    assert {:ok, rows, nil} = History.page(@addr, 3_660_000, 2, node_stub())
+    assert ids(rows) == ["t100"]
+    assert length(calls()) <= 12
+  end
+
+  test "a page never splits a block" do
+    {:ok, rows, next} = History.page(@addr, 3_674_521, 1, node_stub())
+    assert ids(rows) == ["t3674500b", "t3674500a"]
+    assert next == 3_674_500
+  end
+
+  test "net amounts over every page add up to the balance" do
+    pages =
+      Stream.unfold(3_674_521, fn
+        nil ->
+          nil
+
+        before ->
+          {:ok, rows, next} = History.page(@addr, before, 2, node_stub())
+          {rows, next}
+      end)
+      |> Enum.flat_map(& &1)
+
+    assert ids(pages) == ["t3674500b", "t3674500a", "t3674000", "t3660000", "t100"]
+
+    # Received 80,000; spent t100:0 (50,000) and t3660000:0 (20,000).
+    assert pages |> Enum.map(& &1["delta_zat"]) |> Enum.sum() == 10_000
+  end
+
+  test "an input that cannot be resolved leaves the net amount unknown" do
+    stub = Keyword.put(node_stub(), :outputs, fn _ -> [] end)
+    {:ok, rows, _} = History.page(@addr, 3_674_521, 2, stub)
+    assert Enum.find(rows, &(&1["txid"] == "t3674500b"))["delta_zat"] == nil
+    assert Enum.find(rows, &(&1["txid"] == "t3674500a"))["delta_zat"] == 7_000
+  end
+
+  test "txids/4 lists the newest ids without fetching any transaction" do
+    stub = Keyword.put(node_stub(), :tx, fn _ -> flunk("fetched a transaction") end)
+
+    assert History.txids(@addr, 3_674_521, 3, stub) ==
+             {:ok, ["t3674500b", "t3674500a", "t3674000"]}
+  end
+end

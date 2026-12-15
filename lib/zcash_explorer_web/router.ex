@@ -23,6 +23,7 @@ defmodule ZcashExplorerWeb.Router do
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug :allow_cross_origin_reads
   end
 
   scope "/", ZcashExplorerWeb do
@@ -66,7 +67,18 @@ defmodule ZcashExplorerWeb.Router do
     pipe_through :api
     get "/api/v1/blockchain-info", PageController, :blockchain_info_api
     get "/api/v1/supply", PageController, :supply
+    get "/api/v1/blocks", ApiController, :blocks
+    get "/api/address/:addr/txs", ApiController, :esplora_txs
+    get "/api/address/:addr/txs/chain/:last_seen_txid", ApiController, :esplora_txs_chain
+    get "/api/addr/:addr", ApiController, :insight_addr
     post "/api/vk/:hostname", PageController, :vk_from_zecwalletcli
     get "/transactions/:txid/raw", TransactionController, :get_raw_transaction
   end
+
+  # The API is read-only public data with no cookies, so any site may read it
+  # from a browser. Only GETs: the viewing-key POST stays same-origin.
+  defp allow_cross_origin_reads(%Plug.Conn{method: "GET"} = conn, _opts),
+    do: put_resp_header(conn, "access-control-allow-origin", "*")
+
+  defp allow_cross_origin_reads(conn, _opts), do: conn
 end

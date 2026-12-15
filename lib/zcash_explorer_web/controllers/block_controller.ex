@@ -1,13 +1,12 @@
 defmodule ZcashExplorerWeb.BlockController do
   use ZcashExplorerWeb, :controller
 
+  alias ZcashExplorer.Blocks.Headers
+
   @default_limit 20
-  # Each listed block costs two RPC calls on a cache miss, and `limit` comes
+  # Each listed block costs an RPC call on a cache miss, and `limit` comes
   # straight from the query string.
   @max_limit 50
-  # zebra finalizes blocks deeper than this; a listing entirely below it can't
-  # change, so it is kept for the cache-wide hour instead of 15s.
-  @reorg_window 100
 
   # `hash` may also be a height, which a reorg can point at another block;
   # CacheControl keys off confirmations, so both are cached only once final.
@@ -60,7 +59,7 @@ defmodule ZcashExplorerWeb.BlockController do
 
   defp render_index(conn, from_block, limit, disable_previous) do
     to_block = max(from_block - limit, 0)
-    blocks_data = cached_block_headers(to_block, from_block)
+    blocks_data = Headers.range(to_block, from_block)
 
     render(conn, "blocks.html",
       blocks_data: blocks_data,
@@ -71,53 +70,6 @@ defmodule ZcashExplorerWeb.BlockController do
       next: to_block,
       page_title: "Zcash latest blocks"
     )
-  end
-
-  # Bots poll /blocks continuously and every miss costs 21 getblock plus 21
-  # getblockheader calls through the single Zcashex process, which is what
-  # pushed responses past nginx's 36s proxy_read_timeout. Cachex.fetch/3
-  # collapses concurrent callers onto one computation instead of stampeding.
-  defp cached_block_headers(to_block, from_block) do
-    key = "block_headers:#{to_block}:#{from_block}"
-
-    case Cachex.fetch(:app_cache, key, fn -> {:commit, block_headers(to_block, from_block)} end) do
-      # Only the run that computed the value sets the TTL. Refreshing it on
-      # every hit would slide the expiry forward under steady traffic and the
-      # listing would never refresh. This Cachex version ignores a per-commit
-      # ttl, so without it the entry would inherit the cache-wide 1h default.
-      {:commit, headers} ->
-        unless final?(from_block), do: Cachex.expire(:app_cache, key, :timer.seconds(15))
-        headers
-
-      {:ok, headers} ->
-        headers
-
-      _ ->
-        []
-    end
-  end
-
-  defp block_headers(to_block, from_block) do
-    to_block..from_block
-    |> Task.async_stream(&block_header/1,
-      max_concurrency: System.schedulers_online() * 2,
-      ordered: false,
-      timeout: 20_000,
-      on_timeout: :kill_task
-    )
-    |> Enum.flat_map(fn
-      {:ok, {:ok, header}} -> [header]
-      _ -> []
-    end)
-    |> Enum.reverse()
-  end
-
-  # Verbosity 1 already carries the hash; verbosity 2 pulled every transaction
-  # of every listed block just to read it.
-  defp block_header(height) do
-    with {:ok, %{"hash" => hash}} <- Zcashex.getblock(height, 1) do
-      Zcashex.getblockheader(hash)
-    end
   end
 
   # A Zcashex call that exceeds its GenServer timeout exits rather than
@@ -132,14 +84,7 @@ defmodule ZcashExplorerWeb.BlockController do
     :exit, _ -> cached_tip()
   end
 
-  defp cached_tip, do: ZcashExplorer.Cache.field("metrics", "blocks")
-
-  defp final?(height) do
-    case cached_tip() do
-      tip when is_integer(tip) -> height <= tip - @reorg_window
-      _ -> false
-    end
-  end
+  defp cached_tip, do: Headers.tip()
 
   defp parse_int(nil), do: nil
 
