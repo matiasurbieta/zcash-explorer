@@ -34,6 +34,10 @@ defmodule ZcashExplorerWeb.BlockView do
 
   def is_coinbase_tx?(nil), do: false
 
+  # NU8 (ZIP 248): a v7 coinbase has an empty vin; the transaction carries a
+  # `coinbase` object instead of vin[0].coinbase.
+  def is_coinbase_tx?(%{coinbase: %{}}), do: true
+
   def is_coinbase_tx?(tx) when tx.vin == [] do
     false
   end
@@ -47,6 +51,9 @@ defmodule ZcashExplorerWeb.BlockView do
       :error -> false
     end
   end
+
+  def get_coinbase_hex(%{coinbase: %{} = coinbase}),
+    do: decode_coinbase_tx_hex(coinbase["coinbaseData"] || "")
 
   def get_coinbase_hex(tx) do
     tx

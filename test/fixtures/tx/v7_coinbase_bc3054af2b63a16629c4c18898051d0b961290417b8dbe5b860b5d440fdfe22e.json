@@ -1,0 +1,63 @@
+{
+ "vout": [
+  {
+   "valueZat": 26041666,
+   "value": 0.26041666,
+   "scriptPubKey": {
+    "type": "pubkeyhash",
+    "reqSigs": 1,
+    "hex": "76a914c7e6f35e73951b549366fa71dafaf803353acc8388ac",
+    "asm": "OP_DUP OP_HASH160 c7e6f35e73951b549366fa71dafaf803353acc83 OP_EQUALVERIFY OP_CHECKSIG",
+    "addresses": [
+     "tmTwLU5Y855hfBZ25ZaWuTvcrqjrCMFAZR9"
+    ]
+   },
+   "n": 0
+  }
+ ],
+ "vjoinsplit": [],
+ "vin": [],
+ "versiongroupid": "8787a320",
+ "version": 7,
+ "valuePoolDeltas": [
+  {
+   "valueZat": -26041666,
+   "value": -0.26041666,
+   "bundleVariant": 0,
+   "bundleType": 0
+  },
+  {
+   "valueZat": 26041666,
+   "value": 0.26041666,
+   "bundleVariant": 0,
+   "bundleType": 1
+  }
+ ],
+ "valueBalanceZat": 0,
+ "valueBalance": 0.0,
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "txid": "bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e",
+ "time": 1797338605,
+ "size": 141,
+ "overwintered": true,
+ "orchard": {
+  "valueBalanceZat": 0,
+  "valueBalance": 0.0,
+  "actions": []
+ },
+ "locktime": 0,
+ "hex": "0700008020a387879230e142c4724800020000bea272feffffffff0100425d8d0100000000020000260001425d8d01000000001976a914c7e6f35e73951b549366fa71dafaf803353acc8388ac000001003ac4724800425d8d0100000000002bf09f8cb80470a5ed35466f756e647279205a6361736820506f6f6c2023507269766163794d6174746572730000",
+ "height": 4747972,
+ "expiryheight": 4747972,
+ "coinbase": {
+  "lockboxDeposits": [],
+  "coinbaseData": "f09f8cb80470a5ed35466f756e647279205a6361736820506f6f6c2023507269766163794d617474657273",
+  "blockSubsidyZat": 26041666,
+  "blockSubsidy": 0.26041666,
+  "blockHeight": 4747972
+ },
+ "blocktime": 1797338605,
+ "blockhash": "0000064908063d1655b0217ec5b3ec8a24f711497a1dbfa8bb5cab53c4d06e4e",
+ "authdigest": "91220e8ae1fb8984cb269ffed543d3997e8fa7fd321bce1a1d0a8e3e681b89a5"
+}
