@@ -37,6 +37,12 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.percent(0, 7) == "0.00%"
   end
 
+  test "difficulty/1 separates thousands and keeps 2 decimals" do
+    assert Format.difficulty(113_717_857.07811248) == "113,717,857.08"
+    assert Format.difficulty(1.0) == "1.00"
+    assert Format.difficulty(2.999) == "3.00"
+  end
+
   test "gb/1 uses decimal gigabytes" do
     assert Format.gb(284_684_833_115) == "284.7 GB"
   end

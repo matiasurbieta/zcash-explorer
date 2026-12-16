@@ -241,10 +241,4 @@ defmodule ZcashExplorerWeb.PageView do
     <% end %>
     """
   end
-
-  defp download_icon(assigns) do
-    ~H"""
-    <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
-    """
-  end
 end

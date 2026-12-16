@@ -18,6 +18,11 @@ defmodule ZcashExplorer.Blocks.Reward do
   # the other 60% from supply. Other networks activate NU7 at heights of their
   # own, which this module doesn't know, so there it reports no split.
   @nu7 3_543_405
+  # Below it zebra's getblocksubsidy errors (the founders' reward).
+  @first_halving 1_046_400
+
+  def nu7, do: @nu7
+  def first_halving, do: @first_halving
 
   @doc """
   The reward of block `height`, or nil when the node can't answer. zebra's
@@ -26,11 +31,15 @@ defmodule ZcashExplorer.Blocks.Reward do
 
       %{rows: [%{to: :miner | :stream | :lockbox | :founders, name, zat}],
         subsidy: zat, coinbase: zat, fees: zat | nil, miner_fees: zat,
-        removed: zat | nil}
+        removed: zat | nil, adds_up: boolean | nil}
 
   `rows` are getblocksubsidy's (a stream also has its `address`).
   `coinbase` is what the coinbase paid out; `fees` is nil when getblock lists
-  no valuePools; `removed` (ZIP 235) is nil below NU7 and off mainnet. Kept with no expiry
+  no valuePools; `removed` (ZIP 235) is nil below NU7 and off mainnet.
+  `adds_up` says whether the coinbase paid exactly the miner's subsidy, the
+  streams, the founders' reward and the miner's due share of the fees (the
+  Lockbox is never an output); nil when the fees or that share are unknown
+  (off mainnet). Kept with no expiry
   once the block is final. `rpc` is called as `rpc.(:getblock, [height, 1])`;
   tests pass a fake.
   """
@@ -100,9 +109,14 @@ defmodule ZcashExplorer.Blocks.Reward do
       coinbase: paid,
       fees: fees,
       miner_fees: miner_fees,
-      removed: if(zip235?(height) and is_integer(fees), do: fees - miner_fees)
+      removed: if(zip235?(height) and is_integer(fees), do: fees - miner_fees),
+      adds_up: if(mainnet?() and is_integer(fees), do: miner_fees == due(fees, height))
     }
   end
+
+  # The miner's share of the fees: all of them before NU7; from it what is
+  # left once ZIP 235 removes 60% (rounded down).
+  defp due(fees, height), do: if(zip235?(height), do: fees - div(fees * 6, 10), else: fees)
 
   # Lockbox value is paid into its own pool, never out by the coinbase.
   defp fees(%{"valuePools" => [_ | _] = pools}, paid) do

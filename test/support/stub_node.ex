@@ -11,12 +11,18 @@ defmodule ZcashExplorerWeb.StubNode do
 
   @doc """
   Serves `txs` (raw getrawtransaction maps, by their txid) and `blocks`
-  (getblock maps, by their height) for the calling test.
+  (getblock(h, 1) maps, by their height or hash; at verbosity 2 each txid
+  becomes its transaction from `txs`) for the calling test, and `subsidy`
+  (a getblocksubsidy answer) at any height from the first halving.
   """
-  def serve(txs, blocks \\ []) do
+  def serve(txs, blocks \\ [], subsidy \\ nil) do
     opts = %{
+      subsidy: subsidy,
       txs: Map.new(txs, &{&1["txid"], &1}),
-      blocks: Map.new(blocks, &{Integer.to_string(&1["height"]), &1}),
+      blocks:
+        Map.new(
+          for(b <- blocks, id <- [Integer.to_string(b["height"]), b["hash"]], id, do: {id, b})
+        ),
       test: self()
     }
 
@@ -39,7 +45,7 @@ defmodule ZcashExplorerWeb.StubNode do
   def init(opts), do: opts
 
   @impl true
-  def call(conn, %{txs: txs, blocks: blocks, test: test}) do
+  def call(conn, %{txs: txs, blocks: blocks, subsidy: subsidy, test: test}) do
     {:ok, body, conn} = Plug.Conn.read_body(conn)
     %{"method" => method, "params" => params} = Jason.decode!(body)
     send(test, {:rpc, method, params})
@@ -49,11 +55,31 @@ defmodule ZcashExplorerWeb.StubNode do
         {"getrawtransaction", [txid | _]} when is_map_key(txs, txid) ->
           %{"result" => txs[txid], "error" => nil}
 
-        {"getblock", [height | _]} when is_map_key(blocks, height) ->
-          %{"result" => blocks[height], "error" => nil}
+        {"getblock", [id, 2]} when is_map_key(blocks, id) ->
+          %{
+            "result" => Map.update!(blocks[id], "tx", &Enum.map(&1, fn t -> txs[t] end)),
+            "error" => nil
+          }
+
+        {"getblock", [id | _]} when is_map_key(blocks, id) ->
+          %{"result" => blocks[id], "error" => nil}
 
         {"getblock", _params} ->
           %{"result" => nil, "error" => %{"code" => -8, "message" => "Block not found"}}
+
+        # zebra-rpc's get_block_subsidy below mainnet's first halving.
+        {"getblocksubsidy", [height]} when height < 1_046_400 ->
+          %{
+            "result" => nil,
+            "error" => %{
+              "code" => 0,
+              "message" =>
+                "Zebra does not support founders' reward subsidies, use a block height that is after the first halving"
+            }
+          }
+
+        {"getblocksubsidy", _height} when is_map(subsidy) ->
+          %{"result" => subsidy, "error" => nil}
 
         {"getrawtransaction", _params} ->
           %{

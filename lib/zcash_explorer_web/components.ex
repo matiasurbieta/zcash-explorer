@@ -205,10 +205,37 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  defp swatch("orchard"), do: "p-orchard hatch"
-  defp swatch("sprout"), do: "p-sprout dots"
-  defp swatch("lockbox"), do: "p-lockbox dots"
-  defp swatch(id), do: "p-#{id}"
+  @doc "A pool's mark classes: its fill and, for Orchard, Sprout and Lockbox, its pattern."
+  def swatch("orchard"), do: "p-orchard hatch"
+  def swatch("sprout"), do: "p-sprout dots"
+  def swatch("lockbox"), do: "p-lockbox dots"
+  def swatch(id), do: "p-#{id}"
+
+  @doc "A block height as the boards print it outside headings: \"#3,674,455\" with the sign muted."
+  def height(assigns) do
+    ~H|<span class="z">#</span><%= Format.int(@h) %>|
+  end
+
+  @doc "6.2: the copy icon and, for 1.2 s after a copy, the check (app.js swaps them)."
+  def copy_icons(assigns) do
+    ~H"""
+    <svg class="ic i-copy" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M3 11V3a1 1 0 0 1 1-1h7"></path></svg><svg class="ic i-check" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3L13 4.5"></path></svg>
+    """
+  end
+
+  @doc "A download link's arrow."
+  def download_icon(assigns) do
+    ~H"""
+    <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+    """
+  end
+
+  @doc "The chevron of a disclosure (`summary.dd`); it turns when the details open."
+  def chevron(assigns) do
+    ~H"""
+    <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+    """
+  end
 
   @doc ~S|6.6: computed by this explorer. `text` names an estimate's basis: "≈ 25 s/block".|
   def derived(assigns) do
@@ -293,6 +320,14 @@ defmodule ZcashExplorerWeb.Components do
     {"ln dotted", "Dotted",
      "Derived by this explorer: fees, logical actions, shares, ≈ estimates"}
   ]
+
+  @doc ~S|A pool's status tag and its class, as the Key gives it: `{"Spend-only since NU6.3", nil}`; nil for an id zebra added.|
+  def pool_status(id) do
+    case List.keyfind(@key_pools, id, 0) do
+      {_id, _name, tag, class} -> {tag, class}
+      nil -> nil
+    end
+  end
 
   @doc "6.19: the Key, the marks and lines every page uses, in four groups."
   def key(assigns) do

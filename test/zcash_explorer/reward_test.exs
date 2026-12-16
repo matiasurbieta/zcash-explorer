@@ -30,14 +30,16 @@ defmodule ZcashExplorer.Blocks.RewardTest do
     streams = subsidy["fundingstreams"] || []
     lockbox = Enum.sum(for s <- subsidy["lockboxstreams"] || [], do: s["valueZat"])
     miner = round(subsidy["miner"] * 100_000_000)
-    paid = miner + fees + Enum.sum(for s <- streams, do: s["valueZat"])
+    founders = for z <- [round((subsidy["founders"] || 0) * 100_000_000)], z > 0, do: z
+    paid = miner + fees + Enum.sum(for s <- streams, do: s["valueZat"]) + Enum.sum(founders)
 
     coinbase = %{
       "height" => height,
       "vin" => [%{"coinbase" => "00", "sequence" => 4_294_967_295}],
       "vout" =>
         for(
-          {value, n} <- Enum.with_index([miner + fees | Enum.map(streams, & &1["valueZat"])]),
+          {value, n} <-
+            Enum.with_index([miner + fees | Enum.map(streams, & &1["valueZat"])] ++ founders),
           do: %{"n" => n, "valueZat" => value}
         )
     }
@@ -77,7 +79,9 @@ defmodule ZcashExplorer.Blocks.RewardTest do
              # The sum of the ten transactions' fees (fee_test), and its ZIP 235 split.
              fees: 121_900,
              miner_fees: 48_760,
-             removed: 73_140
+             removed: 73_140,
+             # 45,882,094 = 41,666,668 subsidy + 48,760 (40% of 121,900) + 4,166,666 ZCG
+             adds_up: true
            }
   end
 
@@ -92,7 +96,8 @@ defmodule ZcashExplorer.Blocks.RewardTest do
 
     refute Reward.zip235?(4_000_000)
     refute Reward.zip235?(nil)
-    assert %{removed: nil, fees: 121_900} = Reward.at(3_674_502, node_3674502())
+    # Nor is the miner's due share, so whether the coinbase adds up.
+    assert %{removed: nil, fees: 121_900, adds_up: nil} = Reward.at(3_674_502, node_3674502())
   end
 
   test "below the first halving zebra errors, and there is no reward" do
@@ -103,6 +108,57 @@ defmodule ZcashExplorer.Blocks.RewardTest do
 
     assert Reward.at(1_000_000, founders) == nil
     assert {:ok, nil} = Cachex.get(:app_cache, "reward:1000000")
+  end
+
+  test "zebra's founders' reward error, through the node: no reward, nothing else asked" do
+    ZcashExplorerWeb.StubNode.serve([])
+
+    assert Reward.at(1_046_399) == nil
+    assert_received {:rpc, "getblocksubsidy", [1_046_399]}
+    refute_received {:rpc, "getblock", _params}
+  end
+
+  test "a founders' reward getblocksubsidy lists (zcashd's shape) is a row the coinbase pays" do
+    # zebra answers 0 (it errors at these heights); zcashd lists the 20%.
+    subsidy = %{"miner" => 10.0, "founders" => 2.5, "totalblocksubsidy" => 12.5}
+    reward = Reward.at(500_000, node(500_000, subsidy, 20_000))
+
+    assert Enum.map(reward.rows, &{&1.to, &1.zat}) == [
+             {:miner, 1_000_000_000},
+             {:founders, 250_000_000}
+           ]
+
+    assert %{coinbase: 1_250_020_000, fees: 20_000, miner_fees: 20_000, adds_up: true} = reward
+  end
+
+  test "the coinbase does not add up when the miner kept more than its 40%" do
+    greedy = node_3674502()
+
+    rpc = fn
+      :getrawtransaction, args ->
+        {:ok, tx} = greedy.(:getrawtransaction, args)
+        {:ok, update_in(tx, ["vout", Access.at(0), "valueZat"], &(&1 + 73_140))}
+
+      method, args ->
+        greedy.(method, args)
+    end
+
+    # It claimed all 121,900 zats of fees; the pools say so too.
+    deltas = fn block ->
+      update_in(
+        block,
+        ["valuePools", Access.filter(&(&1["id"] == "transparent")), "valueDeltaZat"],
+        &(&1 + 73_140)
+      )
+    end
+
+    rpc = fn
+      :getblock, args -> {:ok, deltas.(elem(greedy.(:getblock, args), 1))}
+      method, args -> rpc.(method, args)
+    end
+
+    assert %{fees: 121_900, miner_fees: 121_900, removed: 0, adds_up: false} =
+             Reward.at(3_674_502, rpc)
   end
 
   test "Canopy era: three funding streams, every fee to the miner" do
@@ -211,7 +267,9 @@ defmodule ZcashExplorer.Blocks.RewardTest do
 
   test "without valuePools the fees are unknown, and the miner's share still shows" do
     reward = Reward.at(3_674_502, node_3674502(&Map.delete(&1, "valuePools")))
-    assert %{fees: nil, removed: nil, miner_fees: 48_760, coinbase: 45_882_094} = reward
+
+    assert %{fees: nil, removed: nil, adds_up: nil, miner_fees: 48_760, coinbase: 45_882_094} =
+             reward
   end
 
   test "any failed call gives no reward" do

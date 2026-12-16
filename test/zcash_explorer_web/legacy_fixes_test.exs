@@ -2,16 +2,7 @@ defmodule ZcashExplorerWeb.LegacyFixesTest do
   @moduledoc "Phase 2 fixes on today's pages, before the v2.1 redesign replaces them."
   use ZcashExplorerWeb.ConnCase, async: false
 
-  alias ZcashExplorerWeb.{BlockView, NodesLive}
-
-  describe "day-cached pages" do
-    test "say Final and drop the relative age past the reorg window" do
-      assert BlockView.confirmations_text(100) == "Final"
-      assert BlockView.confirmations_text(99) == 99
-      assert BlockView.mined_time(1_797_215_493, 100) == "2026-12-14 02:31:33"
-      assert BlockView.mined_time(1_797_215_493, 99) =~ ~r/^2026-12-14 02:31:33 \(.+ ago\)$/
-    end
-  end
+  alias ZcashExplorerWeb.NodesLive
 
   describe "/nodes" do
     test "summarizes peers without their addresses" do

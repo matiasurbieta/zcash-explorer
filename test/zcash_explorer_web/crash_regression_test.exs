@@ -1,38 +1,11 @@
 defmodule ZcashExplorerWeb.CrashRegressionTest do
   @moduledoc """
-  Covers the shapes that produced 500s in production: a shielded coinbase
-  with no payout address, and a cold cache. The transactions whose pool
-  guards matched no clause are rendered in PagesTest, now that the
-  transaction page has no per-shape labels.
+  Covers the shapes that produced 500s in production: a cold cache. The
+  transactions whose pool guards matched no clause, and a block whose
+  coinbase has no payout address, are rendered in PagesTest, now that the
+  pages have no per-shape labels.
   """
   use ExUnit.Case, async: true
-
-  alias ZcashExplorerWeb.BlockView
-
-  describe "mined_by/1" do
-    test "returns nil for a coinbase with no transparent payout" do
-      coinbase = %{
-        vin: [%{coinbase: "0332243300"}],
-        vout: [%{scriptPubKey: %{addresses: nil}}]
-      }
-
-      assert BlockView.mined_by([coinbase]) == nil
-    end
-
-    test "returns nil rather than raising on an empty block" do
-      assert BlockView.mined_by([]) == nil
-      assert BlockView.mined_by(nil) == nil
-    end
-
-    test "still reads the address when there is one" do
-      coinbase = %{
-        vin: [%{coinbase: "0332243300"}],
-        vout: [%{scriptPubKey: %{addresses: ["t1abc"]}}]
-      }
-
-      assert BlockView.mined_by([coinbase]) == "t1abc"
-    end
-  end
 
   describe "ZcashExplorer.Cache with a cold cache" do
     # The mempool warmer refuses to run until zebrad reaches the tip, so during

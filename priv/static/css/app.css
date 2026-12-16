@@ -93,7 +93,7 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 .hollow{background-color:transparent;box-shadow:inset 0 0 0 1.5px var(--edge)}
 .edged{box-shadow:inset 0 0 0 1px var(--edge)}
 .coin{background-color:var(--k-coinbase);box-shadow:inset 0 0 0 1px var(--coin-edge)}
-.seal{display:inline-block;width:12ch;max-width:100%;height:.85em;vertical-align:-.08em;border-radius:1px;background-color:var(--k-fully)}
+.seal{position:relative;display:inline-block;width:12ch;max-width:100%;height:.85em;vertical-align:-.08em;border-radius:1px;background-color:var(--k-fully)}
 .zx .p-ironwood{background-color:var(--p-ironwood);fill:var(--p-ironwood)}
 .zx .p-sapling{background-color:var(--p-sapling);fill:var(--p-sapling)}
 .zx .p-orchard{background-color:var(--p-orchard);fill:var(--p-orchard)}
@@ -482,7 +482,9 @@ html:has(.tabbar){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom,0
 @media (max-width:599px){.ov>div{position:relative}.ov .tt{position:static}.ov .tt-box{right:0;width:auto;max-width:none}}
 .tile{position:absolute;display:block;outline:1px solid var(--bg);outline-offset:-1px}
 .tile .card{display:none;position:absolute;z-index:10;left:0;top:calc(100% + 6px);min-width:200px;padding:10px 12px;border:0;border-radius:6px;background:var(--inverse-bg);color:var(--inverse-ink);box-shadow:var(--shadow-1);font:500 12px/16px var(--sans)}
-.tile:is(:hover,:focus-visible) .card{display:block}
+/* a touch has no hover: the first tap opens the card (app.js, .open) */
+.tile:is(:focus-visible,.open) .card{display:block}
+@media (hover:hover){.tile:hover .card{display:block}}
 
 /* 6.18 Preferences */
 .prefs-panel{width:320px;max-width:calc(100vw - 32px);padding:16px}
@@ -698,9 +700,9 @@ html:not(.js) .tx-page :is(.times-in,[data-print]){display:none}
 .flow .fl-hatch{fill:url(#fl-hatch)}
 .flow .fl-hatch-t{fill:url(#fl-hatch-t)}
 .flow .fl-fee{fill:none;stroke:var(--ink-2);stroke-width:2;stroke-dasharray:2 3}
-.tx-tools{gap:4px 24px;border-top:0}
-.tx-tools>details{flex:0 1 auto}
-.tx-tools>details[open]{flex:1 1 100%}
+.tx-tools,.blk-tools{gap:4px 24px;border-top:0}
+:is(.tx-tools,.blk-tools)>details{flex:0 1 auto}
+:is(.tx-tools,.blk-tools)>details[open]{flex:1 1 100%}
 .defs-t{max-width:68ch;padding:4px 0 16px;font:400 14px/22px var(--sans);color:var(--ink-2)}
 .defs-t>p+p{margin-top:8px}
 .flow-t th[scope="col"]:nth-child(1){width:60%}
@@ -808,6 +810,212 @@ html:not(.js) .tx-page :is(.times-in,[data-print]){display:none}
 body:has(.tabbar){padding-bottom:64px}
 }
 
+/* page: block (the Block board while confirming, BlockFinal2 once final,
+   their 390 renders on phones). The head is the board's article: the main
+   column and the 302 px rail side by side while both fit (about 1,000 px),
+   the rail under it below that. Every rule is under .blk. */
+.blk{padding-top:32px}
+.blk-top{display:flex;flex-wrap:wrap;gap:48px 133px}
+.blk-main{flex:100 1 560px;min-width:0}
+.blk-rail{flex:1 1 302px;min-width:0}
+.blk .stamps{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.blk-when{font:500 14px/20px var(--sans);color:var(--ink-2)}
+.zx .blk h1{margin-top:16px}
+.blk-lead{margin-top:16px}
+.blk-hash{margin-top:24px;padding-top:12px;border-top:1px solid var(--rule)}
+.blk-hash-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.blk-hash .hash{font:400 16px/24px var(--mono);color:var(--ink)}
+.blk-hash .hl{display:block}
+.blk-hash .hl>.chunk:last-child{margin-right:0}
+.blk-time{margin-top:12px}
+.blk-adj{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.blk-adj .aux{font-weight:500;color:var(--muted)}
+/* the rail: the finality block (the 100-tick rail while confirming, the
+   gold Final stamp once final), then the facts */
+.blk-fin{padding-top:12px;border-top:1px solid var(--rule-2)}
+.blk-fin>.rail{margin-top:16px}
+.rail-x{position:relative;width:300px;max-width:100%;height:16px;margin-top:8px;font:500 12px/16px var(--sans);color:var(--muted)}
+.rail-x>*{position:absolute}
+.rail-x>.rx-0{left:0}
+.rail-x>b{left:calc(var(--n)*1%);transform:translateX(-50%);font-weight:600;color:var(--ink)}
+.rail-x>.rx-f{right:0}
+.blk-fin>.small{margin-top:12px}
+.blk-st{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px;font:600 15px/22px var(--sans)}
+.blk-dl{margin-top:24px;font:400 14px/20px var(--sans)}
+.blk-dl>div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--rule)}
+.blk-dl>div:last-child{border-bottom:1px solid var(--rule)}
+.blk-dl dt{color:var(--muted)}
+.blk-dl dd{font-weight:600}
+/* replaced by reorg: the Block board's warn banner under the head */
+.blk-reorg{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:48px;padding:16px;border-radius:6px;background:var(--warn-bg);color:var(--ink)}
+.blk-reorg>p{flex:1 1 420px;margin:0;font:500 14px/20px var(--sans)}
+.blk-reorg>a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;font:600 14px/20px var(--sans)}
+.blk-reorg .stamp>.ic{width:14px;height:14px;vertical-align:0}
+/* reward: miner + streams + Lockbox = subsidy, the split bar, the fees on
+   their own scale, and the derived check */
+.rw-figs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 32px;margin-top:32px}
+.rw-v{font:400 clamp(32px,2.8vw,40px)/1.1 var(--sans);letter-spacing:-.02em}
+.rw-total>.rw-v{font-weight:600}
+.rw-v>.op{margin-right:.25em;font-family:var(--serif-d);font-weight:400;letter-spacing:0;color:var(--muted)}
+.rw-v>.unit{font-weight:500;letter-spacing:0}
+.rw-l{display:flex;align-items:center;gap:8px;margin-top:8px;font:500 14px/20px var(--sans);color:var(--ink-2)}
+.rw-l>.sw,.rw-k>.sw{margin:0}
+.rw-split{margin-top:40px}
+.rw-cap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:8px}
+.rw-bar,.fee-bar{display:flex;gap:2px;height:32px}
+.rw-bar>*,.fee-bar>*{flex:var(--w) 1 0;min-width:3px}
+.rw-keys{display:flex;flex-wrap:wrap;gap:8px 2px;margin-top:12px}
+.rw-keys>div{flex:var(--w) 1 0;min-width:max-content}
+.rw-pc{font:600 14px/20px var(--sans)}
+.rw-more{display:flex;flex-wrap:wrap;gap:40px 108px;margin-top:32px}
+.rw-fees{flex:7 1 480px;min-width:0;padding-top:13px}
+.rw-fees>.rw-cap{justify-content:flex-start;align-items:center;gap:8px 12px}
+.rw-ft{font:600 14px/20px var(--sans)}
+.rw-ft>.unit{font-size:12px}
+.fee-bar{height:12px}
+.zx .gone{border:1.5px dashed var(--edge)}
+.rw-fees>.small{margin-top:8px}
+.rw-fees .rw-keys>div{flex-basis:auto;min-width:0}
+.rw-k{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font:600 14px/20px var(--sans)}
+.rw-k>.v{font-weight:500;color:var(--ink-2)}
+.zx .rw-k+.small{margin-left:20px}
+.rw-check{flex:4 1 300px;min-width:0;padding-top:12px;border-top:1px dotted var(--edge)}
+.rw-ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.zx .rw-ch>h3{font:600 14px/20px var(--sans)}
+.rw-check>p{margin-top:8px;font:400 13px/18px var(--sans);color:var(--ink-2)}
+.rw-check .mono{font-size:13px}
+.rw-na{margin:24px 0 4px}
+/* what's inside: the filter chips (hidden radios, so they work without
+   JS), the bracket, the tile map. Below 768 px the map keeps 720 px and
+   scrolls in its box. Tiles are positioned by their data (--x, --y, --w,
+   --h, in %); a tile's container query shortens its plate, then hides it. */
+.map{margin-top:24px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
+.chip-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 8px}
+.zx .chip-row>.eyebrow{margin-right:4px}
+.chip .n{font-weight:500}
+.chip>.sw{width:10px;height:10px;margin:0}
+.zx .map .chip:hover{background:var(--hover)}
+.zx .map input:checked+.chip{background:var(--ink);color:var(--bg)}
+.map input:focus-visible+.chip{outline:2px solid var(--focus);outline-offset:2px}
+.map input:checked+.chip>.glyph{background:var(--surface);border-radius:2px}
+.map input:checked+.chip>.sw{outline:2px solid var(--surface)}
+.map-box{margin-top:24px;overflow-x:auto}
+@media (min-width:768px){.map-box{overflow:visible}}
+.map-in{min-width:720px}
+.bracket{margin-left:calc(var(--l)*1%)}
+.bracket>p{font:600 12px/16px var(--sans);color:var(--ink)}
+.bracket>i{display:block;height:8px;margin-top:6px;border:1px solid var(--ink);border-bottom:0}
+.tiles{position:relative;height:360px;margin-top:6px}
+.zx .map .tile{left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:calc(var(--w)*1%);height:calc(var(--h)*1%);container-type:size;text-decoration:none}
+.map .tile:is(:hover,:focus-visible,.open){z-index:3}
+.zx .map .tile.k-coinbase{box-shadow:inset 0 0 0 2px var(--coin-edge)}
+.zx .map .tile.k-transparent{box-shadow:inset 0 0 0 2.5px var(--edge)}
+.zx .map .tile.k-mixed{box-shadow:inset 0 0 0 1px var(--edge)}
+.zx .map .tile:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.map .tile:focus-visible::after{content:"";position:absolute;inset:2px;border:2px solid var(--surface)}
+.plate{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:2px;max-width:calc(100% - 16px);padding:6px 8px;border-radius:2px;background:var(--surface);color:var(--ink);font:600 13px/18px var(--sans);overflow-wrap:anywhere}
+.pl-a{display:flex;align-items:center;gap:6px}
+.pl-b{font:500 12px/16px var(--sans);color:var(--muted)}
+.pl-n{display:none}
+@container (width < 150px) or (height < 64px){.pl-k,.pl-b{display:none}.pl-n{display:inline}}
+@container (width < 56px) or (height < 40px){.plate{display:none}}
+.zx .map .tile .card{width:max-content;max-width:300px}
+.tile .card>span{display:block}
+.tile .card>.tc-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;font:600 13px/18px var(--sans)}
+.tc-h>.mono{font:500 12px/16px var(--mono);color:var(--inverse-muted)}
+.tile .card :is(.l,.z){color:var(--inverse-muted)}
+.tile .card>.tc-s{margin-top:6px}
+.tile .card>.tc-o{margin-top:8px;padding-top:8px;border-top:1px solid var(--inverse-muted);color:var(--inverse-muted)}
+/* the card: beside an open-column tile, inside a tall one under its
+   plate, else above or below; aligned right near the map's right edge */
+.map .tile.c-side .card{top:0;left:calc(100% + 6px)}
+.map .tile.c-bot .card{top:auto;bottom:0}
+.map .tile.c-in .card{top:64px;left:8px}
+.map .tile.c-up .card{top:auto;bottom:calc(100% + 6px)}
+.map .tile.c-end .card{right:0;left:auto}
+.map .tile.c-in.c-end .card{right:8px}
+.map:has(#f-coinbase:checked) .tile:not(.k-coinbase),.map:has(#f-fully:checked) .tile:not(.k-fully),.map:has(#f-migration:checked) .tile:not(.k-migration),.map:has(#f-shielding:checked) .tile:not(.k-shielding),.map:has(#f-deshielding:checked) .tile:not(.k-deshielding),.map:has(#f-mixed:checked) .tile:not(.k-mixed),.map:has(#f-transparent:checked) .tile:not(.k-transparent),.map:has(#f-ironwood:checked) .tile:not([data-p~="ironwood"]),.map:has(#f-sapling:checked) .tile:not([data-p~="sapling"]),.map:has(#f-orchard:checked) .tile:not([data-p~="orchard"]),.map:has(#f-sprout:checked) .tile:not([data-p~="sprout"]){opacity:.15}
+/* a tile being looked at is never dimmed: its card and focus ring would be */
+.map:has(input:not(#f-all):checked) .tile:is(:hover,:focus-visible,.open){opacity:1}
+/* Escape hides a card until the pointer or focus comes back (app.js); the
+   ::before spans the 6 px to a card beside, above or below the tile, so the
+   pointer can reach it (WCAG 1.4.13) */
+.map .tile.closed .card{display:none}
+.tile .card::before{content:"";position:absolute;top:-6px;right:0;left:0;height:6px}
+.map .tile.c-up .card::before{top:auto;bottom:-6px}
+.map .tile.c-side .card::before{top:0;bottom:0;left:-6px;right:auto;width:6px;height:auto}
+/* below 768 px the map scrolls in its box, so a card opens as a sheet over
+   the foot of the screen instead of inside the box */
+@media (max-width:767px){.zx .map .tiles .tile .card{position:fixed;top:auto;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;width:auto;max-width:none}.zx .map .tiles .tile .card::before{display:none}}
+.map-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-top:12px}
+.map-foot>.legend{gap:8px 20px;margin:0;font-weight:400}
+.map-foot .sw{margin:0}
+.blk-tools{margin-top:16px}
+.blk-tools .scroll-x{margin-top:8px}
+.blk-tools details>.small{margin:8px 0 16px}
+.blk-t{min-width:720px}
+.blk-t th[scope="col"]:nth-child(1){width:6%}
+.blk-t th[scope="col"]:nth-child(2){width:20%}
+.blk-t th[scope="col"]:nth-child(3){width:20%}
+.blk-t th[scope="col"]:nth-child(4){width:20%}
+.blk-t th[scope="col"]:nth-child(5){width:14%}
+.blk-t th[scope="col"]:nth-child(6){width:20%}
+.blk-t td.r,.blk-t td>.mono{white-space:nowrap}
+.kd{display:inline-flex;align-items:center;gap:8px}
+/* over 250 transactions: the txids, in block order */
+.txids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));column-gap:24px;margin-top:24px;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.txids>li{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font:400 13px/20px var(--sans)}
+.txids>li>.z:first-child{min-width:4ch;text-align:right}
+.txids-n{margin-top:12px}
+/* this block moved: one card per pool that changed, on one scale */
+.moved{padding-top:48px}
+.moved-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px}
+.moved-g{margin-top:16px}
+.mv{min-width:0;padding-top:12px;border-top:1px solid var(--rule-2)}
+.mv>.live-value{margin-top:8px}
+.mv-bar{display:grid;grid-template-columns:1fr 1fr;height:20px;margin-top:12px}
+.mv-bar>span{display:flex;align-items:center}
+.mv-bar>span:first-child{justify-content:flex-end}
+.mv-bar>span+span{border-left:1px solid var(--ink-2)}
+.mv-bar i{width:calc(var(--w)*1%);min-width:2px;height:12px}
+.mv-x{display:grid;grid-template-columns:1fr auto 1fr;margin-top:4px;font:500 12px/16px var(--sans);color:var(--muted)}
+.mv-x>:last-child{text-align:right}
+.mv-t{margin-top:12px}
+.moved>.annotation{max-width:68ch;margin-top:16px}
+/* capacity and coinbase: two gauges, then the coinbase text */
+.cap{margin-top:32px}
+.gauge{margin-top:16px}
+.g-top{position:relative;height:16px;font:500 12px/16px var(--sans);color:var(--muted)}
+.g-top>*{position:absolute;left:calc(var(--x)*1%);white-space:nowrap}
+.g-top>span{padding-left:6px}
+.g-top>b{padding-left:8px;font-weight:600;color:var(--ink)}
+.g-top>b.at0{padding-left:0}
+.g-top>b.end{padding:0 8px 0 0;transform:translateX(-100%)}
+.g-bar{position:relative;height:8px;margin-top:4px;background:var(--rule-2)}
+.g-bar>i{position:absolute;top:0;bottom:0;left:0;width:calc(var(--w)*1%);min-width:2px;background:var(--ink)}
+.g-t,.g-m{position:absolute;top:-20px;bottom:-4px;left:calc(var(--x)*1%)}
+.g-t{border-left:1px solid var(--edge)}
+.g-m{border-left:2px solid var(--ink)}
+.g-x{position:relative;height:16px;margin-top:8px;font:500 12px/16px var(--sans);color:var(--muted)}
+.g-x>*{position:absolute;transform:translateX(-50%)}
+.g-x>:first-child{left:0;transform:none}
+.g-x>:nth-child(2){left:25%}
+.g-x>:nth-child(3){left:50%}
+.g-x>:nth-child(4){left:75%}
+.g-x>:last-child{right:0;transform:none}
+.gauge+.small{margin-top:16px}
+.cb-h{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 8px}
+.zx .cb-h>.eyebrow{margin-right:4px}
+.cb-n{margin-top:8px;font:400 14px/20px var(--sans);color:var(--ink-2)}
+.zx .cb-code{margin-top:16px}
+.zx .cb-code>figcaption{flex-wrap:wrap;gap:4px 8px;padding:4px 4px 4px 16px}
+.cb-src{font:500 12px/16px var(--mono);color:var(--gold)}
+.cb-act{display:flex;align-items:center;gap:4px}
+.zx .cb-act>.btn{padding:0 12px}
+.cb-code pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.cb-code:has(#cb-hex:checked) .cb-utf,.cb-code:has(#cb-utf:checked) .cb-hex{display:none}
+
 /* page: not found (Pages2, frame 7), inside the shell */
 .nf{padding-top:clamp(32px,4vw,48px)}
 .zx .nf>h1{margin-top:8px}
@@ -851,7 +1059,7 @@ html:not(.reduce) .lane-blk.new{animation:zx-in 320ms cubic-bezier(.2,.7,.2,1)}
 /* print: the page on light paper, without the band (header, strip, menus,
    footer) or buttons. The dark set comes back light: paper has no dark mode. */
 @media print{
-header.band,footer.band,.zx .btn,.tabbar,.tx-tabs,.tx-page .times-in,.tx-tools>details:not([open]),.adv:not([open]),.rep{display:none}
+header.band,footer.band,.zx .btn,.tabbar,.tx-tabs,.tx-page .times-in,:is(.tx-tools,.blk-tools)>details:not([open]),.adv:not([open]),.rep{display:none}
 body:has(.tabbar){padding-bottom:0}
 .flow-wide>.flow{min-width:0}
 html.dark .zx,html:not(.light) .zx{--bg:#F3F1EF;--surface:#FBFAF8;--sunk:#EAE6E1;--hover:#EAE6E1;--rule:#E3DED7;--rule-2:#D2CBC3;--edge:#8A7F84;--ink:#1F1419;--ink-2:#4A3F44;--muted:#5F5B5C;--link:#4338CA;--coin-edge:#8C6100;--final-bg:#271219;--final-ink:#F3F1EF;--final-mark:#F3B724;--warn-bg:#FBE7CB;--warn-ink:#8A4B00;--danger-bg:#F8E4E1;--danger-ink:#A3261F;--p-ironwood:#6B2046;--p-sapling:#1E6E67;--p-orchard:#7E8C33;--p-sprout:#DDE4C8;--p-lockbox:#B3A385;--k-fully:#2B1520;--k-migration:#A8622C;--k-shielding:#245A9E;--k-deshielding:#9A7AC9;--k-mixed:#CFAE6C;color-scheme:light}

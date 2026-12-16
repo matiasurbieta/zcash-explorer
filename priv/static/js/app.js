@@ -140,10 +140,24 @@
     if (!phone.matches && panel && panel.hidePopover && panel.matches(":popover-open")) panel.hidePopover();
   });
 
+  // A block map's tile shows its card on hover or focus. A touch has
+  // neither: the first tap on a tile opens its card, the next one follows it.
+  // A keyboard's click (detail 0) follows the link at once, as with a mouse.
+  var noHover = window.matchMedia("(hover: none)");
+
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t.closest) return;
     closeMenus(t, false);
+    var tile = t.closest(".map .tile");
+    document.querySelectorAll(".map .tile.open").forEach(function (open) {
+      if (open !== tile) open.classList.remove("open");
+    });
+    if (tile) tile.classList.remove("closed");
+    if (tile && noHover.matches && e.detail !== 0 && !tile.classList.contains("open")) {
+      tile.classList.add("open");
+      e.preventDefault();
+    }
     if (t.closest(".hdr-open")) opener = t.closest(".hdr-open");
     if (t.closest("[data-search]") && openSearch()) e.preventDefault();
     if (t.closest("[data-print]")) window.print();
@@ -161,10 +175,11 @@
     }
   });
 
-  // Toggletips (6.16) show on hover and focus by CSS. Escape hides an open
-  // one until the pointer or the focus comes back to it (WCAG 1.4.13).
+  // Toggletips (6.16) and the map's tile cards show on hover and focus by
+  // CSS. Escape hides an open one until the pointer or the focus comes back
+  // to it (WCAG 1.4.13).
   function tipBack(e) {
-    var tip = e.target.closest && e.target.closest(".tt");
+    var tip = e.target.closest && e.target.closest(".tt,.map .tile");
     if (tip && !tip.contains(e.relatedTarget)) tip.classList.remove("closed");
   }
   document.addEventListener("mouseover", tipBack);
@@ -181,8 +196,9 @@
     var t = e.target;
     if (e.key === "Escape") {
       closeMenus(null, true);
-      document.querySelectorAll(".tt:hover,.tt:focus-within").forEach(function (tip) {
+      document.querySelectorAll(".tt:hover,.tt:focus-within,.map .tile:hover,.map .tile:focus,.map .tile.open").forEach(function (tip) {
         tip.classList.add("closed");
+        tip.classList.remove("open");
       });
       var panel = document.getElementById("hdr-menu");
       if (opener && panel && panel.hidePopover && panel.contains(t) && panel.matches(":popover-open")) {

@@ -402,21 +402,6 @@ defmodule ZcashExplorerWeb.PagesTest do
     end
   end
 
-  describe "block page" do
-    test "a block the node does not have is a 404", %{conn: conn} do
-      ZcashExplorerWeb.StubNode.serve([])
-      conn = get(conn, "/blocks/99999999")
-      assert html_response(conn, 404) =~ "This page does not exist."
-      assert get_resp_header(conn, "cache-control") == ["no-store"]
-    end
-
-    test "with the node down it is a 503, not a 404", %{conn: conn} do
-      conn = get(conn, "/blocks/3674502")
-      assert html_response(conn, 503) =~ "This node did not answer."
-      assert get_resp_header(conn, "cache-control") == ["no-store"]
-    end
-  end
-
   describe "block list (/blocks and /api/v1/blocks)" do
     setup do
       Cachex.put(:app_cache, "metrics", @metrics)
@@ -953,6 +938,387 @@ defmodule ZcashExplorerWeb.PagesTest do
       refute_received {:rpc, _method, _params}
       refute html =~ "zxviews"
       refute html =~ "Searched for"
+    end
+  end
+
+  # Block #3,674,502 as zebra answers getblock 1 (its transactions, the
+  # funding transactions its transparent inputs spend, the subsidy) and its
+  # neighbours, with 2 transactions each.
+  @block_fixtures Path.expand("../fixtures/block", __DIR__)
+  @block_hash "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32"
+  @prev_hash "000000000058850f95659337bb8e9022a524234e82468f17e53e2a39910cf0d4"
+  @next_hash "00000000003fc3506d03d02f78346b6e1bf2c92ed54d31f355c8b2b038ef0dcf"
+
+  defp block_fixture(name),
+    do: Path.join(@block_fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()
+
+  defp serve_block(block, opts \\ []) do
+    n = block["confirmations"]
+
+    neighbours = [
+      %{
+        "height" => 3_674_501,
+        "hash" => @prev_hash,
+        "time" => 1_797_215_370,
+        "tx" => ["a", "b"],
+        "confirmations" => n + 1
+      },
+      %{
+        "height" => 3_674_503,
+        "hash" => @next_hash,
+        "time" => 1_797_215_460,
+        "tx" => ["c", "d"],
+        "confirmations" => n - 1
+      }
+    ]
+
+    txs =
+      Keyword.get_lazy(opts, :txs, fn ->
+        for(id <- block_fixture("getblock_3674502")["tx"], do: tx(id)) ++
+          [
+            tx("funding_ed1a7cb9c3b031df4e33db15f903d2ec77bf8cc4b681a417d35bd4a1699af654"),
+            tx("funding_eabaf621a01376497f5bef022982cea95f2e43efebed8f81ba57c1b44667238f")
+          ]
+      end)
+
+    subsidy = Keyword.get(opts, :subsidy, block_fixture("getblocksubsidy_3674502"))
+    neighbours = Enum.take(neighbours, Keyword.get(opts, :neighbours, 2))
+    ZcashExplorerWeb.StubNode.serve(txs, [block | neighbours], subsidy)
+  end
+
+  defp block(confirmations),
+    do: block_fixture("getblock_3674502") |> Map.put("confirmations", confirmations)
+
+  defp block_page(conn, id, status) do
+    conn = get(conn, "/blocks/#{id}")
+    {conn, html_response(conn, status)}
+  end
+
+  describe "GET /blocks/:hash" do
+    test "confirming: the v2 Block board, cached for 15s", %{conn: conn} do
+      serve_block(block(19))
+      {conn, html} = block_page(conn, 3_674_502, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert get_resp_header(conn, "set-cookie") == []
+      assert html =~ ~s(<body class="zx">)
+      refute html =~ "legacy.css"
+      # The full height, for explorer-check.
+      assert html =~ "<title>Block 3674502 · Zcash Explorer</title>"
+      # The transactions by the hash getblock 1 gave, not by the height asked.
+      assert_received {:rpc, "getblock", [@block_hash, 2]}
+      text = tx_text(html)
+
+      # The head: status, H1, the lead, the hash with copy, the time, the neighbours.
+      assert text =~
+               "Confirmed 19 of 100 final in 81 blocks (≈ 34 min at 25 s per block) Block #3,674,502 " <>
+                 "Mined 58 s after #3,674,501, more than twice the target. 4 of its 10 transactions touched " <>
+                 "a shielded pool, and the block is still inside zebra's 99-block reorg window. " <>
+                 "Block hash 0000 0000 0023 191e 34cd a8a1 889f 5d45 9b56 b48f 66af fa82 a071 52e7 3b25 dd32"
+
+      assert html =~ ~s(data-copy="#{@block_hash}")
+
+      assert text =~
+               "Dec 14, 2026, 02:30:28 UTC · mined 58 s after #3,674,501 (target 25 s) " <>
+                 "Previous block #3,674,501 (2 tx) Next block #3,674,503 (2 tx)"
+
+      # The rail: the 100-tick rail, then the facts.
+      assert html =~
+               ~s(aria-valuenow="19" aria-valuetext="19 of 100 confirmations, final in 81 blocks" style="--n:19")
+
+      assert text =~
+               "Final when the tip reaches #3,674,601, ≈ 34 min at 25 s per block. " <>
+                 "Confirmations 19 of 100 Transactions 10 Size 39,215 B Difficulty 113,717,857.08"
+
+      # Reward: the figure row, the split, the fees on their own scale, the check.
+      assert text =~
+               "80% of the new coins went to the miner getblocksubsidy(3674502) · fees from getblock 3674502 1 · exact " <>
+                 "0.41666668 Miner + 0.04166666 Zcash Community Grants + 0.06249999 Lockbox = 0.52083333 ZEC Block subsidy " <>
+                 "Subsidy split Shares fixed by ZIP 1015 80% Paid in the coinbase, plus 40% of fees 8% t1MkHnk… 12% Not circulating"
+
+      assert text =~
+               "Plus fees · own scale 0.00121900 ZEC Split by ZIP 235, since NU7 (#3,543,405) " <>
+                 "40% · Miner 0.00048760 Added to the miner's coinbase output " <>
+                 "60% · Removed from supply 0.00073140 Network Sustainability Mechanism: taken out of circulation"
+
+      assert text =~
+               "The coinbase adds up derived Coinbase 2ec6 a6f3 … 8789 pays outputs 0.45882094 = 0.41666668 subsidy " <>
+                 "+ 0.00048760 miner's share of fees + 0.04166666 ZCG. The lockbox's 0.06249999 is not an output."
+
+      # What's inside: the chips, the bracket and BlockFinal2's tiles.
+      assert text =~
+               "Half the transactions were fully transparent getblock 3674502 2 · all 10 transactions · exact " <>
+                 "Highlight transactions by kind or by pool touched All 10 Coinbase 1 Fully shielded 1 Pool migration 1 " <>
+                 "Shielding 1 Deshielding 1 Transparent 5 Pool touched Ironwood 3 Sapling 1 Orchard 1 Touched a shielded pool"
+
+      assert html =~ ~s(<input class="sr" type="radio" name="f" id="f-all" checked>)
+      assert html =~ ~s(style="--l:13.46")
+      assert length(String.split(html, ~s(<a class="tile ))) == 11
+
+      assert html =~
+               ~s(href="/transactions/b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e" data-p="ironwood" style="--x:13.46;--y:0.00;--w:21.80;--h:100.00")
+
+      assert html =~ ~s(data-p="ironwood orchard")
+
+      assert html =~
+               ~s(aria-label="Tx 3 of 10, deshielding, 2,763 B, fee 0.00015 ZEC, touched Sapling")
+
+      assert html =~
+               ~s(aria-label="Tx 9 of 10, pool migration, 15,150 B, fee 0.00015 ZEC, touched Ironwood and Orchard")
+
+      assert text =~
+               "Deshielding · Tx 3 3fa1 9881 … 80c9 2,763 B size 0.00015000 ZEC fee Sapling pool touched"
+
+      refute text =~ "logical"
+
+      assert text =~
+               "Area is size in bytes (943 B minimum). The 4 that touched a shielded pool carry 36,392 of 37,727 B."
+
+      # Show as table: every transaction with its exact fee; the block's total.
+      assert text =~ "2 709c dd3a … a95d Transparent 0.03034541 207 B 0.00020700"
+      assert text =~ "8 b8e9 e1f1 … 703e Fully shielded Hidden by design 9,166 B 0.00010000"
+      assert text =~ "Total 10 transactions 37,727 B 0.00121900"
+      assert text =~ "With its 1,487 B header and 1 B transaction count, the block is 39,215 B."
+
+      # The chart recipe's downloads, by hash like the page's own getblock 2.
+      assert html =~ ~s(href="/blocks/#{@block_hash}/transactions.csv" download)
+      assert html =~ ~s(href="/blocks/#{@block_hash}/map.svg" download)
+      assert text =~ "Show as table"
+      assert text =~ "Download the transactions as CSV Download the map as SVG Data & definitions"
+
+      # This block moved: the four pools that changed, on one scale.
+      assert text =~
+               "This block moved Net change per pool (valueDelta, getblock 3674502 1) · one scale for all four " <>
+                 "Ironwood +32.80866050 ZEC"
+
+      assert text =~ "Transparent −28.99719512 ZEC"
+      refute text =~ "Sprout +"
+      refute html =~ ~s(<span class="sw p-lockbox dots" aria-hidden="true"></span>Lockbox</span>)
+
+      # Capacity and coinbase.
+      assert text =~
+               "The block used 1.96% of the 2 MB limit getblock 3674502 1 · exact Size 39,215 B of 2,000,000 B 1.96%"
+
+      assert text =~ "Transactions 37,727 B, header 1,487 B, transaction count 1 B."
+      assert text =~ "Interval 58 s after #3,674,501 target 25 s this block"
+      assert text =~ "#3,674,501 was mined at 02:29:30 UTC , this block at 02:30:28 UTC ."
+      # Read by its pushes, as the transaction page reads it.
+      assert text =~ "// height push 03 86 11 38 = 3,674,502 🌸 Mined by milledgeville"
+      assert text =~ "Coinbase text self-declared"
+
+      for absent <- ["SAMPLE", "sample", "24h", "mean", "median", "data-age", " ago"],
+          do: refute(text =~ absent, "the page says #{absent}")
+    end
+
+    test "final: the gold Final stamp and UTC only, cached for a day", %{conn: conn} do
+      serve_block(block(120))
+      {conn, html} = block_page(conn, @block_hash, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+      text = tx_text(html)
+      assert text =~ "Final Block #3,674,502 Mined 58 s after #3,674,501"
+
+      assert text =~
+               "Finality Final Past the reorg window Zebra never reorganizes more than 99 blocks deep"
+
+      assert text =~ "Transactions 10 Size 39,215 B Difficulty 113,717,857.08"
+      refute html =~ ~s(role="meter")
+
+      # Nothing that changes while it is cached for a day.
+      for changing <- [
+            " of 100",
+            "Confirmed",
+            "Confirmations",
+            " ago",
+            "data-age",
+            "≈",
+            "below the tip"
+          ],
+          do: refute(html =~ changing, "a final page says #{changing}")
+    end
+
+    test "a final page the node could not complete is not kept for a day", %{conn: conn} do
+      serve_block(block(120), subsidy: nil)
+      {conn, html} = block_page(conn, 3_674_502, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+
+      assert tx_text(html) =~
+               "Reward The block reward Not available The node did not give this block's subsidy."
+    end
+
+    test "over 250 transactions: the same page, its txids listed instead of the map", %{
+      conn: conn
+    } do
+      ids = for i <- 1..260, do: String.pad_leading(Integer.to_string(i, 16), 64, "0")
+      serve_block(Map.put(block(19), "tx", [@coinbase | ids]), txs: [tx(@coinbase)])
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+
+      refute_received {:rpc, "getblock", [_, 2]}
+      text = tx_text(html)
+
+      assert text =~
+               "It holds 261 transactions, and the block is still inside zebra's 99-block reorg window."
+
+      refute html =~ "transactions.csv"
+
+      assert text =~
+               "261 transactions, listed by txid getblock 3674502 1 · txids only above 250 transactions"
+
+      assert text =~ "1 2ec6 a6f3 … 8789 coinbase 2 0000 0000 … 0001"
+      refute html =~ ~s(class="tile)
+      refute text =~ "Show as table"
+      # The reward and the coinbase text still come from its coinbase.
+      assert text =~ "The coinbase adds up"
+      assert text =~ "Mined by milledgeville"
+    end
+
+    test "replaced by reorg: off the best chain", %{conn: conn} do
+      serve_block(block(-1))
+      {conn, html} = block_page(conn, @block_hash, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+
+      text = tx_text(html)
+      assert text =~ "Finality Replaced by reorg Not in the best chain Transactions 10"
+
+      # The Block board's banner, under the head.
+      assert text =~
+               "Replaced by reorg A reorg took this block off the best chain. Its transactions may be " <>
+                 "in the replacing block or back in the mempool. Go to the replacing block Reward"
+
+      assert html =~ ~s(<a href="/blocks/3674502">Go to the replacing block)
+    end
+
+    test "at exactly 100 confirmations the next block is at 99: not kept for a day", %{
+      conn: conn
+    } do
+      serve_block(block(100))
+      {conn, html} = block_page(conn, @block_hash, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert html =~ "(2 tx)"
+    end
+
+    test "a final page without the next block is not kept for a day", %{conn: conn} do
+      serve_block(block(120), neighbours: 1)
+      {conn, _html} = block_page(conn, @block_hash, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+    end
+
+    test "off mainnet no target, so no 25 s estimate", %{conn: conn} do
+      config = Application.get_env(:zcash_explorer, Zcashex)
+      on_exit(fn -> Application.put_env(:zcash_explorer, Zcashex, config) end)
+
+      Application.put_env(
+        :zcash_explorer,
+        Zcashex,
+        Keyword.put(config, :zcash_network, "testnet")
+      )
+
+      serve_block(block(19))
+      {_conn, html} = block_page(conn, @block_hash, 200)
+      text = tx_text(html)
+
+      assert text =~ "Confirmed 19 of 100 final in 81 blocks Block #3,674,502"
+      assert text =~ "Final when the tip reaches #3,674,601. "
+      refute text =~ "25 s"
+    end
+
+    test "the gauge's name says before when the block is timestamped before its parent", %{
+      conn: conn
+    } do
+      serve_block(Map.put(block(19), "time", 1_797_215_367))
+      {_conn, html} = block_page(conn, @block_hash, 200)
+
+      assert html =~
+               ~s(aria-label="Timestamped 3 s before the previous block, against a 25 second target)
+    end
+
+    test "the map's CSV: the table's rows, cached for a day once final", %{
+      conn: conn
+    } do
+      serve_block(block(120))
+      conn = get(conn, "/blocks/#{@block_hash}/transactions.csv")
+      csv = response(conn, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+      assert get_resp_header(conn, "content-type") == ["text/csv; charset=utf-8"]
+
+      assert get_resp_header(conn, "content-disposition") ==
+               [~s(attachment; filename="zcash-block-3674502.csv")]
+
+      assert [
+               "Tx,Txid,Kind,Amount (ZEC),Size (B),Fee (ZEC)",
+               "1,2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789,Coinbase,0.45882094,174,",
+               "2,709cdd3a" <> _,
+               _,
+               _,
+               _,
+               _,
+               _,
+               "8,b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e,Fully shielded,,9166,0.00010000",
+               _,
+               _,
+               ""
+             ] = String.split(csv, "\r\n")
+
+      assert csv =~ ",Transparent,0.03034541,207,0.00020700\r\n"
+    end
+
+    test "the map's SVG: the page's tiles, 15 s while confirming", %{conn: conn} do
+      serve_block(block(19))
+      conn = get(conn, "/blocks/#{@block_hash}/map.svg")
+      svg = response(conn, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert get_resp_header(conn, "content-type") == ["image/svg+xml; charset=utf-8"]
+      assert svg =~ ~s(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360")
+      assert length(String.split(svg, "<g><title>Tx ")) == 11
+      # Tx 8 at BlockFinal2's 13.46% x 0%, 21.80% x 100%, in its kind's fill and the hatch.
+      assert svg =~ ~s(<rect x="172.73" y="0.50" width="278.01" height="359.00" fill="#2B1520"/>)
+      assert svg =~ ~s{fill="url(#hatch)"}
+      assert svg =~ "Tx 8 of 10, Fully shielded, 9,166 B, b8e9e1f1"
+    end
+
+    test "no download above 250 transactions: the page draws no map", %{conn: conn} do
+      ids = for i <- 1..260, do: String.pad_leading(Integer.to_string(i, 16), 64, "0")
+      serve_block(Map.put(block(19), "tx", [@coinbase | ids]), txs: [tx(@coinbase)])
+      assert response(get(conn, "/blocks/#{@block_hash}/map.svg"), 404)
+    end
+
+    test "the downloads of a block the node does not have are a 404", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/blocks/99999999/transactions.csv")
+      assert response(conn, 404)
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "the downloads with the node down are a 503", %{conn: conn} do
+      conn = get(conn, "/blocks/3674502/transactions.csv")
+      assert response(conn, 503)
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "a coinbase with no payout address (a shielded coinbase's 500) renders", %{conn: conn} do
+      coinbase = tx(@coinbase)
+
+      coinbase =
+        put_in(coinbase, ["vout", Access.at(0), "scriptPubKey"], %{"type" => "nonstandard"})
+
+      serve_block(block(19), txs: [coinbase | for(id <- tl(block(19)["tx"]), do: tx(id))])
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+      assert html =~ "Block #3,674,502"
+    end
+
+    test "a block the node does not have is a 404", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/blocks/99999999")
+      assert html_response(conn, 404) =~ "This page does not exist."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "with the node down it is a 503, not a 404", %{conn: conn} do
+      conn = get(conn, "/blocks/3674502")
+      assert html_response(conn, 503) =~ "This node did not answer."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
     end
   end
 

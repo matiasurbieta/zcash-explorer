@@ -43,6 +43,8 @@ defmodule ZcashExplorerWeb.Router do
   scope "/", ZcashExplorerWeb do
     get "/upgrades/next.ics", PageController, :upgrades_ics
     get "/upgrades.csv", PageController, :upgrades_csv
+    get "/blocks/:hash/transactions.csv", BlockController, :transactions_csv
+    get "/blocks/:hash/map.svg", BlockController, :map_svg
   end
 
   scope "/", ZcashExplorerWeb do

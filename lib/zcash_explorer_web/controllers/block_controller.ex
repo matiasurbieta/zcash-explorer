@@ -1,28 +1,159 @@
 defmodule ZcashExplorerWeb.BlockController do
   use ZcashExplorerWeb, :controller
 
-  alias ZcashExplorer.Blocks.Headers
+  alias ZcashExplorer.Blocks.{Fees, Headers, Reward}
+  alias ZcashExplorerWeb.{BlockView, CacheControl}
 
   @default_limit 20
   # Each listed block costs an RPC call on a cache miss, and `limit` comes
   # straight from the query string.
   @max_limit 50
+  # Up to this many transactions the page draws the tile map from
+  # getblock(h, 2); a bigger block lists its txids from getblock(h, 1).
+  @max_txs 250
 
   # `hash` may also be a height, which a reorg can point at another block;
   # CacheControl keys off confirmations, so both are cached only once final.
   def get_block(conn, %{"hash" => hash}) do
-    case Zcashex.getblock(hash, 1) do
-      {:ok, basic_block_data} ->
-        conn
-        |> ZcashExplorerWeb.CacheControl.for_confirmations(basic_block_data["confirmations"])
-        |> render_block(hash, basic_block_data)
-
+    with {:ok, %{"tx" => [coinbase_id | _]} = block} <- Zcashex.getblock(hash, 1),
+         {:ok, txs} <- transactions(block),
+         {:ok, coinbase} <- coinbase(txs, coinbase_id) do
+      render_block(conn, block, txs, coinbase)
+    else
       # A node that is down or restarting is not a block that doesn't exist.
       {:error, reason} ->
         if missing?(reason),
-          do: conn |> ZcashExplorerWeb.CacheControl.no_store() |> not_found(),
+          do: conn |> CacheControl.no_store() |> not_found(),
           else: unavailable(conn)
+
+      _no_block ->
+        unavailable(conn)
     end
+  end
+
+  # By hash: a height could name another block by now.
+  defp transactions(%{"tx" => ids, "hash" => hash}) when length(ids) <= @max_txs do
+    with {:ok, %{"tx" => [%{} | _] = txs}} <- Zcashex.getblock(hash, 2), do: {:ok, txs}
+  end
+
+  defp transactions(_block), do: {:ok, nil}
+
+  defp coinbase([coinbase | _], _id), do: {:ok, coinbase}
+  defp coinbase(nil, id), do: Zcashex.getrawtransaction(id, 1)
+
+  defp render_block(conn, block, txs, coinbase) do
+    h = block["height"]
+    # The previous block gives the interval; either neighbour its tx count.
+    prev = neighbour(block["previousblockhash"]) || header(block["previousblockhash"])
+    next = neighbour(block["nextblockhash"])
+    # Reward.at asks for the block and its coinbase, which are here already.
+    reward = Reward.at(h, &rpc(&1, &2, block, coinbase))
+    fees = if txs, do: Fees.per_tx(txs)
+
+    # A final page is cached for a day, so it must be whole: anything the
+    # node failed to give may come on the next request, and the next block,
+    # at 99 confirmations when this one reaches 100, must be final too.
+    whole =
+      (reward != nil or h < Reward.first_halving()) and
+        (prev["tx_count"] != nil or is_nil(block["previousblockhash"])) and
+        (CacheControl.final?(next["confirmations"]) or is_nil(block["nextblockhash"])) and
+        fees_whole?(txs, fees)
+
+    conn
+    |> cache(block["confirmations"], whole)
+    |> render("block.html",
+      v21: true,
+      page_title: "Block #{h} · Zcash Explorer",
+      description: BlockView.lead_text(block, txs, prev),
+      block: block,
+      txs: txs,
+      coinbase: coinbase,
+      fees: fees,
+      reward: reward,
+      prev: prev,
+      next: next
+    )
+  end
+
+  # Every fee but the coinbase's, unless the block is past the lookup cap
+  # (then they never come) or too big for the map (then none are shown).
+  defp fees_whole?(nil, _fees), do: true
+  defp fees_whole?(txs, fees), do: Fees.capped?(txs) or Enum.all?(tl(fees), &is_integer/1)
+
+  @doc """
+  The map's downloads (the chart recipe's CSV and SVG buttons): the table's
+  rows, or the tiles, from the page's own getblock(h, 2), cached as the page.
+  """
+  def transactions_csv(conn, %{"hash" => hash}), do: download(conn, hash, "csv")
+  def map_svg(conn, %{"hash" => hash}), do: download(conn, hash, "svg")
+
+  defp download(conn, hash, format) do
+    with {:ok, %{"tx" => [_ | _]} = block} <- Zcashex.getblock(hash, 1),
+         {:ok, [_ | _] = txs} <- transactions(block) do
+      h = block["height"]
+
+      {body, type, whole} =
+        case format do
+          "csv" ->
+            fees = Fees.per_tx(txs)
+            # These routes run no pipeline, so no ConfigInjector assign.
+            network = Application.get_env(:zcash_explorer, Zcashex)[:zcash_network]
+            unit = ZcashExplorerWeb.TransactionView.unit(network)
+            {BlockView.csv(txs, fees, unit), "text/csv", fees_whole?(txs, fees)}
+
+          "svg" ->
+            {BlockView.map_svg(txs, h), "image/svg+xml", true}
+        end
+
+      conn
+      |> cache(block["confirmations"], whole)
+      |> put_resp_content_type(type)
+      |> put_resp_header(
+        "content-disposition",
+        ~s(attachment; filename="zcash-block-#{h}.#{format}")
+      )
+      |> send_resp(200, body)
+    else
+      # No map above 250 transactions: nothing to download.
+      {:ok, nil} -> download_error(conn, 404)
+      {:error, reason} -> download_error(conn, if(missing?(reason), do: 404, else: 503))
+      _no_block -> download_error(conn, 503)
+    end
+  end
+
+  defp download_error(conn, status) do
+    conn
+    |> CacheControl.no_store()
+    |> send_resp(status, if(status == 404, do: "Not found", else: "Not available"))
+  end
+
+  defp rpc(:getblock, [_h, 1], block, _coinbase), do: {:ok, block}
+  defp rpc(:getrawtransaction, [id, 1], _block, %{"txid" => id} = tx), do: {:ok, tx}
+  defp rpc(method, args, _block, _coinbase), do: apply(Zcashex, method, args)
+
+  defp neighbour(nil), do: nil
+
+  defp neighbour(hash) do
+    case Zcashex.getblock(hash, 1) do
+      {:ok, %{"tx" => txs} = block} -> Map.put(block, "tx_count", length(txs))
+      _error -> nil
+    end
+  end
+
+  # The header alone still dates the previous block, for the interval.
+  defp header(nil), do: nil
+
+  defp header(hash) do
+    case Zcashex.getblockheader(hash) do
+      {:ok, %{"time" => _} = header} -> header
+      _error -> nil
+    end
+  end
+
+  defp cache(conn, n, whole) do
+    if CacheControl.final?(n) and not whole,
+      do: CacheControl.recent(conn),
+      else: CacheControl.for_confirmations(conn, n)
   end
 
   # zebra's answers for a block it does not have ("Block not found", "block
@@ -42,29 +173,6 @@ defmodule ZcashExplorerWeb.BlockController do
 
       from_block ->
         render_index(conn, from_block, limit, is_nil(params["block"]))
-    end
-  end
-
-  # Full verbosity (2) is only needed to render a single block's transactions.
-  # Anything over 250 txs is rendered from the light listing instead.
-  defp render_block(conn, hash, basic_block_data) do
-    txs = basic_block_data["tx"] || []
-
-    with true <- length(txs) in 1..250,
-         {:ok, block_data} <- Zcashex.getblock(hash, 2) do
-      block_data = Zcashex.Block.from_map(block_data)
-
-      render(conn, "index.html",
-        block_data: block_data,
-        block_subsidy: nil,
-        page_title: "Zcash block #{block_data.height}"
-      )
-    else
-      _ ->
-        render(conn, "basic_block.html",
-          block_data: basic_block_data,
-          page_title: "Zcash block #{hash}"
-        )
     end
   end
 
@@ -91,7 +199,7 @@ defmodule ZcashExplorerWeb.BlockController do
 
   defp unavailable(conn) do
     conn
-    |> ZcashExplorerWeb.CacheControl.no_store()
+    |> CacheControl.no_store()
     |> put_status(:service_unavailable)
     |> put_view(ZcashExplorerWeb.ErrorView)
     |> render("503.html")

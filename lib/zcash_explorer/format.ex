@@ -23,6 +23,12 @@ defmodule ZcashExplorer.Format do
   @doc "A hash in the 4-character chunks pages print it in."
   def chunks(hash) when is_binary(hash), do: for(<<chunk::binary-4 <- hash>>, do: chunk)
 
+  @doc "A hash cut in the middle, as lists print it: `dfed 0591 … 1973`."
+  def short_hash(hash) when is_binary(hash) do
+    chunks = chunks(hash)
+    Enum.join(Enum.take(chunks, 2) ++ ["…", List.last(chunks)], " ")
+  end
+
   @doc "An address cut in the middle: `t1SWupg…tyvG9`."
   def short(text) when byte_size(text) > 15,
     do: binary_part(text, 0, 7) <> "…" <> binary_part(text, byte_size(text), -5)
@@ -48,6 +54,12 @@ defmodule ZcashExplorer.Format do
   def percent(part, whole) when is_integer(part) and is_integer(whole) and whole > 0 do
     hundredths = div(part * 20_000 + whole, whole * 2)
     "#{div(hundredths, 100)}." <> String.pad_leading("#{rem(hundredths, 100)}", 2, "0") <> "%"
+  end
+
+  @doc "A block's difficulty (zebra's float) with 2 decimals: `113,717,857.08`."
+  def difficulty(d) when is_number(d) do
+    hundredths = round(d * 100)
+    "#{int(div(hundredths, 100))}." <> String.pad_leading("#{rem(hundredths, 100)}", 2, "0")
   end
 
   @doc "Bytes as gigabytes with one decimal (1 GB = 10^9 B): `284.7 GB`."

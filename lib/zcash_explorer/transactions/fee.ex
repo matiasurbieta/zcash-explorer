@@ -13,6 +13,8 @@ defmodule ZcashExplorer.Transactions.Fee do
   """
 
   def zat(%{"vin" => [%{"coinbase" => _} | _]}), do: nil
+  # NU8 (ZIP 248): a v7 coinbase has an empty vin and a top-level `coinbase` object.
+  def zat(%{"coinbase" => %{}}), do: nil
 
   def zat(%{} = tx) do
     inputs = Enum.map(tx["vin"] || [], & &1["valueSat"])

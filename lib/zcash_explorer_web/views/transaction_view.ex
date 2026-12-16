@@ -384,11 +384,6 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
 
-  # A block height as the boards print it: "#3,674,455" with the sign muted.
-  defp height(assigns) do
-    ~H|<span class="z">#</span><%= Format.int(@h) %>|
-  end
-
   # Summary.parts/2 with each amount's trailing zeros muted.
   defp sentence(assigns) do
     ~H"""
@@ -523,18 +518,6 @@ defmodule ZcashExplorerWeb.TransactionView do
     <%= if @n.kind == :more do %><text class="fl-b" x="16" y={@n.y + 28}><%= @n.label %></text><% else %><.svg_party n={@n} x={16} y={@n.y + 28} /><% end %>
     <%= if @n[:n] do %><text class="fl-m fl-r" x={@n.w - 16} y={@n.y + 28}>vout <%= @n.n %></text><% end %>
     <text class="fl-v num" x="16" y={@n.y + 55}><.svg_zec zat={@n.value} unit={@unit} /></text>
-    """
-  end
-
-  defp copy_icons(assigns) do
-    ~H"""
-    <svg class="ic i-copy" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M3 11V3a1 1 0 0 1 1-1h7"></path></svg><svg class="ic i-check" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3L13 4.5"></path></svg>
-    """
-  end
-
-  defp chevron(assigns) do
-    ~H"""
-    <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
     """
   end
 
