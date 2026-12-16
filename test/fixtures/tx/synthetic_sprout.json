@@ -1,0 +1,30 @@
+{
+ "_comment": "Synthetic: no Sprout transaction was captured. A Sprout to Sapling migration (ZIP 308) in zebra's v4 shape: the JoinSplit keeps zebra-rpc's value fields (vpub_old, vpub_oldZat, vpub_new, vpub_newZat; the byte fields trimmed as in the other fixtures), the Sapling output and value balance follow 3fa19881.... Values are made up: 0.1001 ZEC leaves Sprout, 0.1 ZEC enters Sapling, 0.0001 ZEC is the fee.",
+ "height": 700000,
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "txid": "00000000000000000000000000000000000000000000000000000000000000b2",
+ "vShieldedOutput": [
+  {}
+ ],
+ "vShieldedSpend": [],
+ "valueBalance": -0.1,
+ "valueBalanceZat": -10000000,
+ "version": 4,
+ "versiongroupid": "892f2085",
+ "vin": [],
+ "vjoinsplit": [
+  {
+   "vpub_new": 0.1001,
+   "vpub_newZat": 10010000,
+   "vpub_old": 0.0,
+   "vpub_oldZat": 0
+  }
+ ],
+ "vout": []
+}

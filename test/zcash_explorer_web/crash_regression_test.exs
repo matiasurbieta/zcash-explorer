@@ -1,41 +1,13 @@
 defmodule ZcashExplorerWeb.CrashRegressionTest do
   @moduledoc """
-  Covers the shapes that produced 500s in production: transactions whose
-  pool guards matched no clause, and a shielded coinbase with no payout
-  address.
+  Covers the shapes that produced 500s in production: a shielded coinbase
+  with no payout address, and a cold cache. The transactions whose pool
+  guards matched no clause are rendered in PagesTest, now that the
+  transaction page has no per-shape labels.
   """
   use ExUnit.Case, async: true
 
-  alias ZcashExplorerWeb.{BlockView, TransactionView}
-
-  describe "pool helpers fall through instead of raising" do
-    # Real shape of mainnet tx
-    # 6f84eb33a16020bf226fd71c85556428c84a65d480e84eac2d8a6868b6beca0a as zebrad
-    # returns it: shielded spends AND outputs with valueBalance exactly 0, which
-    # matched no guard of the old per-shape helpers (they required
-    # valueBalance > 0 or < 0). The fee itself now comes from Transactions.Fee.
-    @unhandled %{
-      vjoinsplit: [],
-      vin: [%{value: 3.3564e-4}],
-      vout: [%{value: 8.564e-5}],
-      vShieldedSpend: [%{}],
-      vShieldedOutput: [%{}],
-      valueBalance: 0.0,
-      version: 5,
-      orchard: %{actions: [], valueBalance: 0.0},
-      ironwood: nil
-    }
-
-    test "get_shielded_pool_label/1" do
-      assert is_binary(TransactionView.get_shielded_pool_label(@unhandled))
-    end
-
-    test "get_shielded_pool_value/1 stays formattable" do
-      value = TransactionView.get_shielded_pool_value(@unhandled)
-      assert is_number(value)
-      assert is_binary(TransactionView.format_zec(value))
-    end
-  end
+  alias ZcashExplorerWeb.BlockView
 
   describe "mined_by/1" do
     test "returns nil for a coinbase with no transparent payout" do

@@ -1,0 +1,25 @@
+{
+ "_comment": "getblocksubsidy as captured at the tip, #3,674,520 (Dec 14 snapshot). The subsidy is the same at every height between NU7 and the next halving (#6,132,390), #3,674,502 included.",
+ "founders": 0.0,
+ "fundingstreams": [
+  {
+   "address": "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG",
+   "recipient": "Zcash Community Grants NU6",
+   "specification": "https://zips.z.cash/zip-1015",
+   "value": 0.04166666,
+   "valueZat": 4166666
+  }
+ ],
+ "fundingstreamstotal": 0.04166666,
+ "lockboxstreams": [
+  {
+   "recipient": "Lockbox NU6",
+   "specification": "https://zips.z.cash/zip-1015",
+   "value": 0.06249999,
+   "valueZat": 6249999
+  }
+ ],
+ "lockboxtotal": 0.06249999,
+ "miner": 0.41666668,
+ "totalblocksubsidy": 0.52083333
+}

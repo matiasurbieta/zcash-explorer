@@ -132,7 +132,8 @@ for (const h of heights) {
 console.log(`recolectadas ${txids.length} transacciones`);
 
 // Pages past zebra's reorg window are cached for a day, so they must say Final
-// and carry no relative age ("(3 min ago)" would read the same for 24 hours).
+// and carry nothing that changes: no relative age ("3 min ago" would read the
+// same for 24 hours), no confirmation count, no ticking data-age.
 const FINAL_HEIGHTS = Array.from({ length: 5 }, (_, i) => tip - 100 - i);
 const finalTxids = [];
 for (const h of FINAL_HEIGHTS) {
@@ -140,7 +141,11 @@ for (const h of FINAL_HEIGHTS) {
   if (block.tx && block.tx.length) finalTxids.push(block.tx[0]);
 }
 const FINAL_EXPECT = { 'Final en la pagina': 'Final' };
-const FINAL_REJECT = { 'una edad relativa': ' ago)' };
+const FINAL_REJECT = {
+  'una edad relativa': ' ago',
+  'un conteo de confirmaciones': ' of 100',
+  'una edad que avanza': 'data-age',
+};
 
 const browser = await chromium.launch();
 

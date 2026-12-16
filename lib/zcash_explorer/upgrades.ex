@@ -69,10 +69,11 @@ defmodule ZcashExplorer.Upgrades do
   end
 
   @doc """
-  The next halving after `tip`, as `{height, total block subsidy after it in
-  zats}`, or nil when the node can't answer. A binary search over
-  getblocksubsidy, whose total never rises with height: 25 calls, kept for a
-  day, and searched again once the tip reaches the cached height.
+  The next halving after `tip`, as `{height, total block subsidy after it,
+  total block subsidy at the tip}` (zats), or nil when the node can't answer.
+  A binary search over getblocksubsidy, whose total never rises with height:
+  25 calls, kept for a day, and searched again once the tip reaches the
+  cached height.
 
   zebra's getblocksubsidy errors below the first halving (Canopy, #1,046,400),
   where the founders' reward applied. This search asks only for the tip and
@@ -80,7 +81,7 @@ defmodule ZcashExplorer.Upgrades do
   blocks.
   """
   def next_halving(tip, subsidy_fun \\ &Zcashex.getblocksubsidy/1) do
-    with {:ok, {height, _}} when height <= tip <- Cachex.get(:app_cache, "next_halving"),
+    with {:ok, {height, _, _}} when height <= tip <- Cachex.get(:app_cache, "next_halving"),
          do: Cachex.del(:app_cache, "next_halving")
 
     case Cachex.fetch(:app_cache, "next_halving", fn -> search(tip, subsidy_fun) end) do
@@ -106,8 +107,8 @@ defmodule ZcashExplorer.Upgrades do
 
     with now when is_integer(now) <- total.(tip),
          last when is_integer(last) and last < now <- total.(tip + @span),
-         {_height, _zat} = found <- bisect(total, now, tip, {tip + @span, last}) do
-      {:commit, found}
+         {height, after_it} <- bisect(total, now, tip, {tip + @span, last}) do
+      {:commit, {height, after_it, now}}
     else
       _ -> {:ignore, nil}
     end

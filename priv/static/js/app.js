@@ -40,16 +40,23 @@
     root.classList.toggle("dark", t === "dark" || (t === "system" && darkOS.matches));
   }
   // UTC is what the server printed; Local and Unix rewrite it. Ages tick below.
-  // A time[data-date] stays a date under Local.
+  // A time[data-date] stays a date under Local, a time[data-clock] a clock.
+  // A time[data-day] is the weekday line under a clock: Unix leaves it UTC.
   function applyTime(format) {
     document.querySelectorAll("time[datetime]:not([data-age])").forEach(function (el) {
       var d = new Date(el.dateTime);
       if (isNaN(d)) return;
       if (el.dataset.utc == null) el.dataset.utc = el.textContent;
+      var day = el.hasAttribute("data-day");
       var local = el.hasAttribute("data-date")
         ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
-        : d.toLocaleString();
-      el.textContent = format === "local" ? local : format === "unix" ? String(Math.floor(d / 1000)) : el.dataset.utc;
+        : day
+          ? d.toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" })
+          : el.hasAttribute("data-clock")
+            ? d.toLocaleTimeString()
+            : d.toLocaleString();
+      el.textContent =
+        format === "local" ? local : format === "unix" && !day ? String(Math.floor(d / 1000)) : el.dataset.utc;
     });
   }
   function applyAdvanced(on) {
@@ -58,10 +65,23 @@
     });
   }
 
-  var prefs = { theme: theme(), time: get("time-format") || "utc", advanced: get("advanced") === "1" };
+  // Reduce motion: theme.js set html.reduce before the first paint.
+  var prefs = {
+    theme: theme(),
+    time: get("time-format") || "utc",
+    advanced: get("advanced") === "1",
+    reduce: get("reduce-motion") === "1"
+  };
+  // The transaction page's "Times in" control is the same Time setting.
+  function showTime(format) {
+    document.querySelectorAll("input[name=time],input[name=time-in]").forEach(function (input) {
+      input.checked = input.value === format;
+    });
+  }
   document.querySelectorAll(".prefs input").forEach(function (input) {
-    input.checked = input.type === "checkbox" ? prefs.advanced : input.value === prefs[input.name];
+    input.checked = input.type === "checkbox" ? prefs[input.name] : input.value === prefs[input.name];
   });
+  showTime(prefs.time);
   if (prefs.time !== "utc") applyTime(prefs.time);
   if (prefs.advanced) applyAdvanced(true);
   onChange(darkOS, function () {
@@ -70,16 +90,21 @@
 
   document.addEventListener("change", function (e) {
     var t = e.target;
-    if (!t.closest || !t.closest(".prefs")) return;
+    if (!t.closest || !(t.closest(".prefs") || t.name === "time-in")) return;
     if (t.name === "theme") {
       put("color-theme", t.value === "system" ? null : t.value);
       applyTheme(t.value);
-    } else if (t.name === "time") {
+    } else if (t.name === "time" || t.name === "time-in") {
+      prefs.time = t.value;
       put("time-format", t.value === "utc" ? null : t.value);
       applyTime(t.value);
+      showTime(t.value);
     } else if (t.name === "advanced") {
       put("advanced", t.checked ? "1" : null);
       applyAdvanced(t.checked);
+    } else if (t.name === "reduce") {
+      put("reduce-motion", t.checked ? "1" : null);
+      root.classList.toggle("reduce", t.checked);
     }
   });
 
@@ -107,9 +132,9 @@
     return true;
   }
 
-  // A phone turned sideways gets the wide header (app.css, 900 px), which
-  // lays the panel out in the row; an open panel would float over it.
-  var phone = window.matchMedia("(max-width: 900px)");
+  // A phone turned sideways gets the wide header (app.css, from 600 px),
+  // which lays the panel out in the row; an open panel would float over it.
+  var phone = window.matchMedia("(max-width: 599px)");
   onChange(phone, function () {
     var panel = document.getElementById("hdr-menu");
     if (!phone.matches && panel && panel.hidePopover && panel.matches(":popover-open")) panel.hidePopover();
@@ -121,6 +146,7 @@
     closeMenus(t, false);
     if (t.closest(".hdr-open")) opener = t.closest(".hdr-open");
     if (t.closest("[data-search]") && openSearch()) e.preventDefault();
+    if (t.closest("[data-print]")) window.print();
     var copy = t.closest("[data-copy]");
     if (copy && navigator.clipboard) {
       // Rejected when the browser refuses (no focus or permission): no mark.
@@ -135,18 +161,40 @@
     }
   });
 
+  // Toggletips (6.16) show on hover and focus by CSS. Escape hides an open
+  // one until the pointer or the focus comes back to it (WCAG 1.4.13).
+  function tipBack(e) {
+    var tip = e.target.closest && e.target.closest(".tt");
+    if (tip && !tip.contains(e.relatedTarget)) tip.classList.remove("closed");
+  }
+  document.addEventListener("mouseover", tipBack);
+  document.addEventListener("focusin", tipBack);
+
+  // A field that takes typing: what is typed there is its own (macOS binds
+  // Ctrl+K in every text field).
+  function typing(el) {
+    if (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+    return el.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(el.type);
+  }
+
   document.addEventListener("keydown", function (e) {
     var t = e.target;
     if (e.key === "Escape") {
       closeMenus(null, true);
+      document.querySelectorAll(".tt:hover,.tt:focus-within").forEach(function (tip) {
+        tip.classList.add("closed");
+      });
       var panel = document.getElementById("hdr-menu");
       if (opener && panel && panel.hidePopover && panel.contains(t) && panel.matches(":popover-open")) {
         panel.hidePopover();
         opener.focus();
       }
     }
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return;
+    // Cmd+K, Ctrl+K or "/" outside a field: the search box (the search
+    // dialog replaces it in Phase 14).
+    if (e.altKey || typing(t)) return;
+    var k = (e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K");
+    if (!k && (e.key !== "/" || e.ctrlKey || e.metaKey)) return;
     if (openSearch()) e.preventDefault();
   });
 
@@ -214,6 +262,7 @@
         if (isStale && !wasStale && el.firstElementChild) warn(strip);
         if (wasStale && !isStale) say("");
         el.replaceWith(strip);
+        if (prefs.time !== "utc") applyTime(prefs.time);
         tick();
       });
   }

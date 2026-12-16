@@ -29,13 +29,13 @@ defmodule ZcashExplorer.UpgradesTest do
   describe "next_halving/2" do
     test "finds the exact height in at most 25 calls" do
       {subsidy, calls} = step(@halving)
-      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 26_041_666}
+      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 26_041_666, 52_083_333}
       assert calls.() <= 25
     end
 
     test "finds a halving at the block after the tip" do
       {subsidy, _calls} = step(@tip + 1)
-      assert Upgrades.next_halving(@tip, subsidy) == {@tip + 1, 26_041_666}
+      assert Upgrades.next_halving(@tip, subsidy) == {@tip + 1, 26_041_666, 52_083_333}
     end
 
     test "is nil when the node errors, at the start or mid-search" do
@@ -54,7 +54,7 @@ defmodule ZcashExplorer.UpgradesTest do
     test "rounds the node's ZEC to zats" do
       # 0.06510416 * 100_000_000 is 6510415.999999999 as a float.
       {subsidy, _calls} = step(@halving, 0.13020833, 0.06510416)
-      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 6_510_416}
+      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 6_510_416, 13_020_833}
     end
 
     test "is nil when nothing drops in range" do
@@ -64,15 +64,17 @@ defmodule ZcashExplorer.UpgradesTest do
 
     test "is kept for a day, and searched again once the tip reaches it" do
       {subsidy, calls} = step(@halving)
-      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 26_041_666}
+      assert Upgrades.next_halving(@tip, subsidy) == {@halving, 26_041_666, 52_083_333}
       searched = calls.()
-      assert Upgrades.next_halving(@tip + 50, subsidy) == {@halving, 26_041_666}
+      assert Upgrades.next_halving(@tip + 50, subsidy) == {@halving, 26_041_666, 52_083_333}
       assert calls.() == searched
       assert {:ok, ttl} = Cachex.ttl(:app_cache, "next_halving")
       assert ttl > :timer.hours(23) and ttl <= :timer.hours(24)
 
       {later, _calls} = step(@halving + 5_040_000)
-      assert Upgrades.next_halving(@halving, later) == {@halving + 5_040_000, 26_041_666}
+
+      assert Upgrades.next_halving(@halving, later) ==
+               {@halving + 5_040_000, 26_041_666, 52_083_333}
     end
   end
 
@@ -168,71 +170,89 @@ defmodule ZcashExplorer.UpgradesTest do
   end
 
   describe "the timeline" do
+    # Each upgrade with its activation block's time (00:00 UTC that day).
     @heights [
-      {"Overwinter", 347_500},
-      {"Sapling", 419_200},
-      {"Blossom", 653_600},
-      {"Heartwood", 903_000},
-      {"Canopy", 1_046_400},
-      {"NU5", 1_687_104},
-      {"NU6", 2_726_400},
-      {"NU6.1", 3_146_400},
-      {"NU6.2", 3_364_600},
-      {"NU6.3", 3_428_143},
-      {"NU7", 3_543_405}
+      {"Overwinter", 347_500, 1_529_971_200},
+      {"Sapling", 419_200, 1_540_771_200},
+      {"Blossom", 653_600, 1_576_022_400},
+      {"Heartwood", 903_000, 1_594_857_600},
+      {"Canopy", 1_046_400, 1_605_657_600},
+      {"NU5", 1_687_104, 1_653_955_200},
+      {"NU6", 2_726_400, 1_732_320_000},
+      {"NU6.1", 3_146_400, 1_763_942_400},
+      {"NU6.2", 3_364_600, 1_780_444_800},
+      {"NU6.3", 3_428_143, 1_785_196_800},
+      {"NU7", 3_543_405, 1_793_923_200}
     ]
+    @tip_time 1_797_215_869
+    @tbd %{name: "NU8", height: nil, status: :not_scheduled, time: nil}
 
     defp rows(extra) do
-      for({name, h} <- @heights, do: %{name: name, height: h, status: :active}) ++ extra
+      for({name, h, t} <- @heights, do: %{name: name, height: h, status: :active, time: t}) ++
+        extra
     end
 
-    # A label's text runs right from its tick, so labels in one row, and a dn
-    # label and a dn2 tick right of it (it runs through the dn row), keep 8
-    # points of a 900 px box apart: in a wider box they may be closer.
+    # At the box's width, in px: labels on one level keep 88 apart; a far
+    # tick, which runs down through the near level, keeps 80 right of a near
+    # label (its text); a tick below the axis keeps 16 off a ruler label.
     defp assert_apart(tl) do
-      for a <- tl.labels,
-          b <- tl.labels,
-          a.x < b.x,
-          a.row == b.row or {a.row, b.row} == {"dn", "dn2"},
-          do: assert((b.x - a.x) * tl.width >= 7_200, "#{b.name} is too close to #{a.name}")
+      px = &(&1 * tl.width / 100)
+
+      for a <- tl.labels, b <- tl.labels, a.x <= b.x, a != b do
+        if a.level == b.level,
+          do: assert(px.(b.x - a.x) >= 88 - 0.01, "#{b.name} is too close to #{a.name}")
+
+        if {a.level, b.level} == {:near, :far},
+          do: assert(px.(b.x - a.x) >= 80 - 0.01, "#{b.name}'s tick crosses #{a.name}")
+      end
+
+      for %{level: :below} = l <- tl.labels,
+          {t, _text} <- tl.ticks,
+          t > 0,
+          do: assert(abs(px.(l.x - t)) >= 16 - 0.01, "#{l.name} crosses a ruler label")
     end
 
-    test "places labels as on the board: the tip at 88%, NU8 without a height at 94%" do
-      tl = PageView.timeline(rows([%{name: "NU8", height: nil, status: :not_scheduled}]), @tip)
+    defp levels(tl), do: Map.new(tl.labels, &{&1.name, &1.level})
 
-      assert tl.axis == 88.0
-      assert tl.width == 900
+    test "draws the board: the tip at 92%, NU8 past the break, 2026 bracketed" do
+      tl = PageView.timeline(rows([@tbd]), @tip, @tip_time)
 
-      assert Enum.map(tl.labels, &{&1.name, &1.x, &1.row}) == [
-               {"Overwinter", 8.32, "up"},
-               {"Sapling", 10.04, "dn2"},
-               {"Blossom", 15.65, "dn"},
-               {"Heartwood", 21.63, "up"},
-               {"Canopy", 25.06, "dn2"},
-               {"NU5", 40.4, "up"},
-               {"NU6", 65.29, "up"},
-               {"NU6.1", 75.35, "up"},
-               {"NU6.2", 80.58, "dn2"},
-               {"NU6.3", 82.1, "dn"},
-               {"NU7", 84.86, "up"},
-               {"NU8", 94, "up"}
-             ]
+      # An axis of 3,994,043 blocks: the board's 4M, with the tip at 92%.
+      assert tl.m == 3.994043
+      assert tl.axis == 92.0
+      assert tl.brk
+      assert tl.width == 1_180
+      assert tl.ticks == [{0.0, "0"}, {25.037, "1M"}, {50.075, "2M"}, {75.112, "3M"}]
+      assert tl.year == %{year: 2026, x: 84.24, x2: 88.717, mid: 86.478}
 
+      # The board's x positions; the tip below the axis, NU8 far above it.
+      assert %{name: "Overwinter", x: 8.7} = hd(tl.labels)
+
+      assert %{name: "Tip", height: @tip, x: 92.0, level: :below, time: @tip_time} =
+               Enum.find(tl.labels, &(&1.name == "Tip"))
+
+      assert %{x: 96, level: :far, kind: :tbd} = Enum.find(tl.labels, &(&1.name == "NU8"))
+      assert %{"NU6.2" => :below, "NU6.3" => :far, "NU7" => :near} = levels(tl)
       assert_apart(tl)
-      assert tl.label =~ "to the tip at 3,674,520: Overwinter 347,500; Sapling 419,200;"
-      assert tl.label =~ "NU7 3,543,405. NU8 has no height yet."
+
+      assert tl.label =~ "from genesis: Overwinter 347,500; Sapling 419,200;"
+      assert tl.label =~ "NU7 3,543,405. The tip is at 3,674,520. NU8 has no height yet"
     end
 
-    test "widens the box when no row has room, here for NU8 just past NU7" do
-      tl = PageView.timeline(rows([%{name: "NU8", height: 3_685_000, status: :scheduled}]), @tip)
-      # dn2 has 6.15 points (from NU6.3, in dn): 1,171 px gives them 72 px.
-      assert %{name: "NU8", x: 88.25, row: "dn2"} = List.last(tl.labels)
-      assert tl.width == 1_171
+    test "widens the box when no level has room, here for NU8 just past the tip" do
+      nu8 = %{name: "NU8", height: 3_685_000, status: :scheduled, time: nil}
+      tl = PageView.timeline(rows([nu8]), @tip, @tip_time)
+
+      refute tl.brk
+      # NU8 is the top height now, at 92%; the tip just left of it.
+      assert %{x: 92.0, kind: :scheduled} = Enum.find(tl.labels, &(&1.name == "NU8"))
+      assert tl.axis == 91.738
+      assert tl.width > 1_180
       assert_apart(tl)
     end
 
-    test "keeps the tip at 88% and every label apart as the chain grows" do
-      for tip <- [3_674_520, 3_759_999, 3_760_001, 4_000_000, 4_700_001, 6_600_000],
+    test "keeps every height at or under 92% and every label apart as the chain grows" do
+      for tip <- [3_674_520, 3_679_999, 3_680_001, 4_000_000, 4_700_001, 6_600_000],
           nu8 <- [nil, 3_685_000, 4_700_001] do
         status =
           cond do
@@ -241,26 +261,59 @@ defmodule ZcashExplorer.UpgradesTest do
             true -> :scheduled
           end
 
-        tl = PageView.timeline(rows([%{name: "NU8", height: nu8, status: status}]), tip)
-        assert tl.axis <= 88.0
-        assert Enum.all?(tl.labels, &(&1.x <= 94))
+        tl = PageView.timeline(rows([%{@tbd | height: nu8, status: status}]), tip, @tip_time)
+        assert Enum.all?(tl.labels, &(&1.kind == :tbd or &1.x <= 92))
+        assert tl.width < 7_080
         assert_apart(tl)
       end
     end
 
-    test "stops widening at 7,200 px, as on a regtest node with every upgrade at #1" do
+    test "stops widening at 7,080 px, as on a regtest node with every upgrade at #1" do
       regtest =
         for name <- ~w(Overwinter Sapling Blossom Heartwood Canopy NU5),
-            do: %{name: name, height: 1, status: :active}
+            do: %{name: name, height: 1, status: :active, time: 1}
 
-      assert PageView.timeline(regtest, 10).width == 7_200
+      assert PageView.timeline(regtest, 10, nil).width == 7_080
     end
 
-    test "puts the highest scheduled height at 94%, past the tip" do
-      tl = PageView.timeline(rows([%{name: "NU8", height: 4_500_000, status: :scheduled}]), @tip)
-      assert %{name: "NU8", x: 94.0} = List.last(tl.labels)
-      assert tl.axis == 76.76
-      assert tl.label =~ "NU8 4,500,000 (scheduled)."
+    test "brackets the latest year only when every activation has its time" do
+      undated = List.update_at(rows([@tbd]), 3, &%{&1 | time: nil})
+      assert PageView.timeline(undated, @tip, @tip_time).year == nil
+    end
+  end
+
+  describe "the headings" do
+    defp dated(names_years) do
+      for {name, year} <- names_years do
+        time = DateTime.new!(Date.new!(year, 6, 1), ~T[00:00:00]) |> DateTime.to_unix()
+        %{name: name, height: 1, status: :active, time: time}
+      end
+    end
+
+    test "count the activations of the latest year, in words" do
+      rows = dated(for {n, i} <- Enum.with_index(~w(A B C D E F G H)), do: {n, 2018 + div(i, 3)})
+      # 2018: A B C; 2019: D E F; 2020: G H
+      assert PageView.tl_heading(rows) == "Two of the eight activations landed in 2020"
+      assert PageView.tl_heading(dated(a: 2026, b: 2026)) == "Both activations landed in 2026"
+      assert PageView.tl_heading(dated(a: 2026)) == "One activation, in 2026"
+
+      undated = List.update_at(rows, 0, &%{&1 | time: nil})
+      assert PageView.tl_heading(undated) == "Eight activations by height"
+
+      scheduled = %{name: "NU8", height: 9, status: :scheduled, time: 0}
+      assert PageView.tl_heading(rows ++ [scheduled]) =~ "of the eight"
+    end
+
+    test "say how many upgrades are active" do
+      assert PageView.active_sentence(dated(a: 2026), "mainnet") ==
+               "One upgrade is active on mainnet."
+
+      eleven = dated(for i <- 1..11, do: {i, 2020})
+
+      assert PageView.active_sentence(eleven, "testnet") ==
+               "Eleven upgrades are active on testnet."
+
+      assert PageView.words(21) == "21"
     end
   end
 end

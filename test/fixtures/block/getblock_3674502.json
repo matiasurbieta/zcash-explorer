@@ -1,0 +1,35 @@
+{
+ "_comment": "getblock 3674502 1: the replay node's answer (captured header and txids) plus valuePools in zebra's shape (zebra-rpc snapshot get_block_verbose_hash_verbosity_1). The replay has no valuePools, so each valueDeltaZat is computed from the block's 10 transactions in test/fixtures/tx and the Lockbox stream; they match the Block21 board's pool changes. chainValue fields left out.",
+ "bits": "1c012e26",
+ "confirmations": 19,
+ "difficulty": 113717857.07811248,
+ "hash": "000000000023191e34cda8a1889f5d459b56b48f66affa82a07152e73b25dd32",
+ "height": 3674502,
+ "merkleroot": "84733e5f4012850b369e689a8a06d318a2b313ea6293b841fb804dbf2b36d59b",
+ "nextblockhash": "00000000003fc3506d03d02f78346b6e1bf2c92ed54d31f355c8b2b038ef0dcf",
+ "nonce": "3a5a010000000000000000000014000000000000000000000000000000000000",
+ "previousblockhash": "000000000058850f95659337bb8e9022a524234e82468f17e53e2a39910cf0d4",
+ "size": 39215,
+ "time": 1797215428,
+ "tx": [
+  "2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789",
+  "709cdd3a36924a7f0639682329c17c5dc467f6ce3baa5cb1447e89335702a95d",
+  "3fa198810bb87bd6e4c4f92601f2df3c6c20f7d3f15540d29e3d1554903e80c9",
+  "3cf67ab5b30657812d7c44ceadb48fec5223c0653eb6796cea37c55e08343fba",
+  "c909e568915ebe0373d981ea7df4bad242774f733339d67ca87d51e99473986c",
+  "5d257cd79902c8925a68c1f7fd9bf37f563938721c89b0c82bccea7e0fb2476f",
+  "11b685804860a5ab568f43ead6e8e7d76423d460ac35cfeecf630c059d119a48",
+  "b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e",
+  "82a6aa979379c37a3ea9a898bce000027863b2570c395772b82f494e303e19fc",
+  "0a8aee4d7c13761a21cb00675869454614d30a559b58984ccdcb8e3342d4b99e"
+ ],
+ "valuePools": [
+  {"id": "transparent", "monitored": true, "valueDelta": -28.99719512, "valueDeltaZat": -2899719512},
+  {"id": "sprout", "monitored": true, "valueDelta": 0.0, "valueDeltaZat": 0},
+  {"id": "sapling", "monitored": true, "valueDelta": -3.33371344, "valueDeltaZat": -333371344},
+  {"id": "orchard", "monitored": true, "valueDelta": -0.02015, "valueDeltaZat": -2015000},
+  {"id": "lockbox", "monitored": true, "valueDelta": 0.06249999, "valueDeltaZat": 6249999},
+  {"id": "ironwood", "monitored": true, "valueDelta": 32.8086605, "valueDeltaZat": 3280866050}
+ ],
+ "version": 4
+}

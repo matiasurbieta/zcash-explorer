@@ -46,11 +46,36 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.date(1_797_215_493) == "Dec 14, 2026"
   end
 
+  test "utc/1 prints the UTC date and time" do
+    assert Format.utc(1_797_214_293) == "Dec 14, 2026, 02:11:33 UTC"
+    assert Format.utc(1_529_971_200) == "Jun 26, 2018, 00:00:00 UTC"
+  end
+
+  test "chunks/1 and short/1" do
+    txid = "dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973"
+    assert Format.chunks(txid) |> length() == 16
+    assert Format.chunks(txid) |> Enum.take(2) == ["dfed", "0591"]
+    assert Enum.join(Format.chunks(txid)) == txid
+    assert Format.short("t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9") == "t1SWupg…tyvG9"
+    assert Format.short("Coinbase") == "Coinbase"
+  end
+
   test "zec/1 splits off the trailing zeros, with U+2212 for a minus" do
     assert Format.zec(156_250_000) == {"1.5625", "0000"}
     assert Format.zec(26_041_666) == {"0.26041666", ""}
     assert Format.zec(7_000_000_000) == {"70.", "00000000"}
     assert Format.zec(-49_999_990) == {"−0.4999999", "0"}
+  end
+
+  test "zec_short/1 drops the trailing zeros, for prose" do
+    assert Format.zec_short(7_000_000_000) == "70"
+    assert Format.zec_short(3_278_876_050) == "32.7887605"
+    assert Format.zec_short(2_000_000) == "0.02"
+    assert Format.zec_short(0) == "0"
+  end
+
+  test "day/1 prints the UTC weekday and date" do
+    assert Format.day(1_797_214_293) == "Mon, Dec 14, 2026"
   end
 
   test "zec_plain/1 keeps all 8 decimals and the sign" do

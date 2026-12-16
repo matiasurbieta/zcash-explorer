@@ -7,7 +7,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
   alias ZcashExplorerWeb.LayoutView
 
-  # The test node refuses every call, so this is the not-found page.
+  # The test node refuses every call, so this is the node-down page (503).
   @tx_page "/transactions/" <> String.duplicate("ab", 32)
   @session_pages ~w(/ /mempool /nodes /broadcast /payment-disclosure /vk)
 
@@ -37,7 +37,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
     test "loads only on session pages", %{conn: conn} do
       assert html_response(get(conn, "/"), 200) =~ LayoutView.vendor_path(:phoenix_live_view)
-      refute html_response(get(conn, @tx_page), 404) =~ "/vendor/"
+      refute html_response(get(conn, @tx_page), 503) =~ "/vendor/"
     end
   end
 
@@ -56,11 +56,13 @@ defmodule ZcashExplorerWeb.FoundationTest do
   end
 
   test "no page loads anything from another origin", %{conn: conn} do
-    pages = Enum.map(@session_pages ++ ["/privacy.html"], &html_response(get(conn, &1), 200))
+    pages =
+      Enum.map(@session_pages ++ ["/privacy.html", "/key"], &html_response(get(conn, &1), 200))
+
     # 200 or, on a cold cache, 503: the same shell either way.
     upgrades = get(conn, "/upgrades").resp_body
 
-    for html <- [html_response(get(conn, @tx_page), 404), upgrades | pages] do
+    for html <- [html_response(get(conn, @tx_page), 503), upgrades | pages] do
       for url <- fetched_urls(html),
           do: assert(url =~ ~r{^/[^/]} or url =~ ~r{^data:}, "loads #{url}")
 

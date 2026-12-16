@@ -1,326 +1,387 @@
-<main class="py-4 lg:px-12">
-  <div class="grid gap-4 mx-2 grid-cols-1 md:mx-8">
-    <div class="space-y-6 lg:col-start-1 lg:col-span-2">
-      <section aria-labelledby="block-details-title">
-        <div class="bg-white-500 shadow rounded-lg dark:bg-gray-800">
-          <div class="px-4 py-5 sm:px-6">
-            <h2 id="block-details-title" class="text-lg leading-6 font-medium text-gray-900 inline-block break-words dark:text-gray-50">
-            Details for the Zcash Transaction ID </h2>
-            <h2 class="md:inline-block  text-gun-powder-500 break-words dark:text-gray-200"><%= @tx.txid %>
-            </h2>
-          </div>
-          <div class="border-t border-gray-200 px-4 py-5 sm:px-6">
-            <dl class="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-3">
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Confirmations
-                </dt>
-                <dd class="mt-1 text-xl font-semibold text-gray-900 dark:text-gray-50">
-                <%= ZcashExplorerWeb.BlockView.confirmations_text(@tx.confirmations || 0) %>
-
-                </dd>
-              </div>
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Time (UTC)
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= ZcashExplorerWeb.BlockView.mined_time(@tx.time, @tx.confirmations) %>
-                </dd>
-              </div>
-
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Tx Type
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900">
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "coinbase" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-yellow-400 text-gray-900 capitalize">
-                  💰 Coinbase
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielded" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-green-200 text-gray-900 capitalize">
-                  🛡 Shielded
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "transparent" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-red-200 text-gray-900 capitalize">
-                  🔍 Public
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielding" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-red-50 text-gray-900 capitalize">
-                  Shielding ( T-Z )
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "deshielding" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-red-50 text-gray-900 capitalize">
-                  Deshielding ( Z-T )
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "mixed" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-gray-200 text-gray-900 capitalize">
-                  Mixed
-                </span>
-                <% end %>
-                <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "unknown" do %>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-gray-200 text-gray-900 capitalize">
-                  Unknown
-                </span>
-                <% end %>
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Block Id
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 break-words dark:text-gray-50">
-                <a href={"/blocks/#{@tx.height}"}>
-                  <%= @tx.height %>
-                </a>
-                </dd>
-              </div>
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Public Inputs / Outputs
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                 <%= vin_vout_count @tx %>
-                </dd>
-              </div>
-
-              <div class="sm:col-span-1">
-              <dt class="text-sm font-medium text-gray-500">
-                Shielded Inputs / Outputs
-              </dt>
-               <dd class="mt-1 text-sm text-gray-900 break-words dark:text-gray-50">
-                <%= length(@tx.vShieldedSpend) %> / <%= length(@tx.vShieldedOutput) %>
-              </dd>
-              </div>
-
-              <div class="sm:col-span-1">
-              <dt class="text-sm font-medium text-gray-500">
-                JoinSplits ?
-              </dt>
-              <dd class="mt-1 text-sm text-gray-900 break-words dark:text-gray-50">
-                <%= if ZcashExplorerWeb.BlockView.contains_sprout(@tx) do  %>
-                  Yes -
-                  <%= ZcashExplorerWeb.BlockView.get_joinsplit_count(@tx) %>
-                <% else %>
-                  No
-                  <% end %>
-              </dd>
-              </div>
-
-            <div class="sm:col-span-1">
-              <dt class="text-sm font-medium text-gray-500">
-                <%= get_shielded_pool_label(@tx) %>
-              </dt>
-              <dd class="mt-1 text-sm text-gray-900 break-words dark:text-gray-50">
-                 <%= format_zec(get_shielded_pool_value(@tx)) %>
-              </dd>
-            </div>
-
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Overwintered?
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= @tx.overwintered %>
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Size (bytes)
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= @tx.size %>
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Version
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= @tx.version %>
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Locktime
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                <%= @tx.locktime %>
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Transaction fee
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                  <%= fee_text(@tx, @fee, @zcash_network) %>
-
-                </dd>
-              </div>
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Raw TX
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-                   <a href={"/transactions/#{@tx.txid}/raw"} class="font-medium text-indigo-600 hover:text-indigo-500">
-                  <span class="flex-1 w-0 break-all">
-                   JSON
-                  </span>
-                  </a>
-
-                </dd>
-              </div>
-
-              <div class="sm:col-span-1">
-                <dt class="text-sm font-medium text-gray-500">
-                Orchard Action transfers
-                </dt>
-                <dd class="mt-1 text-sm text-gray-900 dark:text-gray-50">
-
-                  <span class="flex-1 w-0 break-all">
-                   <%= orchard_actions(@tx) %>
-                  </span>
-
-
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </section>
-
-<h4  class="font-medium text-gray-900 dark:text-gray-50">
-      PublicTransfers
-</h4>
-<div class="grid md:grid-cols-2 gap-4 sm:grid-cols-1 lg:grid-cols-9">
-<div class="sm:col-span-9 md:col-span-9 lg:col-span-4">
-<h6 class="dark:text-gray-50">Inputs (<%= vin_count(@tx.vin) %>) </h6>
-<div class="py-4">
-
-     <%= if vin_count(@tx.vin) > 0 && ZcashExplorerWeb.BlockView.tx_type(@tx) != "coinbase" do %>
-      <dd class="mt-1 text-sm text-gray-900 sm:mt-0 py-2">
-          <ul class="border border-gray-200 rounded-md divide-y divide-gray-200 dark:border-gray-800 dark:divide-gray-600">
-          <%= for input <- @tx.vin do %>
-
-          <li class="pl-3 pr-4 py-3 flex items-center justify-between text-sm hover:bg-indigo-50 dark:hover:bg-gray-800">
-            <div class="w-0 flex-1 flex items-center dark:text-gray-50">
-
-
-              <a href={"/address/#{input.address}"}>
-
-            <span class="flex-1 w-0 break-all">
-            <%= input.address %>
-            </span>
-          </a>
-            </div>
-            <div class="ml-4 shrink-0 font-medium text-indigo-600 hover:text-indigo-500 break-words">
-              <%= format_zec input.value %>
-            </div>
-          </li>
-
-          <% end %>
-        </ul>
-       </dd>
-       <% end %>
-<%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "coinbase" do %>
-
-<div class="py-4">
-
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-yellow-400 text-gray-900 capitalize">
-                  💰 Coinbase
-  </span>
-
-
-  <%= if String.length(ZcashExplorerWeb.BlockView.get_coinbase_hex(@tx)) > 5 do %>
-  <span class="inline-block bg-sky-100 px-2.5 font-bold text-sm text-slate-900 font-mono rounded dark:bg-slate-600 dark:text-slate-200 br">
-  <%=  ZcashExplorerWeb.BlockView.get_coinbase_hex(@tx) %>
-  </span>
-
-
-  <% end %>
-
-</div>
-<% end %>
-<%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "deshielding" do %>
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-green-200 text-green-800 capitalize">
-        🛡 Shielded
-    </span>
-<% end %>
-<%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielded" do %>
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-green-200 text-green-800 capitalize">
-        🛡 Shielded
-      </span>
-<% end %>
-</div>
-</div>
-
-
-<div class="lg:col-span-1 justify-self-center py-4">
-<svg aria-hidden="true" focusable="false" data-prefix="fas" data-icon="arrow-right" class="h-5 w-5" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512">
-  <path fill="currentColor" d="M190.5 66.9l22.2-22.2c9.4-9.4 24.6-9.4 33.9 0L441 239c9.4 9.4 9.4 24.6 0 33.9L246.6 467.3c-9.4 9.4-24.6 9.4-33.9 0l-22.2-22.2c-9.5-9.5-9.3-25 .4-34.3L311.4 296H24c-13.3 0-24-10.7-24-24v-32c0-13.3 10.7-24 24-24h287.4L190.9 101.2c-9.8-9.3-10-24.8-.4-34.3z"></path></svg>
-</div>
-
-
-<div class="lg:col-span-4">
-<h6 class="dark:text-gray-50">
-Outputs (<%= vout_count(@tx.vout) %>)
-</h6>
-
-<div class="py-3">
-
-      <%= if vout_count(@tx.vout) > 0 do %>
-
-      <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2 py-2">
-          <ul class="border  rounded-md divide-y  border-gray-200 divide-gray-200 dark:border-gray-800 dark:divide-gray-600">
-          <%= for op <- @tx.vout do %>
-          <%= for address <- (op.scriptPubKey.addresses || []) do %>
-
-          <li class="pl-2 pr-4 py-3 flex items-center justify-between text-sm hover:bg-indigo-50 dark:hover:bg-gray-800">
-
-            <div class="w-0 flex-1 flex items-center">
-            <a href={"/address/#{address }"}>
-            <span class="flex-1 w-0 break-all dark:text-gray-50">
-                    <%= address %>
-
-            </span>
-            </a>
-            </div>
-              <div class="ml-4 shrink-0 font-medium text-indigo-600 hover:text-indigo-500 break-words">
-                <%= format_zec op.value %>
-              </div>
-          </li>
-
-          <% end %>
-          <% end %>
-        </ul>
-      </dd>
+<% kind = Kind.of(@tx) %>
+<% unit = unit(@zcash_network) %>
+<% status = status(@tx) %>
+<% h = mined_height(@tx) %>
+<% time = if h && is_integer(@tx["time"]), do: @tx["time"] %>
+<% txid = @tx["txid"] %>
+<% sides = Flow.sides(@tx, @fee) %>
+<% g = Flow.layout(sides) %>
+<% gt = Flow.tall(sides) %>
+<% hidden = hidden(kind) %>
+<% pools = Kind.pools(@tx) %>
+<% split = Reward.zip235?(@tx["height"]) %>
+<% confirming = match?({:confirmed, _, _, _}, status) %>
+<main class="wrap tx-page">
+  <div class="tx-head">
+    <nav class="crumb" aria-label="Breadcrumb">
+      <ol>
+        <%= cond do %>
+          <% h -> %><li><a href="/blocks">Blocks</a></li><li><a class="num" href={"/blocks/#{h}"}><.height h={h} /></a></li>
+          <% status == :pending -> %><li><a href="/mempool">Mempool</a></li>
+          <% true -> %><li><a href="/blocks">Blocks</a></li>
         <% end %>
+        <li><span aria-current="page">Transaction</span></li>
+      </ol>
+    </nav>
+    <div class="stamps">
+      <.kind_stamp kind={kind} />
+      <.status_stamp status={stamp(status)} expiry={expiry(@tx)} />
+      <span class="tag plain num">v<%= @tx["version"] %></span>
+      <%= if is_integer(@tx["size"]) do %><span class="tag plain num"><%= Format.int(@tx["size"]) %> B</span><% end %>
+    </div>
+    <h1 id="tx-h1">Transaction</h1>
+    <div class="txid">
+      <p class="mono hash"><span class="sr">Transaction id </span><%= for line <- Enum.chunk_every(Format.chunks(txid), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
+      <div class="txid-act">
+        <button type="button" class="btn btn-ghost btn-icon copy" data-copy={txid}><.copy_icons /><span class="copy-l">Copy txid</span></button>
+        <a class="btn btn-ghost raw" href={"/transactions/#{txid}/raw"}>Raw JSON</a>
+        <button type="button" class="btn btn-ghost print" data-print><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6V2h8v4M4 12H2.5V6h11v6H12M4 10h8v4H4z"></path></svg>Print receipt</button>
+      </div>
+    </div>
+    <p class="standfirst tx-lead"><.sentence parts={Summary.parts(@tx, @reward, unit: unit)} /></p>
+    <%= case status do %>
+      <% {:confirmed, n, _final_at, wait} -> %><p class="tx-line num"><%= n %> of 100 confirmations · final in ≈ <%= wait %> at 25 s per block</p>
+      <% _other -> %>
+    <% end %>
+  </div>
 
-<%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielding" do %>
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-green-200 text-green-800 capitalize">
-        🛡 Shielded
-      </span>
- <% end %>
+  <aside class="tx-facts" aria-label="Transaction facts">
+    <dl class="facts">
+      <div class="wide"><dt class="eyebrow">Block</dt><dd class="num"><%= cond do %><% h -> %><a href={"/blocks/#{h}"}><.height h={h} /></a><% status == :pending -> %>Not mined yet<% true -> %>Not in the best chain<% end %></dd></div>
+      <%= if time do %>
+      <div class="wide"><dt class="eyebrow">Mined</dt><dd><time class="num" datetime={iso(time)} data-clock><%= Format.clock(time) %></time><time class="day" datetime={iso(time)} data-day><%= Format.day(time) %></time></dd></div>
+      <% end %>
+      <%= if is_integer(@tx["size"]) do %><div><dt class="eyebrow">Size</dt><dd class="num"><%= Format.int(@tx["size"]) %> B</dd></div><% end %>
+      <div><dt class="eyebrow">Version</dt><dd class="num"><%= @tx["version"] %></dd></div>
+    </dl>
+    <%= if time do %>
+    <div class="times-in">
+      <span class="eyebrow" id="tf-label">Times in</span>
+      <div class="seg" role="radiogroup" aria-labelledby="tf-label"><label><input class="sr" type="radio" name="time-in" value="local">Local</label><label><input class="sr" type="radio" name="time-in" value="utc" checked>UTC</label><label><input class="sr" type="radio" name="time-in" value="unix">Unix</label></div>
+    </div>
+    <% end %>
+  </aside>
 
- <%= if ZcashExplorerWeb.BlockView.tx_type(@tx) == "shielded" do %>
-  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-s font-medium bg-green-200 text-green-800 capitalize">
-        🛡 Shielded
-      </span>
-<% end %>
-</div>
-</div>
-</div>
-</div>
-</div>
+  <section class="tx-steps" aria-labelledby="st-h">
+    <h2 class="sr" id="st-h">Status and finality</h2>
+    <ol class="stepper">
+      <%= case status do %>
+      <% {:confirmed, n, final_at, wait} -> %>
+      <li class="done">
+        <p class="eyebrow">Mined</p>
+        <p class="v num">in <a href={"/blocks/#{h}"}><.height h={h} /></a></p>
+        <p class="sub num"><%= if n == 1 do %>the newest block<% else %><%= blocks(n - 1) %> below the tip <.height h={h + n - 1} /><% end %></p>
+        <p class="ph num">Mined <a href={"/blocks/#{h}"}><.height h={h} /></a></p>
+      </li>
+      <li class="done now">
+        <p class="eyebrow">Confirming</p>
+        <p class="v num"><%= n %> of 100</p>
+        <div class="rail" role="meter" aria-label="Confirmations" aria-valuemin="0" aria-valuemax="100" aria-valuenow={n} aria-valuetext={"#{n} of 100 confirmations, final in #{blocks(100 - n)}"} style={"--n:#{n}"}></div>
+        <p class="sub num"><%= blocks(100 - n) %> more to Final</p>
+        <p class="ph num"><span class="sr">Confirming: </span><b><%= n %> of 100</b></p>
+      </li>
+      <li class="todo">
+        <p class="eyebrow">Final</p>
+        <p class="v num">in <%= blocks(100 - n) %> (≈ <%= wait %> at 25 s per block)</p>
+        <p class="sub num">when the tip reaches <.height h={final_at} /></p>
+        <p class="ph">Final<span class="sr">: in <%= blocks(100 - n) %></span></p>
+      </li>
+      <% :final -> %>
+      <li class="done">
+        <p class="eyebrow">Mined</p>
+        <p class="v num">in <a href={"/blocks/#{h}"}><.height h={h} /></a></p>
+        <%= if time do %><p class="sub num"><time datetime={iso(time)}><%= Format.utc(time) %></time></p><% end %>
+        <p class="ph num">Mined <a href={"/blocks/#{h}"}><.height h={h} /></a></p>
+      </li>
+      <li class="done">
+        <p class="eyebrow">Confirming</p>
+        <p class="v">Past the reorg window</p>
+        <p class="sub">zebra can roll back at most 99 blocks</p>
+        <p class="ph"><b>Past the reorg window</b></p>
+      </li>
+      <li class="done">
+        <p class="eyebrow">Final</p>
+        <p class="v"><.status_stamp status={:final} /></p>
+        <p class="sub num">since the tip reached <.height h={h + 99} /></p>
+        <p class="ph">Final</p>
+      </li>
+      <% :pending -> %>
+      <li class="todo">
+        <p class="eyebrow">Mined</p>
+        <p class="v num">Pending<%= if e = expiry(@tx) do %> · expires at <.height h={e} /><% end %></p>
+        <p class="sub">in this node's mempool</p>
+        <p class="ph">Pending</p>
+      </li>
+      <li class="todo">
+        <p class="eyebrow">Confirming</p>
+        <p class="v">Once it is mined</p>
+        <p class="ph">Confirming</p>
+      </li>
+      <li class="todo">
+        <p class="eyebrow">Final</p>
+        <p class="v">At 100 confirmations</p>
+        <p class="ph">Final</p>
+      </li>
+      <% :replaced -> %>
+      <li class="todo">
+        <p class="eyebrow">Mined</p>
+        <p class="v"><.status_stamp status={:replaced} /></p>
+        <p class="sub">Its block is no longer in the best chain.</p>
+        <p class="ph">Replaced by reorg</p>
+      </li>
+      <li class="todo">
+        <p class="eyebrow">Confirming</p>
+        <p class="v">Not in the best chain</p>
+        <p class="ph">Confirming</p>
+      </li>
+      <li class="todo">
+        <p class="eyebrow">Final</p>
+        <p class="v">Not final</p>
+        <p class="ph">Final</p>
+      </li>
+      <% end %>
+    </ol>
+    <p class="small steps-c">Final = 100 confirmations: zebra can roll back at most 99 blocks.<%= if confirming do %> ≈ at the 25 s block target.<% end %></p>
+  </section>
+
+  <div class="tx-ph">
+    <h2 class="sr">What is public and what is hidden</h2>
+    <div class="split-panel">
+      <section class="pub" aria-labelledby="pub-h">
+        <h3 class="eyebrow" id="pub-h">Public on chain</h3>
+        <dl class="ph-dl">
+          <%= for {label, addresses, more} <- parties(@tx) do %>
+          <div><dt><%= label %></dt><dd><%= for a <- addresses do %><span class="addr"><.party label={a} short={true} /></span><% end %><%= if more > 0 do %><span class="z">+<%= Format.int(more) %> more</span><% end %></dd></div>
+          <% end %>
+          <%= if zat = amount(@tx, kind) do %>
+          <div><dt>Amount</dt><dd class="num amt"><.zec zat={zat} /><span class="unit"><%= unit %></span></dd></div>
+          <% end %>
+          <div class="wide"><dt>Fee<.derived /></dt><dd class="num amt"><%= cond do %><% kind == :coinbase -> %>No fee<% is_nil(@fee) -> %>Not available<% true -> %><.zec zat={@fee} /><span class="unit"><%= unit %></span><% end %></dd></div>
+          <%= if (changes = pool_changes(@tx)) != [] do %>
+          <div class="wide"><dt><%= if length(changes) == 1, do: "Pool", else: "Pools" %></dt><dd><%= for {pool, zat} <- changes do %><span class="pc"><.pool id={pool} name={String.capitalize(pool)} /><span class="vb">net valueBalance <span class="num"><.zec zat={abs(zat)} /><span class="unit"><%= unit %></span><%= cond do %><% zat < 0 -> %> out<% zat > 0 -> %> in<% true -> %><% end %></span></span></span><% end %></dd></div>
+          <% end %>
+        </dl>
+      </section>
+      <%= if hidden != [] do %>
+      <section class="hid" aria-labelledby="hid-h">
+        <div class="tape hatch" aria-hidden="true"></div>
+        <div class="hid-top"><h3 class="eyebrow" id="hid-h">Hidden by design</h3><p class="annotation"><span class="long">Shielded <%= if kind == :shielding, do: "recipients", else: "senders" %>, amounts and memos never leave the pool. </span>Nothing here is estimated.</p></div>
+        <dl class="ph-dl">
+          <%= for label <- hidden do %><div><dt><%= label %></dt><dd><.seal /></dd></div><% end %>
+        </dl>
+      </section>
+      <% end %>
+    </div>
+    <ul class="key-line" aria-label="Key">
+      <li><.kind_glyph kind={kind} size={2} /><%= Kind.label(kind) %>: <%= glyph_key(kind) %></li>
+      <%= if hidden != [] do %><li><span class="seal hatch" aria-hidden="true"></span>Hidden by design</li><% end %>
+      <li><.derived />computed by this explorer</li>
+    </ul>
+    <div class="means">
+      <p class="eyebrow">What this means</p>
+      <p><%= Summary.meaning(@tx, unit) %></p>
+    </div>
+  </div>
+
+  <section class="card tx-fee" aria-labelledby="fee-h">
+    <div class="card-h"><h3 id="fee-h">Fee</h3><.derived /></div>
+    <%= cond do %>
+    <% kind == :coinbase -> %>
+    <p class="figure fee-v">No fee</p>
+    <p class="small fee-n">A coinbase collects the block's fees; it pays none.</p>
+    <% is_nil(@fee) -> %>
+    <p class="figure fee-v">Not available</p>
+    <p class="small fee-n">The node could not give the value of every transparent input this transaction spends.</p>
+    <% true -> %>
+    <p class="figure fee-v num"><.zec zat={@fee} /><span class="fig-u"><%= unit %></span></p>
+    <p class="small fee-z num"><%= Format.int(@fee) %> zats</p>
+    <p class="small fee-n">Transparent inputs − transparent outputs + the pools' value balances.<%= if split do %> Since NU7, 40% goes to the miner and 60% is removed from supply (ZIP 235).<% end %></p>
+    <% end %>
+  </section>
+
+  <section class="tx-flow" id="flow" aria-labelledby="flow-h">
+    <.section_head id="flow-h" eyebrow="Flow" title={Summary.flow_title(@tx, unit)} prov={flow_source(@tx)} />
+    <figure class="flow-fig">
+      <figcaption>
+        <ul class="legend">
+          <%= for pool <- pools do %><li><span class={"sw hatch p-#{pool}"} aria-hidden="true"></span><%= String.capitalize(pool) %> pool · amounts inside hidden</li><% end %>
+          <%= if kind == :coinbase do %><li><span class="sw coin" aria-hidden="true"></span>New coins and fees</li><% end %>
+          <%= if s = Enum.find(g.strands, &(&1.class != "fl-fee")) do %><li><span class={"lg-strand #{s.class}"} aria-hidden="true"></span><%= case kind do %><% k when k in [:deshielding, :fully, :migration] -> %>Public value leaving the pool<% :shielding -> %>Public value entering the pool<% _ -> %>Public value<% end %> · width to scale</li><% end %>
+          <%= if (io = io_words(g)) do %><li><span class="sw p-transparent" aria-hidden="true"></span>Transparent <%= io %> · public</li><% end %>
+          <%= if kind != :coinbase do %><li><svg class="lg-fee" viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20"></path></svg>Fee · derived</li><% end %>
+        </ul>
+      </figcaption>
+      <div class="flow-wide" tabindex="0" role="region" aria-label="Flow diagram, scrolls sideways">
+        <svg class="flow" viewBox={"0 0 #{g.width} #{g.height}"} role="img" aria-label={flow_label(@tx, g, unit)}>
+          <defs><pattern id="fl-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fl-hp" width="1.5" height="6"></rect></pattern></defs>
+          <text class="fl-h" x="0" y="16"><%= if kind == :coinbase, do: "New coins", else: "Transparent inputs" %></text>
+          <text class="fl-h" x="432" y="16"><%= cond do %><% hd(g.mid).kind == :tx -> %>Transaction<% length(g.mid) > 1 -> %>Shielded pools<% true -> %>Shielded pool<% end %></text>
+          <text class="fl-h" x="944" y="16"><%= if kind == :coinbase, do: "Transparent outputs", else: "Transparent outputs · fee" %></text>
+          <%= for {side, y} <- g.empty do %>
+          <% {x, w} = if side == :from, do: {0, 288}, else: {944, 336} %>
+          <rect class="fl-empty" x={x + 0.5} y={y + 0.5} width={w - 1} height="69"></rect>
+          <text class="fl-e fl-c" x={x + div(w, 2)} y={y + 40}><tspan class="fl-k fl-bold">0</tspan> transparent <%= if side == :from, do: "inputs", else: "outputs" %></text>
+          <text class="fl-e fl-c" x={x + div(w, 2)} y={y + 97}><%= empty_caption(side, kind) %></text>
+          <% end %>
+          <%= for s <- g.strands do %><path class={s.class} d={s.d}></path><% end %>
+          <%= for n <- g.mid do %><.flow_mid n={n} tx={@tx} unit={unit} /><% end %>
+          <%= for n <- g.from ++ g.to do %><.flow_node n={n} unit={unit} split={split} /><% end %>
+        </svg>
+      </div>
+      <div class="flow-tall">
+        <svg class="flow" viewBox={"0 0 #{gt.width} #{gt.height}"} role="img" aria-label={flow_label(@tx, g, unit)}>
+          <defs><pattern id="fl-hatch-t" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fl-hp" width="1.5" height="6"></rect></pattern></defs>
+          <%= if gt.from != [] do %><text class="fl-h" x="0" y="12"><%= if kind == :coinbase, do: "New coins", else: "Transparent inputs" %></text><% end %>
+          <%= for n <- gt.from do %><.tall_node n={n} unit={unit} /><% end %>
+          <%= for s <- gt.strands do %><rect class={s.class} x={s.x} y={s.y} width={s.w} height={s.h}></rect><% end %>
+          <%= for n <- gt.mid do %>
+          <%= if n.kind == :tx do %>
+          <rect class="fl-txbox" x=".75" y={n.y + 0.75} width={n.w - 1.5} height={n.h - 1.5}></rect>
+          <text class="fl-m fl-c" x="179" y={n.y + 37}><tspan class="fl-k fl-bold">Transaction</tspan> · everything here is public</text>
+          <% else %>
+          <rect class={n.class} x="0" y={n.y} width={n.w} height={n.h}></rect>
+          <rect class="fl-hatch-t" x="0" y={n.y} width={n.w} height={n.h}></rect>
+          <rect class="fl-plate" x="9" y={n.y + 6} width="340" height="28"></rect>
+          <text class="fl-m fl-c" x="179" y={n.y + 25}><tspan class="fl-k fl-bold"><%= String.capitalize(n.id) %></tspan> · <tspan class="fl-k"><%= parts(@tx, n.id) %></tspan> · amounts hidden</text>
+          <% end %>
+          <% end %>
+          <%= for n <- gt.to do %><.tall_node n={n} unit={unit} /><% end %>
+          <%= if gt.line do %><path class="fl-fee" d={"M#{gt.line.x} #{gt.line.y0}V#{gt.line.y1}"}></path><% end %>
+          <%= if f = gt.fee do %>
+          <rect class="fl-feebox" x=".5" y={f.y + 0.5} width="357" height="63"></rect>
+          <text class="fl-b" x="16" y={f.y + 24}>Fee</text>
+          <rect class="fl-tagbox" x="48.5" y={f.y + 11.5} width="68" height="17" rx="2"></rect>
+          <text class="fl-tag" x="55" y={f.y + 24}>derived</text>
+          <%= if split do %><text class="fl-s" x="128" y={f.y + 24}>→ 40% miner · 60% removed</text><% end %>
+          <text class="fl-b num" x="16" y={f.y + 50}><.svg_zec zat={f.value} unit={unit} /></text>
+          <% end %>
+          <text class="fl-m"><%= for {line, i} <- Enum.with_index(tall_notes(gt, unit)) do %><tspan x="0" y={gt.notes + 18 * i}><%= line %></tspan><% end %></text>
+        </svg>
+      </div>
+    </figure>
+    <div class="tools tx-tools">
+      <details>
+        <summary class="dd">Show as table<.chevron /></summary>
+        <div class="scroll-x">
+          <table class="t flow-t">
+            <caption class="sr">Flow of transaction <%= Format.short(txid) %></caption>
+            <thead><tr><th scope="col">Node</th><th scope="col">Side</th><th scope="col" class="r">Amount (<%= unit %>)</th></tr></thead>
+            <tbody>
+              <%= for {side, rows} <- [{"In", elem(sides, 0)}, {"Out", elem(sides, 1)}], row <- rows do %>
+              <tr><th scope="row"><.row_name row={row} /></th><td><%= side %></td><td class="r num"><.row_zec row={row} /></td></tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details>
+        <summary class="dd">Data &amp; definitions<.chevron /></summary>
+        <div class="defs-t">
+          <p>Source: <code>getrawtransaction <%= binary_part(txid, 0, 8) %>… 1</code>: its inputs (each one's value read from the transaction it spends), its outputs and each pool's value balance. Strand width = value ÷ the largest public value × 48 px, clamped to 2–48 px; a value the node could not give is drawn 2 px wide.</p>
+          <p>No line joins an input to an output: a transaction does not record which input paid which output, and the pool's inside is sealed. Fee = transparent inputs − transparent outputs + the pools' value balances.</p>
+          <%= for pool <- pools do %><p>The <%= String.capitalize(pool) %> box counts its <%= parts(@tx, pool) %>; their amounts are hidden.</p><% end %>
+          <p>Each column draws at most 24 inputs or outputs, then the rest as one "+N more" row; the table lists them all.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="tx-details" aria-labelledby="det-h">
+    <h2 class="sr" id="det-h">Transaction details</h2>
+    <nav class="tabs tx-tabs" aria-label="Transaction sections">
+      <a class="on" href="#overview">Overview</a>
+      <a href="#flow">Inputs &amp; outputs<span class="n num"><%= if kind == :coinbase, do: 0, else: length(@tx["vin"] || []) %> → <%= length(@tx["vout"] || []) %></span></a>
+      <a href="#pools">Pools<span class="n num"><%= length(pools) %></span></a>
+      <a href="#reproduce">Reproduce</a>
+      <a href="#raw">Raw</a>
+    </nav>
+    <dl class="ov" id="overview">
+      <div>
+        <dt>Block<.tip id="tt-block" about="block"><b>The block</b> <span class="l">that holds this transaction, by height: blocks are counted from the first one.</span></.tip></dt>
+        <dd class="num"><%= cond do %><% h -> %><a class="b" href={"/blocks/#{h}"}><.height h={h} /></a><%= case status do %><% {:confirmed, n, _f, _w} when n > 1 -> %><span class="z"><%= blocks(n - 1) %> below the tip</span><% _other -> %><% end %><% status == :pending -> %>Not mined yet<% true -> %>Not in the best chain<% end %></dd>
+      </div>
+      <div>
+        <dt>Confirmations<.tip id="tt-conf" about="confirmations"><b>100 confirmations</b> <span class="l">make a transaction Final here: zebra can roll back at most 99 blocks.</span></.tip></dt>
+        <dd class="num"><%= case status do %>
+          <% {:confirmed, n, _final_at, wait} -> %><.status_stamp status={{:confirmed, n}} /><span class="z">Final in <%= blocks(100 - n) %> (≈ <%= wait %> at 25 s per block)</span>
+          <% :pending -> %><.status_stamp status={:pending} expiry={expiry(@tx)} />
+          <% other -> %><.status_stamp status={other} />
+        <% end %></dd>
+      </div>
+      <%= if time do %>
+      <div>
+        <dt>Time<.tip id="tt-time" about="time"><b>Block time</b> <span class="l">as the miner set it in the block header.</span></.tip></dt>
+        <dd class="num"><time class="b" datetime={iso(time)}><%= Format.day(time) %> · <%= Format.clock(time) %></time><span class="z">block time, as the miner set it</span></dd>
+      </div>
+      <% end %>
+      <%= if is_integer(@tx["size"]) do %>
+      <div>
+        <dt>Size<.tip id="tt-size" about="size"><b>Bytes</b> <span class="l">of the transaction as it is serialized on chain.</span></.tip></dt>
+        <dd class="num"><span class="b"><%= Format.int(@tx["size"]) %> B</span></dd>
+      </div>
+      <% end %>
+      <div>
+        <dt>Version<.tip id="tt-version" about="version"><b>The transaction format</b> <span class="l">decides which pools' parts it can carry.</span></.tip></dt>
+        <dd><span class="b num"><%= @tx["version"] %></span><%= if note = bundle(@tx) do %><span class="z"><%= note %></span><% end %></dd>
+      </div>
+      <%= if is_integer(@tx["expiryheight"]) do %>
+      <div>
+        <dt>Expiry height<.tip id="tt-expiry" about="expiry height"><b>Expiry height</b> <span class="l">past it, a copy still unmined is dropped; 0 means it never expires.</span></.tip></dt>
+        <dd class="num"><%= if @tx["expiryheight"] > 0 do %><span class="b"><.height h={@tx["expiryheight"]} /></span><span class="z">after this height an unmined copy is dropped</span><% else %><span class="b">No expiry</span><% end %></dd>
+      </div>
+      <% end %>
+      <div id="pools">
+        <dt>Pools touched<.tip id="tt-pools" about="pools touched"><b>Pools</b> <span class="l">whose parts the transaction carries: Sprout JoinSplits, Sapling spends or outputs, Orchard or Ironwood actions. Decided by the parts, never by value.</span></.tip></dt>
+        <dd><%= if pools == [] do %><span class="b">None</span><span class="z">transparent only</span><% else %><%= for pool <- pools do %><span class="pc"><.pool id={pool} name={String.capitalize(pool)} tag={pool_tag(pool)} /></span><% end %><% end %></dd>
+      </div>
+      <%= if text = coinbase_text(@tx) do %>
+      <div>
+        <dt>Coinbase text<span class="tag">self-declared</span></dt>
+        <dd><bdi class="mono cb-text"><%= text %></bdi><span class="z">whoever mines a block may write anything here; nothing checks it</span></dd>
+      </div>
+      <% end %>
+    </dl>
+    <details class="adv" data-advanced>
+      <% rows = technical(@tx) %>
+      <summary class="dd">Advanced<span class="z"><%= advanced_summary(rows) %></span><.chevron /></summary>
+      <dl class="ov">
+        <%= for {field, type, value} <- rows do %>
+        <div><dt class="mono"><%= field %></dt><%= case type do %><% :hash -> %><dd><span class="mono hash2"><%= for line <- Enum.chunk_every(Format.chunks(value), 16) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></span></dd><% :mono -> %><dd class="mono"><%= value %></dd><% :num -> %><dd class="num"><%= value %></dd><% end %></div>
+        <% end %>
+      </dl>
+      <p class="small">Raw consensus fields, as zebra returns them. Advanced mode in Preferences opens this by default.</p>
+    </details>
+
+    <section class="card rep" id="reproduce" aria-labelledby="rep-h">
+      <h3 id="rep-h">Reproduce</h3>
+      <p class="rep-p">The transaction comes from this node call. Run it against your own zebra node and compare.</p>
+      <div class="rep-row">
+        <figure class="band code" id="raw">
+          <figcaption><span class="eyebrow">Node call · raw JSON</span><button type="button" class="btn btn-ghost" data-copy={reproduce(txid, @zcash_network)}><span class="i-copy">Copy</span><span class="i-check">Copied</span></button></figcaption>
+          <%!-- On short lines, still one command to paste: the line breaks sit
+               inside the quoted JSON. Copy gives it on one line. --%>
+          <pre><code><span class="c">$</span> curl --json '{<span class="k">"method"</span>:<span class="s">"getrawtransaction"</span>,
+  <span class="k">"params"</span>:[<span class="s">"<%= txid %>"</span>,<span class="n">1</span>],
+  <span class="k">"jsonrpc"</span>:<span class="s">"2.0"</span>,<span class="k">"id"</span>:<span class="n">1</span>}' http://127.0.0.1:<span class="n"><%= if @zcash_network == "mainnet", do: "8232", else: "18232" %></span>
+<span class="k">GET</span> <a class="s" href={"/transactions/#{txid}/raw"}>/transactions/<%= txid %>/raw</a></code></pre>
+        </figure>
+        <%= if @zcash_network == "mainnet" do %>
+        <details class="elsewhere" open>
+          <summary class="dd">Check elsewhere<.chevron /></summary>
+          <ul>
+            <li><a class="ext" href={"https://3xpl.com/zcash/transaction/#{txid}"} rel="noreferrer">3xpl<span class="sr"> (third-party site)</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"></path></svg></a></li>
+            <li><a class="ext" href={"https://blockchair.com/zcash/transaction/#{txid}"} rel="noreferrer">Blockchair<span class="sr"> (third-party site)</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"></path></svg></a></li>
+          </ul>
+          <p class="small">Each opens a third-party site; it will see this txid. Nothing is sent until you click.</p>
+        </details>
+        <% end %>
+      </div>
+    </section>
+  </section>
+
+  <nav class="tabbar band" aria-label="Transaction views">
+    <a class="on" href="#top"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.5"></rect><path d="M7 7h6M7 10h6M7 13h3.5"></path></svg>Overview</a>
+    <a href="#flow"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="5" rx="1"></rect><path d="M10 7.5v5"></path><rect x="5.5" y="12.5" width="9" height="5" rx="1"></rect></svg>Flow</a>
+    <a href="#raw"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"></path></svg>Raw</a>
+  </nav>
 </main>

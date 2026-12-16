@@ -12,6 +12,23 @@ defmodule ZcashExplorer.Format do
   def date(unix) when is_integer(unix),
     do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y")
 
+  @doc "Unix seconds as `Dec 14, 2026, 02:11:33 UTC`."
+  def utc(unix) when is_integer(unix),
+    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y, %H:%M:%S UTC")
+
+  @doc "Unix seconds as the UTC clock time `02:38:25 UTC`."
+  def clock(unix) when is_integer(unix),
+    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%H:%M:%S UTC")
+
+  @doc "A hash in the 4-character chunks pages print it in."
+  def chunks(hash) when is_binary(hash), do: for(<<chunk::binary-4 <- hash>>, do: chunk)
+
+  @doc "An address cut in the middle: `t1SWupg…tyvG9`."
+  def short(text) when byte_size(text) > 15,
+    do: binary_part(text, 0, 7) <> "…" <> binary_part(text, byte_size(text), -5)
+
+  def short(text), do: text
+
   @doc "Seconds as `36 s`, `4 min`, `2 h` or `3 d`. A negative span (clock skew) is `0 s`."
   def age(s) when is_integer(s) and s < 60, do: "#{max(s, 0)} s"
   def age(s) when is_integer(s) and s < 3_600, do: "#{div(s, 60)} min"
@@ -43,6 +60,14 @@ defmodule ZcashExplorer.Format do
     zat = abs(zat)
     "#{sign}#{div(zat, 100_000_000)}." <> String.pad_leading("#{rem(zat, 100_000_000)}", 8, "0")
   end
+
+  @doc "Zats as ZEC for prose and headings, without trailing zeros: `7000000000` is `70`."
+  def zec_short(zat) when is_integer(zat),
+    do: zat |> zec() |> elem(0) |> String.trim_trailing(".")
+
+  @doc "Unix seconds as the UTC weekday and date `Mon, Dec 14, 2026`."
+  def day(unix) when is_integer(unix),
+    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%a, %b %-d, %Y")
 
   @doc """
   Zats as ZEC with 8 decimals, split into the significant part and the trailing

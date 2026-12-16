@@ -1,0 +1,56 @@
+{
+ "_comment": "Synthetic: no mixed transaction's JSON was captured. Field shapes from 0a8aee4d... (v6, vin, ironwood) and 11b68580... (vout). The counts (2 transparent inputs, 1 output), the output total and the height are those of the mixed example in the Dec 14 data pack (0db2988f..., #3,671,118); its Ironwood actions, the funding txids, the address and the Ironwood value balance are made up. Replace with a captured mixed transaction.",
+ "height": 3671118,
+ "ironwood": {
+  "actions": [
+   {},
+   {}
+  ],
+  "flags": {
+   "enableOutputs": true,
+   "enableSpends": true
+  },
+  "valueBalance": -0.5,
+  "valueBalanceZat": -50000000
+ },
+ "locktime": 0,
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "overwintered": true,
+ "txid": "00000000000000000000000000000000000000000000000000000000000000a1",
+ "vShieldedOutput": [],
+ "vShieldedSpend": [],
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "version": 6,
+ "versiongroupid": "d884b698",
+ "vin": [
+  {
+   "sequence": 4294967295,
+   "txid": "0000000000000000000000000000000000000000000000000000000000000001",
+   "vout": 0
+  },
+  {
+   "sequence": 4294967295,
+   "txid": "0000000000000000000000000000000000000000000000000000000000000002",
+   "vout": 1
+  }
+ ],
+ "vjoinsplit": [],
+ "vout": [
+  {
+   "n": 0,
+   "scriptPubKey": {
+    "addresses": [
+     "t1Synthetic000000000000000000000000"
+    ],
+    "type": "pubkeyhash"
+   },
+   "value": 1.24990154,
+   "valueZat": 124990154
+  }
+ ]
+}

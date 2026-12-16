@@ -24,7 +24,9 @@ defmodule ZcashExplorerWeb.Strip do
           stale: now - time > @stale_after,
           mempool: mempool(Cache.get("raw_mempool")),
           shielded: shielded(Cache.get("metrics")),
-          peers: count(Cache.get("zcash_nodes"))
+          peers: count(Cache.get("zcash_nodes")),
+          # "as of": when these figures were read
+          as_of: now
         }
 
       _ ->

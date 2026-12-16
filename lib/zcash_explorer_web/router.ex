@@ -43,13 +43,16 @@ defmodule ZcashExplorerWeb.Router do
     get "/transactions/:txid", TransactionController, :get_transaction
     get "/strip", PageController, :strip
     get "/privacy.html", PageController, :privacy
+    get "/key", PageController, :key
     get "/upgrades", PageController, :upgrades
   end
 
   # Sessionless too, but outside :public_cacheable: a calendar app may ask
-  # only for text/calendar, which that pipeline's html-only accepts refuses.
+  # only for text/calendar (a script for text/csv), which that pipeline's
+  # html-only accepts refuses.
   scope "/", ZcashExplorerWeb do
     get "/upgrades/next.ics", PageController, :upgrades_ics
+    get "/upgrades.csv", PageController, :upgrades_csv
   end
 
   scope "/", ZcashExplorerWeb do

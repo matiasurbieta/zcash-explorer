@@ -7,8 +7,12 @@ defmodule ZcashExplorerWeb.PageController do
   # only changes every 15s, so nginx and Cloudflare can answer for us.
   plug :cache_recent when action in [:blockchain_info_api, :supply]
 
+  # Home and Mempool are the LiveView pages: their strip says "Live".
   def index(conn, _params) do
-    render(conn, "index.html", page_title: "Zcash Explorer - Search the Zcash Blockchain")
+    render(conn, "index.html",
+      live: true,
+      page_title: "Zcash Explorer - Search the Zcash Blockchain"
+    )
   end
 
   # The status strip alone, for app.js to put into every page's empty shell.
@@ -31,6 +35,13 @@ defmodule ZcashExplorerWeb.PageController do
     conn
     |> ZcashExplorerWeb.CacheControl.recent()
     |> render("privacy.html", page_title: "Zcash Explorer - Privacy Policy")
+  end
+
+  # 6.19, the footer's "Key: how to read this site". Static, 15s like privacy.
+  def key(conn, _params) do
+    conn
+    |> ZcashExplorerWeb.CacheControl.recent()
+    |> render("key.html", v21: true, page_title: "Key: how to read this site")
   end
 
   # The router sets :to for each route that moved.
@@ -102,7 +113,7 @@ defmodule ZcashExplorerWeb.PageController do
   end
 
   def mempool(conn, _params) do
-    render(conn, "mempool.html", page_title: "Zcash Mempool")
+    render(conn, "mempool.html", live: true, page_title: "Zcash Mempool")
   end
 
   def nodes(conn, _params) do
@@ -194,17 +205,11 @@ defmodule ZcashExplorerWeb.PageController do
 
   # Activation dates come from block headers and the next halving from a
   # search over getblocksubsidy; both are cached, so most renders read only
-  # the cache. 15s: statuses and estimates follow the tip.
+  # the cache. 15s: statuses, estimates and the tip follow the chain.
   def upgrades(conn, _params) do
-    case ZcashExplorer.Cache.fetch("metrics") do
-      {:ok, %{"blocks" => tip, "upgrades" => %{}} = metrics} when is_integer(tip) ->
-        head = head()
+    case upgrade_rows() do
+      {rows, {tip, tip_time} = head} ->
         halving = Upgrades.next_halving(tip)
-
-        # ponytail: one header lookup after another, so a hung node on a cold
-        # cache costs 11 x the 10 s RPC timeout; Task.async_stream if that bites.
-        rows =
-          for row <- Upgrades.list(metrics), do: Map.put(row, :time, row_time(row, tip, head))
 
         conn
         |> ZcashExplorerWeb.CacheControl.recent()
@@ -212,18 +217,92 @@ defmodule ZcashExplorerWeb.PageController do
           v21: true,
           page_title: "Zcash network upgrades",
           rows: rows,
-          nu8: Enum.find(rows, &(&1.name == "NU8")),
+          # the first upgrade not active yet: NU8, scheduled or not
+          next: Enum.find(rows, &(&1.status != :active)),
           tip: tip,
+          tip_time: tip_time,
           halving: halving,
-          halving_time: halving && due(elem(halving, 0), head)
+          halving_time: halving && due(elem(halving, 0), head),
+          peers: peers(ZcashExplorer.Cache.get("zcash_nodes")),
+          as_of: System.os_time(:second)
         )
 
-      _cold ->
+      nil ->
         conn
         |> ZcashExplorerWeb.CacheControl.no_store()
         |> put_status(503)
         |> render("upgrades.html", v21: true, page_title: "Zcash network upgrades", rows: nil)
     end
+  end
+
+  # The table's rows as CSV: the activation block's time for an active
+  # upgrade, the estimate at 25 s per block for a scheduled one.
+  def upgrades_csv(conn, _params) do
+    case upgrade_rows() do
+      {rows, _head} ->
+        conn
+        |> ZcashExplorerWeb.CacheControl.recent()
+        |> put_resp_content_type("text/csv")
+        |> put_resp_header(
+          "content-disposition",
+          ~s(attachment; filename="zcash-network-upgrades.csv")
+        )
+        |> send_resp(200, csv(rows))
+
+      nil ->
+        conn |> ZcashExplorerWeb.CacheControl.no_store() |> send_resp(503, "Not available")
+    end
+  end
+
+  # zebra's upgrades with their times, and the {height, time} estimates count
+  # from: the newest block the warmers hold, else the metrics' height with no
+  # time. nil on a cold cache.
+  defp upgrade_rows do
+    case ZcashExplorer.Cache.fetch("metrics") do
+      {:ok, %{"blocks" => blocks, "upgrades" => %{}} = metrics} when is_integer(blocks) ->
+        {tip, _time} = head = head() || {blocks, nil}
+
+        # ponytail: one header lookup after another, so a hung node on a cold
+        # cache costs 11 x the 10 s RPC timeout; Task.async_stream if that bites.
+        rows =
+          for row <- Upgrades.list(metrics), do: Map.put(row, :time, row_time(row, tip, head))
+
+        {rows, head}
+
+      _cold ->
+        nil
+    end
+  end
+
+  defp peers(list) when is_list(list), do: length(list)
+  defp peers(_cold), do: nil
+
+  defp csv(rows) do
+    iso = &(&1 |> DateTime.from_unix!() |> DateTime.to_iso8601())
+
+    lines =
+      for row <- rows do
+        {activated, estimated} =
+          case row do
+            %{status: :active, time: t} when is_integer(t) -> {iso.(t), ""}
+            %{status: :scheduled, time: t} when is_integer(t) -> {"", iso.(t)}
+            _ -> {"", ""}
+          end
+
+        status = row.status |> Atom.to_string() |> String.replace("_", " ")
+        height = if row.height, do: Integer.to_string(row.height), else: ""
+        Enum.map_join([row.name, height, status, activated, estimated], ",", &csv_field/1)
+      end
+
+    Enum.map_join(
+      ["upgrade,height,status,activation_time_utc,estimated_time_utc" | lines],
+      &(&1 <> "\r\n")
+    )
+  end
+
+  # RFC 4180: a field with a comma, quote or line break is quoted, its quotes doubled.
+  defp csv_field(text) do
+    if text =~ ~r/[",\r\n]/, do: ~s(") <> String.replace(text, ~s("), ~s("")) <> ~s("), else: text
   end
 
   # The first scheduled upgrade as a calendar event at its estimated time.
@@ -266,9 +345,9 @@ defmodule ZcashExplorerWeb.PageController do
   defp row_time(%{status: :scheduled, height: height}, _tip, head), do: due(height, head)
   defp row_time(_not_scheduled, _tip, _head), do: nil
 
-  # When block `height` is due, counted from the head; nil without one.
-  defp due(height, {at, time}), do: Upgrades.estimate(height, at, time)
-  defp due(_height, nil), do: nil
+  # When block `height` is due, counted from the head; nil without its time.
+  defp due(height, {at, time}) when is_integer(time), do: Upgrades.estimate(height, at, time)
+  defp due(_height, _no_time), do: nil
 
   defp ics(name, height, tip, tip_time) do
     start = Upgrades.estimate(height, tip, tip_time)

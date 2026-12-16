@@ -152,10 +152,6 @@ defmodule ZcashExplorerWeb.BlockView do
     TransactionView.ironwood_actions(tx) > 0
   end
 
-  def get_joinsplit_count(tx) do
-    length(tx.vjoinsplit)
-  end
-
   def contains_sapling(tx) do
     value_balance = Map.get(tx, :valueBalance) || 0.0
     vshielded_spend = Map.get(tx, :vShieldedSpend) || []

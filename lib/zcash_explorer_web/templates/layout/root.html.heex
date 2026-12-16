@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <%= live_title_tag assigns[:page_title] || " " %>
+    <%= if assigns[:description] do %><meta name="description" content={@description}><meta property="og:description" content={@description}><% end %>
     <script src={Routes.static_path(@conn, "/js/theme.js")}></script>
     <link rel="preload" href={Routes.static_path(@conn, "/fonts/dm-serif-display-latin-400-normal.woff2")} as="font" type="font/woff2" crossorigin>
-    <%!-- Pages that have not moved to v2.1 yet keep today's Tailwind build. --%>
+    <%!-- Pages that have not moved to v2 yet keep today's Tailwind build. --%>
     <%= unless assigns[:v21] do %><link rel="stylesheet" href={Routes.static_path(@conn, "/css/legacy.css")}/><% end %>
     <link rel="stylesheet" href={Routes.static_path(@conn, "/css/app.css")}/>
     <%!-- Cached pages carry no session, so no token and no LiveView. --%>
@@ -17,17 +18,18 @@
     <% end %>
     <script defer src={Routes.static_path(@conn, "/js/app.js")}></script>
 </head>
-<%!-- The v2.1 shell scopes its rules under .zx: the header and footer always,
+<%!-- The v2 shell scopes its rules under .zx: the header and footer always,
      the whole body only on pages that moved (v21), so legacy bodies keep
-     legacy.css alone. --%>
+     legacy.css alone. data-live marks the LiveView pages, whose strip says
+     "Live". --%>
 <body class={if assigns[:v21], do: "zx", else: "bg-zcash-light dark:bg-zcash-dark"}>
-<header class="zx band">
+<header class="zx band" data-live={assigns[:live]}>
   <div class="wrap hdr">
     <a class="logo" href="/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F3B724"></circle><path d="M14.5 5h3v4h5v3.4L14 19.6h8.5V23h-5v4h-3v-4h-5v-3.4l8.5-7.2H9.5V9h5z" fill="#271219"></path></svg><span>Zcash Explorer</span></a>
     <%= if testnet?(assigns) do %><span class="tag">Testnet</span><% end %>
-    <%!-- Phones: these two open the panel below; wider screens lay it out in the row. --%>
-    <button type="button" class="btn btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Search" data-search><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg></button>
-    <button type="button" class="btn btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Menu"><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"></path></svg></button>
+    <%!-- Below 900 px these two open the panel; wider screens lay it out in the row. --%>
+    <button type="button" class="btn btn-ghost btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Search" data-search><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg></button>
+    <button type="button" class="btn btn-ghost btn-icon hdr-open" popovertarget="hdr-menu" aria-label="Menu"><svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"></path></svg></button>
     <div class="hdr-menu" id="hdr-menu" popover>
       <nav class="nav" aria-label="Main">
         <a class="navlink" href="/blocks" aria-current={current(@conn, "/blocks")}>Blocks</a>
@@ -43,26 +45,27 @@
           </div>
         </details>
       </nav>
-      <form class="search" role="search" action="/search">
+      <form class="search" role="search" aria-label="Site search" action="/search">
         <label class="sr" for="q">Search by block height, transaction id or address</label>
         <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
         <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Height, txid or address">
-        <kbd aria-hidden="true">/</kbd>
+        <span class="keys" aria-hidden="true"><kbd class="kbd">/</kbd><kbd class="kbd">⌘K</kbd></span>
       </form>
       <details class="menu prefs" name="menu">
-        <summary class="btn btn-icon" aria-label="Preferences"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><circle cx="10" cy="10" r="5.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg><span class="prefs-name">Preferences</span></summary>
+        <summary class="btn btn-ghost btn-icon" aria-label="Preferences"><svg class="ic lg" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"></circle><circle cx="10" cy="10" r="5.5"></circle><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"></path></svg><span class="prefs-name">Preferences</span></summary>
         <div class="menu-panel end prefs-panel">
           <p class="h3">Preferences</p>
           <fieldset>
-            <legend class="label">Theme</legend>
+            <legend class="eyebrow">Theme</legend>
             <div class="seg"><label><input class="sr" type="radio" name="theme" value="system" checked>System</label><label><input class="sr" type="radio" name="theme" value="light">Light</label><label><input class="sr" type="radio" name="theme" value="dark">Dark</label></div>
           </fieldset>
           <fieldset>
-            <legend class="label">Time</legend>
-            <div class="seg"><label><input class="sr" type="radio" name="time" value="utc" checked>UTC</label><label><input class="sr" type="radio" name="time" value="local">Local</label><label><input class="sr" type="radio" name="time" value="unix">Unix</label></div>
+            <legend class="eyebrow">Time</legend>
+            <div class="seg"><label><input class="sr" type="radio" name="time" value="local">Local</label><label><input class="sr" type="radio" name="time" value="utc" checked>UTC</label><label><input class="sr" type="radio" name="time" value="unix">Unix</label></div>
           </fieldset>
           <label class="switch-row">Advanced mode<span class="switch"><input type="checkbox" role="switch" name="advanced"><span aria-hidden="true"></span></span></label>
-          <p class="small">Saved in this browser.</p>
+          <label class="switch-row">Reduce motion<span class="switch"><input type="checkbox" role="switch" name="reduce"><span aria-hidden="true"></span></span></label>
+          <p class="small">Saved in this browser only. No account, nothing sent.</p>
         </div>
       </details>
     </div>
@@ -72,12 +75,22 @@
 <div class="page"><%= @inner_content %></div>
 <footer class="zx band ftr">
   <div class="wrap ftr-row">
-    <p>No accounts. No third-party requests.</p>
-    <p><a href="/privacy.html">Privacy statement</a> · <a href="https://github.com/nighthawk-apps/zcash-explorer">Source</a> · <a href="/nodes">Node status</a></p>
-    <p class="num">Build <span class="mono"><%= build_sha() %></span></p>
+    <div class="ftr-claim">
+      <p class="eyebrow">Private by construction</p>
+      <p class="ftr-serif">No third-party requests · no accounts.</p>
+      <p class="ftr-links"><a href="/privacy.html">Read the privacy statement</a> · <a href="/key">Key: how to read this site</a></p>
+    </div>
     <%= if onion = onion(assigns) do %>
-    <p class="ftr-onion">Onion service <a class="mono" href={"http://#{onion}/"}><%= onion %></a><button type="button" class="btn btn-icon" data-copy={onion} aria-label="Copy the onion address"><svg class="ic i-copy" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M3 11V3a1 1 0 0 1 1-1h7"></path></svg><svg class="ic i-check" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3L13 4.5"></path></svg></button></p>
+    <div class="ftr-onion">
+      <p class="eyebrow">Tor onion service</p>
+      <div class="onion"><a class="mono" href={"http://#{onion}/"}><%= onion %></a><button type="button" class="btn btn-ghost" data-copy={onion} aria-label="Copy the onion address"><span class="i-copy">Copy</span><span class="i-check">Copied</span></button></div>
+    </div>
     <% end %>
+    <div class="ftr-build">
+      <p class="eyebrow">Build</p>
+      <p class="num">Explorer <span class="mono"><%= build_sha() %></span></p>
+      <p><a href="https://github.com/nighthawk-apps/zcash-explorer">Source</a></p>
+    </div>
   </div>
 </footer>
 <p class="sr" role="status" data-status></p>

@@ -1,6 +1,6 @@
 defmodule ZcashExplorerWeb.ShellTest do
   @moduledoc """
-  The v2.1 shell every page shares: header, status strip and footer. The strip
+  The v2 shell every page shares: header, status strip and footer. The strip
   reads only the warmers' cache; cached pages carry an empty strip shell that
   app.js fills from GET /strip.
   """
@@ -9,6 +9,7 @@ defmodule ZcashExplorerWeb.ShellTest do
   alias ZcashExplorerWeb.{LayoutView, Strip}
 
   @tip_time 1_797_215_869
+  # The test node refuses every call, so this is the node-down page (503).
   @tx_page "/transactions/" <> String.duplicate("ab", 32)
 
   setup do
@@ -59,7 +60,8 @@ defmodule ZcashExplorerWeb.ShellTest do
                stale: false,
                mempool: %{count: 5, bytes: 53_925},
                shielded: "28.85%",
-               peers: 43
+               peers: 43,
+               as_of: @tip_time + 36
              }
     end
 
@@ -97,6 +99,12 @@ defmodule ZcashExplorerWeb.ShellTest do
       assert text =~ "Shielded 28.85%"
       assert text =~ "43 peers"
       assert html =~ ~r/<time datetime="[^"]+Z" data-age="3\d">/
+      # "as of" the read; "Live" is there for the LiveView pages' header to show
+      assert text =~ ~r/Live own zebra node · as of \d\d:\d\d:\d\d UTC/
+      assert html =~ ~r/<time datetime="[^"]+Z" data-clock>\d\d:\d\d:\d\d UTC<\/time>/
+      # the phone strip's dot, and the words it drops
+      assert html =~ ~s(<i class="live-dot st-dot" aria-hidden="true"></i>)
+      assert html =~ ~s(<span class="ago"> ago</span>)
     end
 
     test "says the node may be behind when the tip is old", %{conn: conn} do
@@ -119,31 +127,51 @@ defmodule ZcashExplorerWeb.ShellTest do
 
   describe "the shell" do
     test "is on session pages and cached pages", %{conn: conn} do
-      for html <- [html_response(get(conn, "/"), 200), html_response(get(conn, @tx_page), 404)] do
-        assert html =~ ~s(<header class="zx band">)
+      for html <- [html_response(get(conn, "/"), 200), html_response(get(conn, @tx_page), 503)] do
+        assert html =~ ~s(<header class="zx band")
         assert html =~ ~s(<a class="navlink" href="/blocks")
         assert html =~ ~s(<a class="navlink" href="/mempool")
+        assert html =~ ~s(<a class="navlink" href="/upgrades")
 
         for path <- ~w(/broadcast /vk /payment-disclosure /nodes),
             do: assert(html =~ ~s(<a class="menu-item" href="#{path}">))
 
-        assert html =~ ~s(<form class="search" role="search" action="/search">)
+        assert html =~
+                 ~s(<form class="search" role="search" aria-label="Site search" action="/search">)
+
         assert html =~ ~s(name="q")
+        assert html =~ ~s(<kbd class="kbd">/</kbd><kbd class="kbd">⌘K</kbd>)
         assert html =~ ~s(<details class="menu prefs" name="menu">)
-        assert html =~ "No accounts. No third-party requests."
-        assert html =~ "Build <span class=\"mono\">#{LayoutView.build_sha()}</span>"
+        assert html =~ ~s(name="reduce")
+        assert html =~ ~s(<p class="eyebrow">Private by construction</p>)
+        assert html =~ ~s(<p class="ftr-serif">No third-party requests · no accounts.</p>)
+        assert html =~ ~s(<a href="/privacy.html">Read the privacy statement</a>)
+        assert html =~ ~s(<a href="/key">Key: how to read this site</a>)
+        assert html =~ "Explorer <span class=\"mono\">#{LayoutView.build_sha()}</span>"
+        # no claim the deployment can't back yet, and no node tip
+        refute html =~ "query logs"
+        refute html =~ "node tip"
         refute html =~ "x-data"
       end
     end
 
     test "a cached page's strip is an empty shell, whatever the cache holds", %{conn: conn} do
       warm(System.os_time(:second) - 36)
-      html = html_response(get(conn, @tx_page), 404)
+      html = html_response(get(conn, @tx_page), 503)
 
       assert html =~ ~s(<div class="strip" data-strip-src="/strip"></div>)
       refute html =~ "3,674,5"
       refute html =~ "peers"
       refute html =~ "data-age"
+    end
+
+    test "says Live only on the LiveView pages", %{conn: conn} do
+      for path <- ~w(/ /mempool),
+          do:
+            assert(html_response(get(conn, path), 200) =~ ~s(<header class="zx band" data-live>))
+
+      for html <- [html_response(get(conn, @tx_page), 503), html_response(get(conn, "/key"), 200)],
+          do: assert(html =~ ~s(<header class="zx band">))
     end
 
     test "marks the current section in the nav", %{conn: conn} do
@@ -165,10 +193,11 @@ defmodule ZcashExplorerWeb.ShellTest do
       assert mainnet =~ ~s(href="/vk")
     end
 
-    test "the onion line appears only when an address is configured" do
-      refute root(be_onion_address: "") =~ "Onion service"
+    test "the onion block appears only when an address is configured" do
+      refute root(be_onion_address: "") =~ "onion"
 
       html = root(be_onion_address: "abcdefghijklmnop.onion\n")
+      assert html =~ ~s(<p class="eyebrow">Tor onion service</p>)
 
       assert html =~
                ~s(<a class="mono" href="http://abcdefghijklmnop.onion/">abcdefghijklmnop.onion</a>)
