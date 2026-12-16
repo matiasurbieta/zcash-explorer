@@ -756,11 +756,6 @@ html:not(.js) .tx-page :is(.times-in,[data-print]){display:none}
 /* the command is printed on short lines; a txid still wraps where it must */
 .tx-page .rep-row pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .zx .code a.s{color:var(--gold)}
-.tx-page .elsewhere{flex:1 1 302px;min-width:0}
-.tx-page .elsewhere ul{display:grid;gap:8px;margin-top:4px;padding:0;list-style:none}
-.zx .tx-page .ext{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:6px;color:var(--ink);font:600 14px/20px var(--sans)}
-.zx .tx-page .ext:hover{background:var(--hover);text-decoration:none}
-.tx-page .elsewhere>.small{margin-top:8px}
 .tabbar{display:none}
 .tx-page [id]{scroll-margin-top:16px}
 /* MobileTx: the stamp, the txid block, one status line, the stepper on a

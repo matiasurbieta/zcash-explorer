@@ -857,7 +857,11 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert html =~ ~s(<span class="s">"#{@dfed}"</span>)
       assert html =~ ~s(<a class="s" href="/transactions/#{@dfed}/raw">)
-      assert html =~ ~s(href="https://blockchair.com/zcash/transaction/#{@dfed}" rel="noreferrer")
+      # No links to third-party explorers: the owner found them broken (Dec 16),
+      # and the raw JSON and the Reproduce call cover checking a tx.
+      refute html =~ "3xpl.com"
+      refute html =~ "blockchair.com"
+      refute html =~ "Check elsewhere"
 
       # MobileTx's tab bar, as in-page links.
       assert part(html, "tabbar band") =~ ~r{href="#top".*href="#flow".*href="#raw"}s

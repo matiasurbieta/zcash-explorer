@@ -331,16 +331,6 @@
   <span class="k">"jsonrpc"</span>:<span class="s">"2.0"</span>,<span class="k">"id"</span>:<span class="n">1</span>}' http://127.0.0.1:<span class="n"><%= if @zcash_network == "mainnet", do: "8232", else: "18232" %></span>
 <span class="k">GET</span> <a class="s" href={"/transactions/#{txid}/raw"}>/transactions/<%= txid %>/raw</a></code></pre>
         </figure>
-        <%= if @zcash_network == "mainnet" do %>
-        <details class="elsewhere" open>
-          <summary class="dd">Check elsewhere<.chevron /></summary>
-          <ul>
-            <li><a class="ext" href={"https://3xpl.com/zcash/transaction/#{txid}"} rel="noreferrer">3xpl<span class="sr"> (third-party site)</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"></path></svg></a></li>
-            <li><a class="ext" href={"https://blockchair.com/zcash/transaction/#{txid}"} rel="noreferrer">Blockchair<span class="sr"> (third-party site)</span><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"></path></svg></a></li>
-          </ul>
-          <p class="small">Each opens a third-party site; it will see this txid. Nothing is sent until you click.</p>
-        </details>
-        <% end %>
       </div>
     </section>
   </section>
