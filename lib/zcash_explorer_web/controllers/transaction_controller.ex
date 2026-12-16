@@ -41,15 +41,20 @@ defmodule ZcashExplorerWeb.TransactionController do
 
   # Bots poll this for transactions they have just broadcast, before this node
   # has seen them, so a miss is a routine 404 and not a 500.
+  # As on the page, only a txid's shape reaches the node, and nothing else is
+  # echoed back.
   def get_raw_transaction(conn, %{"txid" => txid}) do
     {conn, status, body} =
-      case Zcashex.getrawtransaction(txid, 1) do
-        {:ok, tx} ->
-          {CacheControl.for_confirmations(conn, tx["confirmations"]), 200, tx}
-
+      with :hash <- SearchController.classify(txid),
+           {:ok, tx} <- Zcashex.getrawtransaction(txid, 1) do
+        {CacheControl.for_confirmations(conn, tx["confirmations"]), 200, tx}
+      else
         {:error, reason} ->
           {CacheControl.no_store(conn), if(missing?(reason), do: 404, else: 503),
            %{error: reason, txid: txid}}
+
+        _not_a_txid ->
+          {CacheControl.no_store(conn), 404, %{error: "Not a transaction id"}}
       end
 
     conn
@@ -57,10 +62,13 @@ defmodule ZcashExplorerWeb.TransactionController do
     |> send_resp(status, Jason.encode!(body, pretty: true))
   end
 
-  # zebra's answer for a txid it has neither in the best chain nor in the
-  # mempool (RPC error -5). Anything else (a refused connection, a timeout, a
-  # node still starting) says nothing about the transaction.
-  defp missing?(reason), do: is_binary(reason) and String.starts_with?(reason, "No such mempool")
+  # zebra's answers for a txid it has neither in the best chain nor in the
+  # mempool (RPC error -5, whose code Zcashex drops): "No such mempool or main
+  # chain transaction", and since 8.0 "Transaction not found in mempool or best
+  # chain". Anything else (a refused connection, a timeout, a node still
+  # starting) says nothing about the transaction.
+  defp missing?(reason),
+    do: is_binary(reason) and reason =~ ~r/^No such mempool|not found in mempool/i
 
   # A final page is cached for a day, so it must be whole: an input the node
   # could not resolve leaves the fee and the sender unknown, and the next

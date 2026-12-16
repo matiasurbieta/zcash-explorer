@@ -1,10 +1,10 @@
 <main class="wrap nf">
   <p class="eyebrow">Transaction · error 404</p>
-  <h1>Transaction not found</h1>
+  <h1>Not found</h1>
   <%= if @searched do %>
   <p class="mono hash nf-id"><span class="sr">Searched for </span><%= for line <- Enum.chunk_every(Format.chunks(@searched), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
   <% end %>
-  <p class="takeaway nf-lead">No transaction with this id is in the chain or in this node’s mempool.</p>
+  <p class="takeaway nf-lead">Looked in the best chain and in this node’s mempool.</p>
   <.search_again id="nf-q" />
   <div class="nf-act"><.home_link /></div>
 </main>

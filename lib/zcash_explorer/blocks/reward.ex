@@ -52,6 +52,10 @@ defmodule ZcashExplorer.Blocks.Reward do
         Cachex.persist(:app_cache, key)
         reward
 
+      # :app_cache not started yet (or gone): no reward rather than a crash.
+      {:error, _reason} ->
+        nil
+
       {_ok_or_ignore, reward} ->
         reward
     end
@@ -92,9 +96,11 @@ defmodule ZcashExplorer.Blocks.Reward do
       for s <- subsidy["fundingstreams"] || [],
           do: %{to: :stream, name: name(s), zat: s["valueZat"], address: s["address"]}
 
+    # "Lockbox NU6" is the Lockbox; from NU8 a second one, "Future Dev and
+    # Legal Defense Fund Lockbox" (ZIP 1018), takes the ZCG stream's share.
     lockbox =
       for s <- subsidy["lockboxstreams"] || [],
-          do: %{to: :lockbox, name: "Lockbox", zat: s["valueZat"]}
+          do: %{to: :lockbox, name: name(s), zat: s["valueZat"]}
 
     # zebra answers 0 here (it errors on founders' reward heights instead).
     founders =
@@ -129,9 +135,12 @@ defmodule ZcashExplorer.Blocks.Reward do
   # left once ZIP 235 removes 60% (rounded down).
   defp due(fees, height), do: if(zip235?(height), do: fees - div(fees * 6, 10), else: fees)
 
-  # Lockbox value is paid into its own pool, never out by the coinbase.
+  # Lockbox value is paid into its own pool, never out by the coinbase; so is
+  # the NU8 lockbox's, which zebra 8.0 lists as the pool "fdldf".
   defp fees(%{"valuePools" => [_ | _] = pools}, paid) do
-    deltas = for %{"id" => id} = pool <- pools, id != "lockbox", do: pool["valueDeltaZat"]
+    deltas =
+      for %{"id" => id} = pool <- pools, id not in ~w(lockbox fdldf), do: pool["valueDeltaZat"]
+
     if Enum.all?(deltas, &is_integer/1), do: paid - Enum.sum(deltas)
   end
 

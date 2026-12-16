@@ -25,35 +25,24 @@ defmodule ZcashExplorerWeb.BlockView do
   end
 
   @doc """
-  The lead: the interval, then what the transactions touched. Strings and
-  `{:h, height}`, whose sign the page mutes.
+  The page's description: the interval, then what the transactions touched.
+  The page shows each of these in its own place, so it has no lead.
   """
-  def lead(block, txs, prev) do
+  def lead_text(block, txs, prev) do
     [interval_sentence(block, prev), contents_sentence(block, txs)]
     |> Enum.reject(&is_nil/1)
-    |> Enum.intersperse(" ")
-    |> List.flatten()
-  end
-
-  @doc "The lead as plain text, for the description."
-  def lead_text(block, txs, prev) do
-    Enum.map_join(lead(block, txs, prev), fn
-      {:h, h} -> "#" <> Format.int(h)
-      text -> String.replace(text, " ", " ")
-    end)
+    |> Enum.join(" ")
+    |> String.replace("\u00a0", " ")
   end
 
   defp interval_sentence(block, prev) do
-    case Facts.interval(block, prev) do
-      nil ->
-        nil
-
-      s ->
-        [mined(s, true), {:h, block["height"] - 1}, pace(s, Facts.target(block["height"])), "."]
+    if s = Facts.interval(block, prev) do
+      h = block["height"]
+      mined(s, true) <> "#" <> Format.int(h - 1) <> pace(s, Facts.target(h)) <> "."
     end
   end
 
-  @doc ~S|"Mined 58 s after " (`lead` capitalizes it): the time line and the lead.|
+  @doc ~S|"Mined 58 s after " (`lead` capitalizes it): the description and the gauge's name.|
   def mined(s, lead \\ false)
   def mined(s, lead) when s < 0, do: cap("timestamped #{span(-s)} before ", lead)
   def mined(0, lead), do: cap("mined in the same second as ", lead)
@@ -118,34 +107,6 @@ defmodule ZcashExplorerWeb.BlockView do
   defp noun(:migration, _), do: "pool migrations"
   defp noun(kind, _), do: String.downcase(Kind.label(kind))
 
-  @doc "What's inside's heading: the commonest kind but the coinbase, and its share."
-  def inside_title([_coinbase]), do: "Only the coinbase"
-
-  def inside_title(txs) do
-    n = length(txs)
-    # max_by keeps the first of a tie, so spec 4.3's order breaks it.
-    {kind, c} = txs |> Facts.kinds() |> Keyword.delete(:coinbase) |> Enum.max_by(&elem(&1, 1))
-
-    cond do
-      c == n - 1 -> "Every transaction but the coinbase was #{adjective(kind, false)}"
-      c * 2 == n -> "Half the transactions were #{adjective(kind, true)}"
-      c * 2 > n -> "Most transactions were #{adjective(kind, true)}"
-      c == 1 -> "1 of #{n} transactions was #{adjective(kind, false)}"
-      true -> "#{c} of #{n} transactions were #{adjective(kind, true)}"
-    end
-  end
-
-  defp adjective(:transparent, _plural), do: "fully transparent"
-  defp adjective(:migration, true), do: "pool migrations"
-  defp adjective(:migration, false), do: "a pool migration"
-  defp adjective(kind, _plural), do: String.downcase(Kind.label(kind))
-
-  @doc "Reward's heading: the miner's share of the new coins."
-  def reward_title(%{rows: [%{to: :miner, zat: miner} | _], subsidy: subsidy}) when subsidy > 0,
-    do: "#{share(miner, subsidy)}% of the new coins went to the miner"
-
-  def reward_title(_reward), do: "The block reward"
-
   @doc "`part` of `whole` as a whole percentage, rounded half up: 41,666,668 of 52,083,333 is 80."
   def share(part, whole) when whole > 0, do: div(part * 200 + whole, whole * 2)
 
@@ -168,9 +129,22 @@ defmodule ZcashExplorerWeb.BlockView do
   def row_mark(%{to: :lockbox}), do: "p-lockbox dots"
   def row_mark(_row), do: "hollow"
 
-  @doc "A stream's name in the coinbase sum: Zcash Community Grants is ZCG."
-  def short_name(%{name: "Zcash Community Grants"}), do: "ZCG"
-  def short_name(%{name: name}), do: name
+  @doc """
+  The coinbase check's parts by name, not amount (the figures above give
+  those): "the miner's subsidy and share of fees, plus the share of ZCG".
+  """
+  def coinbase_parts(%{rows: rows}) do
+    streams = for %{to: to} = row <- rows, to in [:stream, :founders], do: short_name(row)
+
+    case streams do
+      [] -> "the miner's subsidy and share of fees"
+      [one] -> "the miner's subsidy and share of fees, plus the share of #{one}"
+      many -> "the miner's subsidy and share of fees, plus the shares of #{and_list(many)}"
+    end
+  end
+
+  defp short_name(%{name: "Zcash Community Grants"}), do: "ZCG"
+  defp short_name(%{name: name}), do: name
 
   @doc """
   The pools whose value changed, as `{changes, scale}`: every valuePools
@@ -188,31 +162,11 @@ defmodule ZcashExplorerWeb.BlockView do
 
   def scale_label(zat), do: Format.zec_short(zat)
 
-  @doc "A pool's name: spec 4.2's for the known ids, the raw id for one zebra added."
-  def pool_name(id) when id in ~w(ironwood sapling orchard sprout transparent),
-    do: String.capitalize(id)
+  @doc "How many share the scale, for \"one scale for all four\"."
+  def count_word(2), do: "both"
 
-  def pool_name(id), do: id
-
-  @doc "How many in words, for \"one scale for all four\"."
-  def count_word(n), do: Enum.at(~w(none one two three four five six), n, Integer.to_string(n))
-
-  @doc """
-  Where a tile's hover card goes, as classes: the open column's cards to its
-  right; a tall tile's inside it, under its plate; any other above or below
-  the tile, whichever keeps it in the map. Near the right edge it aligns
-  right.
-  """
-  def card_at(%{kind: kind, x: x, y: y, w: w, h: h}) do
-    end_ = if x + w > 60, do: " c-end", else: ""
-
-    cond do
-      kind not in @shielded and x + w <= 60 -> "c-side" <> if(y >= 50, do: " c-bot", else: "")
-      h >= 45 and y < 30 -> "c-in" <> end_
-      y + h / 2 >= 50 -> "c-up" <> end_
-      true -> "c-dn" <> end_
-    end
-  end
+  def count_word(n),
+    do: "all " <> Enum.at(~w(none one two three four five six), n, Integer.to_string(n))
 
   @doc "A tile's fill classes, by kind."
   def tile_class(:fully), do: "k-fully hatch"
@@ -262,18 +216,6 @@ defmodule ZcashExplorerWeb.BlockView do
     do: %{hex: hex, field: "coinbase.coinbaseData", push: nil}
 
   def coinbase_script(_tx), do: nil
-
-  @doc "A tile's link name: where it sits, its kind, size, fee and the pools the filters match."
-  def tile_label(t, n, fee, unit) do
-    pools =
-      case Kind.pools(t.tx) do
-        [] -> ""
-        ids -> ", touched " <> and_list(Enum.map(ids, &pool_name/1))
-      end
-
-    "Tx #{t.n} of #{n}, #{String.downcase(Kind.label(t.kind))}, #{Format.int(t.tx["size"] || 0)} B, " <>
-      fee_text(t.kind, fee, unit) <> pools
-  end
 
   @doc """
   The table's rows as CSV (the map's CSV button), in block order: amounts
@@ -364,53 +306,27 @@ defmodule ZcashExplorerWeb.BlockView do
 
   defp svg_num(x), do: :erlang.float_to_binary(x / 1, decimals: 2)
 
-  defp fee_text(:coinbase, _fee, _unit), do: "no fee"
-  defp fee_text(_kind, nil, _unit), do: "fee not available"
-  defp fee_text(_kind, fee, unit), do: "fee #{Format.zec_short(fee)} #{unit}"
-
-  @doc "The map's caption numbers: how many touched a shielded pool, their bytes and all bytes."
-  def bytes_split(tiles) do
-    {inside, _open} = Enum.split_with(tiles, &shielded?(&1.kind))
-    bytes = &Enum.sum(for t <- &1, do: t.tx["size"] || 0)
-    {length(inside), bytes.(inside), bytes.(tiles)}
-  end
+  @doc "The bytes of the transactions under the map's bracket (those that touched a shielded pool)."
+  def bracket_bytes(tiles),
+    do: Enum.sum(for t <- tiles, shielded?(t.kind), do: t.tx["size"] || 0)
 
   defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
 
-  # The lead: strings, with each height's sign muted.
-  defp sentence(assigns) do
-    ~H"""
-    <%= for part <- @parts do %><%= case part do %><% {:h, h} -> %><.height h={h} /><% text -> %><%= text %><% end %><% end %>
-    """
-  end
-
-  # One tile of the map (BlockFinal2): its kind's fill, a label plate the
-  # map's container queries shorten or hide on small tiles, and the hover
-  # card, which the link's name repeats for screen readers.
+  # One tile of the map (BlockFinal2): its kind's fill and a plate with its
+  # glyph and number, which the map's container queries hide on small tiles.
+  # The Transactions table under the map holds the details, so the tile only
+  # links to its row.
   defp tile(assigns) do
     t = assigns.t
 
     assigns =
       Phoenix.LiveView.assign(assigns,
-        pools: Kind.pools(t.tx),
         style: "--x:#{pct(t.x)};--y:#{pct(t.y)};--w:#{pct(t.w)};--h:#{pct(t.h)}"
       )
 
     ~H"""
-    <a class={["tile", tile_class(@t.kind), card_at(@t)]} href={"/transactions/#{@t.tx["txid"]}"} data-p={Enum.join(@pools, " ")} style={@style} aria-label={tile_label(@t, @n, @fee, @unit)}>
-      <span class="plate" aria-hidden="true"><span class="pl-a"><.kind_glyph kind={@t.kind} /><span class="pl-k"><%= Kind.label(@t.kind) %></span><span class="pl-n">Tx <%= @t.n %></span></span><span class="pl-b">Tx <%= @t.n %> of <%= @n %></span></span>
-      <span class="card" aria-hidden="true">
-        <span class="tc-h"><%= Kind.label(@t.kind) %> · Tx <%= @t.n %><span class="mono"><%= Format.short_hash(@t.tx["txid"]) %></span></span>
-        <span class="num"><%= Format.int(@t.tx["size"] || 0) %> B <span class="l">size</span></span>
-        <%= cond do %>
-          <% @t.kind == :coinbase -> %><span>No fee <span class="l">it pays the reward</span></span>
-          <% is_nil(@fee) -> %><span>Not available <span class="l">fee</span></span>
-          <% true -> %><span class="num"><.zec zat={@fee} /> <%= @unit %> <span class="l">fee</span></span>
-        <% end %>
-        <%= if @pools != [] do %><span><%= Enum.map_join(@pools, ", ", &String.capitalize/1) %> <span class="l"><%= if length(@pools) == 1, do: "pool", else: "pools" %> touched</span></span><% end %>
-        <span class="tc-s"><%= Summary.text(@t.tx, @reward, kind: false, unit: @unit) %></span>
-        <span class="tc-o">Open the transaction</span>
-      </span>
+    <a class={["tile", tile_class(@t.kind)]} href={"#tx-#{@t.n}"} data-k={@t.kind} data-p={Enum.join(Kind.pools(@t.tx), " ")} style={@style} aria-label={"Tx #{@t.n}, #{String.downcase(Kind.label(@t.kind))}"}>
+      <span class="plate" aria-hidden="true"><.kind_glyph kind={@t.kind} />Tx <%= @t.n %></span>
     </a>
     """
   end

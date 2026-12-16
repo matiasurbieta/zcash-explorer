@@ -251,6 +251,56 @@ defmodule ZcashExplorer.Blocks.RewardTest do
              reward
   end
 
+  test "NU8 era: the second lockbox is named, and its pool (fdldf) is not counted as circulating" do
+    # zebra 8.0.0's getblocksubsidy 3685000 on mainnet (Dec 16, 2026): at NU8
+    # the ZCG stream ends and ZIP 1018's lockbox takes its share.
+    subsidy = %{
+      "fundingstreams" => [],
+      "lockboxstreams" => [
+        %{"recipient" => "Lockbox NU6", "value" => 0.06249999, "valueZat" => 6_249_999},
+        %{
+          "recipient" => "Future Dev and Legal Defense Fund Lockbox",
+          "value" => 0.04166666,
+          "valueZat" => 4_166_666
+        }
+      ],
+      "miner" => 0.41666668,
+      "founders" => 0.0,
+      "fundingstreamstotal" => 0.0,
+      "lockboxtotal" => 0.10416665,
+      "totalblocksubsidy" => 0.52083333
+    }
+
+    nu8 = node(3_685_000, subsidy, 5_000)
+
+    # each lockbox grows its own pool
+    rpc = fn
+      :getblock, args ->
+        {:ok, block} = nu8.(:getblock, args)
+
+        pools =
+          for %{"id" => id} = pool <- block["valuePools"] do
+            if id == "lockbox", do: %{pool | "valueDeltaZat" => 6_249_999}, else: pool
+          end
+
+        {:ok,
+         %{block | "valuePools" => pools ++ [%{"id" => "fdldf", "valueDeltaZat" => 4_166_666}]}}
+
+      call, args ->
+        nu8.(call, args)
+    end
+
+    reward = Reward.at(3_685_000, rpc)
+
+    assert Enum.map(reward.rows, &{&1.to, &1.name, &1.zat}) == [
+             {:miner, "Miner", 41_666_668},
+             {:lockbox, "Lockbox", 6_249_999},
+             {:lockbox, "Future Dev and Legal Defense Fund Lockbox", 4_166_666}
+           ]
+
+    assert %{subsidy: 52_083_333, coinbase: 41_671_668, fees: 5_000} = reward
+  end
+
   test "a final block's reward is kept with no expiry; a recent one is asked again" do
     final = node_3674502(&Map.put(&1, "confirmations", 100))
     assert %{fees: 121_900} = Reward.at(3_674_502, final)

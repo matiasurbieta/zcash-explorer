@@ -15,8 +15,6 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT).
   @reorg_window 99
-  # Zcash's block size limit, for the next-block card.
-  @max_block 2_000_000
   # Display order (spec 4.2); an id zebra adds later comes last.
   @pools ~w(ironwood sapling orchard sprout transparent lockbox)
   @shielded ~w(ironwood sapling orchard sprout)
@@ -103,28 +101,12 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   ## The band
 
-  defp next_block(%{mempool: %{bytes: bytes}} = assigns) do
-    assigns =
-      assign(assigns,
-        w: min(bytes * 100 / @max_block, 100),
-        share: Format.percent(bytes, @max_block, 1)
-      )
-
-    ~H"""
-    <li class="lane-next">
-      <p class="eyebrow">Next block</p>
-      <p class="lane-nt num"><%= Format.int(@mempool.count) %> tx · <%= Format.int(@mempool.bytes) %> B</p>
-      <span class="lane-fill" aria-hidden="true"><i style={"--w:#{@w}"}></i></span>
-      <p class="lane-nc num"><%= @share %> of 2 MB · ≈ 25 s</p>
-    </li>
-    """
-  end
-
+  # The mempool's count and size are the strip's, so the card only leads there.
   defp next_block(assigns) do
     ~H"""
     <li class="lane-next">
       <p class="eyebrow">Next block</p>
-      <p class="lane-nt">Not available</p>
+      <p class="lane-nt"><a href="/mempool">From the mempool</a></p>
     </li>
     """
   end
@@ -173,19 +155,19 @@ defmodule ZcashExplorerWeb.HomeLive do
     end)
   end
 
-  # "… 78 more blocks inside the reorg window …", then Final up to #H.
+  # "… 78 more blocks inside the reorg window …", then Final. The strip
+  # gives "Final up to #H".
   defp final_marker(assigns) do
     [%{"height" => tip} | _] = assigns.blocks
     final = max(tip - @reorg_window, 0)
     more = List.last(assigns.blocks)["height"] - final - 1
-    assigns = assign(assigns, final: final, more: more)
+    assigns = assign(assigns, more: more)
 
     ~H"""
     <div class="lane-final">
       <span>
         <%= if @more > 0 do %><span class="lane-more">… <%= Format.int(@more) %> more <%= if @more == 1, do: "block", else: "blocks" %> inside the reorg window …</span><% end %>
         <span class="eyebrow">Final</span>
-        <a class="num" href={"/blocks/#{@final}"}>up to #<%= Format.int(@final) %></a>
         <span class="lane-nc">past zebra’s 99-block reorg window</span>
       </span>
     </div>
@@ -221,9 +203,9 @@ defmodule ZcashExplorerWeb.HomeLive do
         <div class="pv-main">
           <h2 id="privacy-h" class="eyebrow">Privacy today</h2>
           <%= if @privacy do %>
-          <p class="display-xl num"><%= @privacy.share %></p>
-          <p class="standfirst num">of all <%= @unit %> is shielded: <%= whole(@privacy.shielded) %> of <%= whole(@privacy.supply) %> <%= @unit %>.</p>
-          <p class="prov num">getblockchaininfo.valuePools<%= if @tip do %> · tip #<%= Format.int(@tip) %><% end %></p>
+          <p class="display-xl num"><%= whole(@privacy.shielded) %></p>
+          <p class="standfirst num"><%= @unit %> shielded, of <%= whole(@privacy.supply) %> <%= @unit %> in all.</p>
+          <p class="prov">getblockchaininfo · chainSupply · valuePools</p>
           <% else %>
           <p class="na">Not available</p>
           <% end %>
@@ -234,39 +216,38 @@ defmodule ZcashExplorerWeb.HomeLive do
           <p class="figure num">Orchard <%= s.change %></p>
           <div class="nu63" role="img" aria-label={"Orchard pool: #{millions(s.then)} million #{@unit} #{if s.time, do: "on #{day(s.time)}, "}at NU6.3, and #{millions(s.now)} million #{@unit} today, #{Format.percent(s.now, s.then, 1)} of the earlier amount"}>
             <span class="nu63-l num"><%= if s.time, do: day(s.time), else: "NU6.3" %> · <%= millions(s.then) %>M</span><span class="nu63-b"><i class="p-orchard hatch" style="--w:100"></i></span>
-            <span class="nu63-l num">Today · <%= millions(s.now) %>M</span><span class="nu63-b"><i class="p-orchard hatch" style={"--w:#{BlockView.pct(s.now, s.then)}"}></i></span>
+            <span class="nu63-l">Today</span><span class="nu63-b"><i class="p-orchard hatch" style={"--w:#{BlockView.pct(s.now, s.then)}"}></i></span>
           </div>
           <% else %>
           <p class="figure">Orchard</p>
           <p class="na">Not available</p>
           <% end %>
-          <%= if @privacy && @privacy.ironwood_share do %><p class="takeaway num">Ironwood holds <%= @privacy.ironwood_share %> of shielded <%= @unit %>.</p><% end %>
         </div>
       </div>
       <%= if @privacy do %>
       <div class="supply">
         <h3 class="sr">Supply by pool</h3>
-        <div class="cap-row"><p class="cap-l">Shielded</p><p class="prov num">chainSupply · valuePools<%= if @tip do %> at tip #<%= Format.int(@tip) %><% end %></p></div>
+        <p class="cap-l">Shielded</p>
         <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{w(@privacy.shielded, @privacy)}"}></i><i style={"--w:#{w(@transparent, @privacy)}"}></i><i class="lb" style={"--w:#{w(@lockbox, @privacy)}"}></i></div>
-        <div class="pbar" role="img" aria-label={"Supply by pool: " <> Enum.map_join(@pools, ", ", fn {id, z} -> "#{name(id)} #{Format.percent(z, @privacy.supply)}#{aside(id)}" end)}>
+        <div class="pbar" role="img" aria-label={"Supply by pool: " <> Enum.map_join(@pools, ", ", fn {id, z} -> "#{pool_name(id)} #{Format.percent(z, @privacy.supply)}#{aside(id)}" end)}>
           <span class="pbar-g" style={"--w:#{w(@privacy.shielded, @privacy)}"}><%= for {id, z} <- @inside do %><span class={swatch(id)} style={"--w:#{w(z, @privacy)}"}></span><% end %></span>
-          <span class="hollow" style={"--w:#{w(@transparent, @privacy)}"}><span>Transparent · <%= Format.percent(@transparent, @privacy.supply) %> · public</span></span>
+          <span class="hollow" style={"--w:#{w(@transparent, @privacy)}"}><span>Transparent</span></span>
           <span class="p-lockbox dots" style={"--w:#{w(@lockbox, @privacy)}"}></span>
         </div>
         <div class="ruler" aria-hidden="true"><%= for x <- [0, 25, 50, 75, 100] do %><span class="num" style={"--x:#{x}"}><%= x %>%</span><% end %></div>
         <%= if @privacy.shielded > 0 do %>
         <svg class="lens-link" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><path d={"M.05 2V28M#{w(@privacy.shielded, @privacy)} 2 99.95 28"} vector-effect="non-scaling-stroke"></path></svg>
-        <p class="lens-cap num">Inside the shielded <%= @privacy.share %> <.derived /></p>
+        <p class="lens-cap">Inside the shielded <.key_tip id="kt-lens" key={derived_key()}><.derived /></.key_tip></p>
         <div class="pbar lens" aria-hidden="true"><%= for {id, z} <- @inside do %><span class={swatch(id)} style={"--w:#{BlockView.pct(z, @privacy.shielded)}"}></span><% end %></div>
         <div class="lens-key num">
-          <%= for {id, z} <- Enum.take(@inside, 1) do %><span><.sw id={id} /><%= name(id) %> <b><%= inside(z, @privacy.shielded) %></b></span><% end %>
-          <span class="lens-rest"><%= for {id, z} <- Enum.drop(@inside, 1) do %><span><.sw id={id} /><%= name(id) %> <b><%= inside(z, @privacy.shielded) %></b></span><% end %></span>
+          <%= for {id, z} <- Enum.take(@inside, 1) do %><span><.sw id={id} /><%= pool_name(id) %> <b><%= inside(z, @privacy.shielded) %></b></span><% end %>
+          <span class="lens-rest"><%= for {id, z} <- Enum.drop(@inside, 1) do %><span><.sw id={id} /><%= pool_name(id) %> <b><%= inside(z, @privacy.shielded) %></b></span><% end %></span>
         </div>
         <% end %>
         <ul class="pools" role="list">
           <%= for {id, z} <- @pools do %>
           <li>
-            <p class="pool"><.sw id={id} /><%= name(id) %></p>
+            <.pool id={id} />
             <p class="num"><.zec zat={z} group={true} /><span class="unit"><%= @unit %></span></p>
             <p class="num"><%= Format.percent(z, @privacy.supply) %></p>
             <%= case pool_status(id) do %><% {tag, class} -> %><p class="pool-st"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
@@ -291,7 +272,6 @@ defmodule ZcashExplorerWeb.HomeLive do
   defp inside(zat, shielded),
     do: Format.percent(zat, shielded, if(zat * 100 < shielded, do: 2, else: 1))
 
-  defp name(id), do: String.capitalize(id)
   defp whole(zat), do: Format.int(div(zat + 50_000_000, 100_000_000))
   defp day(unix), do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d")
 
@@ -314,24 +294,22 @@ defmodule ZcashExplorerWeb.HomeLive do
     ~H"""
     <section class="sec" aria-labelledby="mix-h">
       <div class="sh">
-        <div><p class="eyebrow">Last <%= @mix.blocks %> <%= if @mix.blocks == 1, do: "block", else: "blocks" %></p><h2 id="mix-h"><%= if @mix.share do %><%= @mix.share %> of transactions touched a shielded pool<% else %>No transactions besides the coinbase<% end %></h2></div>
-        <p class="prov num">getblock · <%= @mix.blocks %> <%= if @mix.blocks == 1, do: "block", else: "blocks" %> · <%= Format.int(@mix.total) %> non-coinbase (<%= Format.int(@mix.with_coinbase) %> with coinbase) · exact · as of <.clock unix={@as_of} /></p>
+        <div><p class="eyebrow">Last <%= @mix.blocks %> <%= if @mix.blocks == 1, do: "block", else: "blocks" %></p><h2 id="mix-h">Transactions by kind</h2></div>
+        <p class="prov num">getblock · <%= Format.int(@mix.total) %> non-coinbase · exact · as of <.clock unix={@as_of} /></p>
       </div>
-      <%= if @mix.share do %>
       <div class="mix">
-        <p class="cap-l num">Touched a shielded pool · <%= Format.int(@mix.shielded) %> <%= if @mix.shielded == 1, do: "tx", else: "txs" %> · <%= @mix.share %></p>
+        <p class="cap-l">Touched a shielded pool</p>
         <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{@mix.shielded}"}></i><i style={"--w:#{@transparent}"}></i></div>
         <div class="pbar mixbar" role="img" aria-label={"Last #{@mix.blocks} blocks, #{Format.int(@mix.total)} non-coinbase transactions: " <> Enum.map_join(@mix.kinds, ", ", fn {k, n} -> "#{String.downcase(Kind.label(k))} #{Format.int(n)} (#{Format.percent(n, @mix.total, 1)})" end)}>
           <%= if @bar != [] do %><span class="pbar-g" style={"--w:#{@mix.shielded}"}><%= for {kind, n} <- @bar do %><span class={BlockView.tile_class(kind)} style={"--w:#{n}"}></span><% end %></span><% end %>
-          <%= if @transparent > 0 do %><span class="hollow" style={"--w:#{@transparent}"}><span>Transparent · <%= Format.percent(@transparent, @mix.total, 1) %></span></span><% end %>
+          <%= if @transparent > 0 do %><span class="hollow" style={"--w:#{@transparent}"}><span>Transparent</span></span><% end %>
         </div>
         <ul class="kinds-key" role="list">
           <%= for {kind, n} <- @mix.kinds do %>
-          <li><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><span class="kk-v num"><%= Format.int(n) %> · <%= Format.percent(n, @mix.total, 1) %></span></span></li>
+          <li><.key_tip id={"kt-#{kind}"} key={kind_key(kind)}><span class="kk"><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><span class="kk-v num"><%= Format.int(n) %> · <%= Format.percent(n, @mix.total, 1) %></span></span></span></.key_tip></li>
           <% end %>
         </ul>
       </div>
-      <% end %>
     </section>
     """
   end
@@ -345,15 +323,13 @@ defmodule ZcashExplorerWeb.HomeLive do
       assign(assigns,
         rows: rows,
         # the dashed line under the last row inside the reorg window
-        fin: if(first_final && first_final > 0, do: first_final - 1),
-        final: tip - @reorg_window
+        fin: if(first_final && first_final > 0, do: first_final - 1)
       )
 
     ~H"""
     <section aria-labelledby="recent-h">
       <div class="sh">
         <div><p class="eyebrow">Latest</p><h2 id="recent-h">Recent transactions</h2></div>
-        <p class="prov num">Examples by kind from the last <%= @blocks %> <%= if @blocks == 1, do: "block", else: "blocks" %> · getblock · as of <.clock unix={@as_of} /></p>
       </div>
       <%= if @rows == [] do %>
       <p class="na recent-na">No transactions besides the coinbase in these blocks.</p>
@@ -366,19 +342,22 @@ defmodule ZcashExplorerWeb.HomeLive do
             <%= for {tx, i} <- Enum.with_index(@rows) do %>
             <% {main, more} = lines(tx["summary"], tx["kind"]) %>
             <tr class={i == @fin && "fin"}>
-              <td><div class="kind-cell"><.kind_stamp kind={tx["kind"]} /><%= if tx["kind"] == :transparent do %><span class="stamp stamp-struck">Shielded<span class="sr"> (not shielded)</span></span><% end %></div></td>
+              <%!-- The summary says what the kind reveals; the status needs its Key. --%>
+              <td><div class="kind-cell"><.kind_stamp kind={tx["kind"]} /></div></td>
               <td><div><.zec_sentence parts={main} unit={@unit} /></div><%= if more do %><div class="small"><%= more %></div><% end %></td>
               <th scope="row"><a class="mono" href={"/transactions/#{tx["txid"]}"}><%= Format.short_hash(tx["txid"]) %></a></th>
               <td class="r"><a class="num" href={"/blocks/#{tx["height"]}"}>#<%= Format.int(tx["height"]) %></a></td>
-              <td><.status_stamp status={if tx["n"] >= 100, do: :final, else: {:confirmed, tx["n"]}} /></td>
+              <% status = if tx["n"] >= 100, do: :final, else: {:confirmed, tx["n"]} %>
+              <td><.key_tip id={"kt-s#{i}"} key={status_key(status)}><.status_stamp status={status} /></.key_tip></td>
             </tr>
             <% end %>
           </tbody>
         </table>
       </div>
       <%= if @fin do %>
-      <p class="small fin-note"><svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true"><path d="M0 4h24"></path></svg> Finality line: rows above it are inside zebra’s 99-block reorg window; final at ≤ #<%= Format.int(@final) %>.</p>
+      <p class="small fin-note"><svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true"><path d="M0 4h24"></path></svg> Finality line: rows above it are inside the reorg window.</p>
       <% end %>
+      <p class="prov recent-prov">Newest of each kind · getblock</p>
       <% end %>
     </section>
     """
@@ -407,15 +386,15 @@ defmodule ZcashExplorerWeb.HomeLive do
     ~H"""
     <section class="issue" aria-labelledby="issue-h">
       <div class="issue-main">
-        <div class="cap-row"><h2 id="issue-h" class="eyebrow">New coins per block</h2><%= if @coins do %><p class="prov num">getblocksubsidy · at tip #<%= Format.int(@coins.height) %></p><% end %></div>
+        <div class="cap-row"><h2 id="issue-h" class="eyebrow">New coins per block</h2><%= if @coins do %><p class="prov">getblocksubsidy</p><% end %></div>
         <%= if c = @coins do %>
-        <p class="fig-v num"><.zec zat={c.total} /><span class="fig-u"><%= @unit %> issued with every block</span></p>
+        <p class="fig-v num"><.zec zat={c.total} /><span class="fig-u"><%= @unit %></span></p>
         <div class="split-bar" role="img" aria-label={"Block subsidy at the tip: " <> Enum.map_join(c.rows, ", ", &"#{&1.name} #{Format.zec_plain(&1.zat)} #{@unit} (#{Format.percent(&1.zat, c.total, 0)})")}>
           <%= for row <- c.rows do %><span class={BlockView.row_mark(row)} style={"--w:#{BlockView.pct(row.zat, c.total)}"}></span><% end %>
         </div>
         <ul class="split-key" role="list">
-          <%= for row <- c.rows do %>
-          <li><span class="pool"><span class={["sw", BlockView.row_mark(row)]} aria-hidden="true"></span><%= row.name %></span><span class="num"><.zec zat={row.zat} /><span class="unit"><%= @unit %></span> · <%= Format.percent(row.zat, c.total, 0) %></span></li>
+          <%= for {row, i} <- Enum.with_index(c.rows) do %>
+          <li><%= if row.to == :lockbox do %><.key_tip id={"kt-c#{i}"} key={pool_key("lockbox")}><.split_name row={row} /></.key_tip><% else %><.split_name row={row} /><% end %><span class="num"><.zec zat={row.zat} /><span class="unit"><%= @unit %></span> · <%= Format.percent(row.zat, c.total, 0) %></span></li>
           <% end %>
         </ul>
         <% else %>
@@ -427,7 +406,7 @@ defmodule ZcashExplorerWeb.HomeLive do
         <%= if @halving && @head do %>
         <% {height, _after, _now} = @halving %>
         <p class="fig-v num"><span class="z">#</span><%= Format.int(height) %></p>
-        <p class="fig-c halv-c">≈ <%= Upgrades.month_phrase(Upgrades.estimate(height, @head.height, @head.time)) %> <span class="tag tag-derived plain">≈ 25 s/block</span></p>
+        <p class="fig-c halv-c">≈ <%= Upgrades.month_phrase(Upgrades.estimate(height, @head.height, @head.time)) %> <.key_tip id="kt-halv" key={estimate_key()}><span class="tag tag-derived plain">≈ 25 s/block</span></.key_tip></p>
         <% else %>
         <p class="na">Not available</p>
         <% end %>
@@ -436,28 +415,33 @@ defmodule ZcashExplorerWeb.HomeLive do
     """
   end
 
+  # A subsidy row's mark and name.
+  defp split_name(assigns) do
+    ~H"""
+    <span class="pool"><span class={["sw", BlockView.row_mark(@row)]} aria-hidden="true"></span><%= @row.name %></span>
+    """
+  end
+
   defp glance(assigns) do
     ~H"""
     <section class="front-side" aria-labelledby="glance-h">
-      <.section_head eyebrow="Network" id="glance-h" title="At a glance" prov="own zebra node" />
+      <.section_head eyebrow="Network" id="glance-h" title="At a glance" />
       <div class="eq glance">
-        <.figure label="Hashrate" caption="networksolps · Equihash solutions per second"><%= if @f.hashrate do %><% {v, u} = solps(@f.hashrate) %><%= v %><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
-        <.figure label="Difficulty" caption={if @tip, do: "At tip ##{Format.int(@tip)}"}><%= if is_number(@f.difficulty) do %><span class="num"><%= tenths(@f.difficulty) %></span><% else %><span class="na">Not available</span><% end %></.figure>
-        <.figure label="Chain on disk" caption="size_on_disk · own zebra node"><%= if is_integer(@f.size_on_disk) do %><% [v, u] = String.split(Format.gb(@f.size_on_disk)) %><span class="num"><%= v %></span><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
-        <.figure label={if @f.interval, do: "Block interval (last #{@f.mix.blocks} blocks)", else: "Block interval"} caption="Target 25 s"><%= if i = @f.interval do %><span class="num"><%= one(i.mean) %></span><span class="fig-u">s mean</span><span class="num fig-2"><%= one(i.median) %></span><span class="fig-u">s median</span><% else %><span class="na">Not available</span><% end %></.figure>
+        <.figure label="Hashrate" caption="Equihash solutions per second"><%= if @f.hashrate do %><% {v, u} = solps(@f.hashrate) %><%= v %><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
+        <.figure label="Difficulty"><%= if is_number(@f.difficulty) do %><span class="num"><%= tenths(@f.difficulty) %></span><% else %><span class="na">Not available</span><% end %></.figure>
+        <.figure label="Chain on disk"><%= if is_integer(@f.size_on_disk) do %><% [v, u] = String.split(Format.gb(@f.size_on_disk)) %><span class="num"><%= v %></span><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
+        <.figure label="Block interval" caption={if @f.interval, do: "Last #{@f.mix.blocks} blocks"}><%= if i = @f.interval do %><span class="num"><%= one(i.mean) %></span><span class="fig-u">s mean</span><span class="num fig-2"><%= one(i.median) %></span><span class="fig-u">s median</span><% else %><span class="na">Not available</span><% end %></.figure>
         <.figure label="Next upgrade" caption={upgrade_caption(@f.next_upgrade)}><%= if u = @f.next_upgrade do %><span class="fig-tag"><%= u.name %><%= unless u.height do %><span class="tag tag-planned">Height TBD</span><% end %></span><% else %><span class="na">Not available</span><% end %></.figure>
       </div>
+      <p class="prov glance-prov">networksolps · size_on_disk · getblock</p>
     </section>
     """
   end
 
   defp upgrade_caption(nil), do: nil
 
-  defp upgrade_caption(%{name: name, height: h}) do
-    [h && "At ##{Format.int(h)}", name == "NU8" && "Closes Sapling deposits (ZIP 219, draft)"]
-    |> Enum.filter(& &1)
-    |> Enum.join(" · ")
-  end
+  # What NU8 closes is on the Sapling card ("Deposits close in NU8").
+  defp upgrade_caption(%{height: h}), do: h && "At ##{Format.int(h)}"
 
   # Equihash solutions per second, scaled: 36,935,868,762 is {"36.94", "Gsol/s"}.
   defp solps(s) do

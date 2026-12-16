@@ -65,7 +65,7 @@
           </fieldset>
           <label class="switch-row">Advanced mode<span class="switch"><input type="checkbox" role="switch" name="advanced"><span aria-hidden="true"></span></span></label>
           <label class="switch-row">Reduce motion<span class="switch"><input type="checkbox" role="switch" name="reduce"><span aria-hidden="true"></span></span></label>
-          <p class="small">Saved in this browser only. No account, nothing sent.</p>
+          <p class="small">Saved in this browser only, never sent.</p>
         </div>
       </details>
     </div>
@@ -79,7 +79,8 @@
     <div class="ftr-claim">
       <p class="eyebrow">Private by construction</p>
       <p class="ftr-serif">No third-party requests · no accounts.</p>
-      <p class="ftr-links"><a href="/privacy.html">Read the privacy statement</a> · <a href="/key">Key: how to read this site</a></p>
+      <%!-- Not on the statement itself: its masthead names it. --%>
+      <%= unless current(@conn, "/privacy.html") do %><p class="ftr-links"><a href="/privacy.html">Read the privacy statement</a></p><% end %>
     </div>
     <%= if onion = onion(assigns) do %>
     <div class="ftr-onion">

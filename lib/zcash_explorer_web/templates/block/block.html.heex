@@ -8,65 +8,127 @@
 <main class="wrap blk">
   <section class="blk-top" aria-labelledby="blk-h1">
     <div class="blk-main">
-      <div class="stamps num">
-        <%= case status do %>
-          <% {:confirmed, c, _at, wait} -> %><.status_stamp status={{:confirmed, c}} /><span class="blk-when">final in <%= TransactionView.blocks(100 - c) %><%= if target do %> (≈ <%= wait %> at 25 s per block)<% end %></span>
-          <% other -> %><.status_stamp status={other} />
-        <% end %>
-      </div>
+      <%!-- The rail says what Final means, the banner what a replaced block means; a confirming block's stamp says it itself. --%>
+      <div class="stamps num"><%= case TransactionView.stamp(status) do %><% {:confirmed, _} = stamp -> %><.key_tip id="kt-st" key={status_key(stamp)}><.status_stamp status={stamp} /></.key_tip><% stamp -> %><.status_stamp status={stamp} /><% end %></div>
       <h1 id="blk-h1">Block #<%= Format.int(h) %></h1>
-      <p class="standfirst num blk-lead"><.sentence parts={lead(@block, @txs, @prev)} /></p>
-      <div class="blk-hash">
-        <p class="eyebrow">Block hash</p>
-        <div class="blk-hash-row">
-          <p class="mono hash"><%= for line <- Enum.chunk_every(Format.chunks(@block["hash"]), 8) do %><span class="hl"><%= for {c, i} <- Enum.with_index(line) do %><span class="chunk"><%= c %></span><%= if i == 3 do %><wbr/><% end %><% end %></span><% end %></p>
-          <button type="button" class="btn btn-ghost btn-icon" data-copy={@block["hash"]} aria-label="Copy block hash"><.copy_icons /></button>
-        </div>
-      </div>
-      <p class="small num blk-time"><time datetime={iso(@block["time"])}><%= Format.utc(@block["time"]) %></time><%= if interval do %> · <%= mined(interval) %><.height h={h - 1} /><%= if target do %> (target <%= target %> s)<% end %><% end %></p>
+      <p class="small num blk-time"><time datetime={iso(@block["time"])}><%= Format.utc(@block["time"]) %></time></p>
       <nav class="blk-adj" aria-label="Adjacent blocks">
         <%= if h > 0 do %><a class="btn btn-secondary num" rel="prev" href={"/blocks/#{h - 1}"}><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg><span class="sr">Previous block </span><span><.height h={h - 1} /></span><%= if @prev && @prev["tx_count"] do %><span class="aux">(<%= Format.int(@prev["tx_count"]) %> tx)</span><% end %></a><% end %>
         <%= if @block["nextblockhash"] do %><a class="btn btn-secondary num" rel="next" href={"/blocks/#{h + 1}"}><span class="sr">Next block </span><span><.height h={h + 1} /></span><%= if @next do %><span class="aux">(<%= Format.int(@next["tx_count"]) %> tx)</span><% end %><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% end %>
       </nav>
     </div>
 
-    <aside class="blk-rail" aria-label="Block facts">
-      <div class="blk-fin">
-        <p class="eyebrow">Finality</p>
-        <%= case status do %>
-          <% {:confirmed, c, at, wait} -> %>
-          <div class="rail" role="meter" aria-label="Confirmations" aria-valuemin="0" aria-valuemax="100" aria-valuenow={c} aria-valuetext={"#{c} of 100 confirmations, final in #{TransactionView.blocks(100 - c)}"} style={"--n:#{c}"}></div>
-          <p class="rail-x num" aria-hidden="true" style={"--n:#{c}"}><%= if c > 6 do %><span class="rx-0">0</span><% end %><b><%= c %></b><%= if c < 70 do %><span class="rx-f">100 · final</span><% end %></p>
-          <p class="small num">Final when the tip reaches <.height h={at} /><%= if target do %>, ≈ <%= wait %> at 25 s per block<% end %>.</p>
-          <% :final -> %>
-          <p class="blk-st"><.status_stamp status={:final} /><span>Past the reorg window</span></p>
-          <p class="small">Zebra never reorganizes more than 99 blocks deep, so this block can no longer be replaced.</p>
-          <% :replaced -> %>
-          <p class="blk-st"><.status_stamp status={:replaced} /><span>Not in the best chain</span></p>
-        <% end %>
-      </div>
-      <dl class="blk-dl num">
-        <%= case status do %><% {:confirmed, c, _at, _wait} -> %><div><dt>Confirmations</dt><dd><%= c %> of 100</dd></div><% _other -> %><% end %>
-        <div><dt>Transactions</dt><dd><%= Format.int(n) %></dd></div>
-        <div><dt>Size</dt><dd><%= Format.int(@block["size"]) %> B</dd></div>
-        <%= if is_number(@block["difficulty"]) do %><div><dt>Difficulty</dt><dd><%= Format.difficulty(@block["difficulty"]) %></dd></div><% end %>
-      </dl>
-    </aside>
+    <%!-- A replaced block's banner, under the head, says what it means. --%>
+    <%= case status do %>
+      <% {:confirmed, _c, at, wait} -> %>
+      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small num">Final when the tip reaches <.height h={at} /><%= if target do %>, ≈ <%= wait %> at 25 s per block<% end %>.</p></div></aside>
+      <% :final -> %>
+      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small">Zebra never reorganizes more than 99 blocks deep, so this block can no longer be replaced.</p></div></aside>
+      <% :replaced -> %>
+    <% end %>
   </section>
 
   <%= if status == :replaced do %>
   <div class="blk-reorg">
-    <span class="stamp stamp-warn"><svg class="ic" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 14.5 13.5h-13z"></path><path d="M8 6.5v3M8 11.5h.01"></path></svg>Replaced by reorg</span>
-    <p>A reorg took this block off the best chain. Its transactions may be in the replacing block or back in the mempool.</p>
+    <p>Its transactions may be in the replacing block or back in the mempool.</p>
     <a href={"/blocks/#{h}"}>Go to the replacing block<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a>
   </div>
   <% end %>
 
+  <section class="sec inside" aria-labelledby="inside-h">
+    <%= if @txs do %>
+    <% map = Treemap.layout(@txs) %>
+    <% fees = List.to_tuple(@fees) %>
+    <% bracket = bracket_bytes(map.tiles) %>
+    <%!-- The list first (spec rule 11), the map under it: the chips filter both. --%>
+    <.section_head id="inside-h" eyebrow="What's inside" title="Transactions" />
+    <div class="map">
+      <%= if n > 1 do %>
+      <fieldset class="chips">
+        <legend class="sr">Highlight transactions by kind or by pool touched</legend>
+        <div class="chip-row">
+          <input class="sr" type="radio" name="f" id="f-all" checked><label class="chip" for="f-all">All</label>
+          <%= for {kind, c} <- Facts.kinds(@txs) do %><input class="sr" type="radio" name="f" id={"f-#{kind}"}><label class="chip" for={"f-#{kind}"}><.kind_glyph kind={kind} /><%= Kind.label(kind) %><span class="n num"><%= c %></span></label><% end %>
+        </div>
+        <%= if (pools = Facts.pools(@txs)) != [] do %>
+        <div class="chip-row">
+          <span class="eyebrow">Pool touched</span>
+          <%= for {pool, c} <- pools do %><input class="sr" type="radio" name="f" id={"f-#{pool}"}><label class="chip" for={"f-#{pool}"}><.sw id={pool} /><%= pool_name(pool) %><span class="n num"><%= c %></span></label><% end %>
+        </div>
+        <% end %>
+      </fieldset>
+      <% end %>
+      <div class="blk-txs scroll-x">
+        <table class="t dense blk-t" aria-labelledby="inside-h">
+          <thead><tr><th scope="col">Tx</th><th scope="col">Kind</th><th scope="col">Txid</th><th scope="col">Summary</th><th scope="col" class="r">Fee (<%= unit %>)</th><th scope="col" class="r">Size</th></tr></thead>
+          <tbody>
+            <%= for {tx, i} <- Enum.with_index(@txs, 1) do %>
+            <% kind = Kind.of(tx) %>
+            <% fee = elem(fees, i - 1) %>
+            <tr id={"tx-#{i}"} data-k={kind} data-p={Enum.join(Kind.pools(tx), " ")}>
+              <th scope="row" class="num"><%= i %></th>
+              <td><.key_tip id={"kt-k#{i}"} key={kind_key(kind)}><span class="kd"><.kind_glyph kind={kind} /><%= Kind.label(kind) %></span></.key_tip></td>
+              <td><a class="mono" href={"/transactions/#{tx["txid"]}"}><%= Format.short_hash(tx["txid"]) %></a></td>
+              <td><%= if kind == :coinbase do %><a href="#reward-h">Pays the block reward</a><% else %><.zec_sentence parts={Summary.parts(tx, nil, kind: false, reveal: false, unit: unit)} unit={unit} /><% end %></td>
+              <td class="r num"><%= cond do %><% kind == :coinbase -> %>No fee<% is_nil(fee) -> %><% true -> %><span class="ph-l">Fee </span><.zec zat={fee} /><% end %></td>
+              <td class="r num"><%= Format.int(tx["size"] || 0) %> B</td>
+            </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <%= if Enum.any?(tl(@fees), &is_nil/1) do %><p class="small blk-nofee">A blank fee is not worked out here: <%= if ZcashExplorer.Blocks.Fees.capped?(@txs), do: "this block spends outputs of more than 25 transactions, too many to look up for one page.", else: "the node did not give the value of every input it spends." %> Each transaction's page has its fee.</p><% end %>
+      <%= if n > 1 do %>
+      <h3 class="map-h">Transactions by kind</h3>
+      <div class="map-box">
+        <div class="map-in">
+          <%= if bracket > 0 do %><div class="bracket" aria-hidden="true" style={"--l:#{pct(map.left)}"}><p>Touched a shielded pool</p><i></i></div><% end %>
+          <div class="tiles" role="group" aria-label="Transaction map, area by size in bytes">
+            <%= for t <- map.tiles do %><.tile t={t} /><% end %>
+          </div>
+        </div>
+      </div>
+      <% end %>
+    </div>
+    <%= if n > 1 do %>
+    <div class="map-foot">
+      <p class="small num">Area is size in bytes<%= if n > 1 do %> (<%= Format.int(map.floor) %>&nbsp;B minimum)<% end %>.<%= if bracket > 0 do %> Those under the bracket carry <%= Format.int(bracket) %>&nbsp;B.<% end %></p>
+      <ul class="legend">
+        <%= if Enum.any?(map.tiles, &(&1.kind == :fully)) do %><li><span class="sw k-fully hatch" aria-hidden="true"></span>Hatched: amounts hidden by design</li><% end %>
+        <%= if Enum.any?(map.tiles, &(&1.kind == :transparent)) do %><li><span class="sw hollow" aria-hidden="true"></span>Open: everything public</li><% end %>
+        <li><span class="sw coin" aria-hidden="true"></span>Gold: new coins</li>
+      </ul>
+    </div>
+    <% end %>
+    <div class="tools blk-tools">
+      <a class="btn btn-ghost" href={"/blocks/#{@block["hash"]}/transactions.csv"} download><.download_icon /><span class="sr">Download the transactions as </span>CSV</a>
+      <%= if n > 1 do %><a class="btn btn-ghost" href={"/blocks/#{@block["hash"]}/map.svg"} download><.download_icon /><span class="sr">Download the map as </span>SVG</a><% end %>
+      <details>
+        <summary class="dd">Data &amp; definitions<.chevron /></summary>
+        <div class="defs-t">
+          <p class="prov num">getblock <%= h %> 2 · exact</p>
+          <p>A tile smaller than a quarter of an equal share is drawn at that size so it stays clickable. A tile's fill is its kind, read from the transaction's public parts. Window: this block, every transaction, no sampling.</p>
+          <p>Fees: transparent inputs − transparent outputs + the pools' value balances. An input's value is read from the transaction it spends. The total comes from the coinbase.</p>
+          <p>Filters use only properties of the transaction itself, never addresses or heuristics.</p>
+          <p>A kind says what is public. It does not say who paid whom.</p>
+        </div>
+      </details>
+    </div>
+    <% else %>
+    <.section_head id="inside-h" eyebrow="What's inside" title="Transactions" />
+    <ol class="txids num">
+      <%= for {id, i} <- Enum.with_index(@block["tx"], 1) do %><li><span class="z"><%= i %></span><a class="mono" href={"/transactions/#{id}"}><%= Format.short_hash(id) %></a><%= if i == 1 do %><span class="z">coinbase</span><% end %></li><% end %>
+    </ol>
+    <p class="small txids-n">A block of more than 250 transactions is listed by txid; each transaction's page gives its kind, size and fee.</p>
+    <p class="prov num txids-n">getblock <%= h %> 1 · exact</p>
+    <% end %>
+
+  </section>
+
   <section class="sec rw" aria-labelledby="reward-h">
     <%= if r do %>
-    <% miner = hd(r.rows) %>
     <% zip = split_zip(r) %>
-    <.section_head id="reward-h" eyebrow="Reward" title={reward_title(r)} prov={"getblocksubsidy(#{h})#{if r.fees, do: " · fees from getblock #{h} 1 · exact"}"} />
+    <.section_head id="reward-h" eyebrow="Reward" title="The block reward" prov={"getblocksubsidy(#{h})#{if r.fees, do: " · fees from getblock #{h} 1 · exact"}"} />
     <div class="rw-figs num">
       <%= for {row, i} <- Enum.with_index(r.rows) do %>
       <div><p class="rw-v"><%= if i > 0 do %><span class="op" aria-hidden="true">+</span><% end %><.zec zat={row.zat} /></p><p class="rw-l"><span class={["sw", row_mark(row)]} aria-hidden="true"></span><%= row.name %></p></div>
@@ -84,7 +146,7 @@
         <div style={"--w:#{pct(row.zat, r.subsidy)}"}>
           <p class="rw-pc"><%= share(row.zat, r.subsidy) %>%</p>
           <%= case row do %>
-            <% %{to: :miner} -> %><p class="small">Paid in the coinbase, plus <%= if Reward.zip235?(h), do: "40% of fees", else: "the fees" %></p>
+            <% %{to: :miner} -> %>
             <% %{to: :lockbox} -> %><p class="small">Not circulating</p>
             <% %{address: a} when is_binary(a) -> %><p class="small"><a class="mono" href={"/address/#{a}"} title={a} aria-label={"#{row.name} address #{a}"}><%= String.slice(a, 0, 7) %>…</a></p>
             <% _other -> %><p class="small"><%= row.name %></p>
@@ -96,25 +158,25 @@
 
     <div class="rw-more">
       <div class="rw-fees">
-        <div class="rw-cap"><p class="eyebrow">Plus fees · own scale</p><p class="rw-ft num"><%= if r.fees do %><.zec zat={r.fees} /><span class="unit"><%= unit %></span><% else %>Not available<% end %></p></div>
-        <%= if is_integer(r.fees) and r.fees > 0 do %>
+        <div class="rw-cap"><p class="eyebrow">Plus fees<%= if is_integer(r.fees) and r.fees > r.miner_fees do %> · own scale<% end %></p><p class="rw-ft num"><%= if r.fees do %><.zec zat={r.fees} /><span class="unit"><%= unit %></span><% else %>Not available<% end %></p></div>
+        <%!-- Drawn only when part of the fees left supply: otherwise it is all the miner's, as the figure says. --%>
+        <%= if is_integer(r.fees) and r.fees > r.miner_fees do %>
         <% gone = r.fees - r.miner_fees %>
-        <div class="fee-bar" role="img" aria-label={"Fees, drawn on their own scale: #{Format.zec_plain(r.fees)} #{unit}, #{share(r.miner_fees, r.fees)}% to the miner, #{Format.zec_plain(r.miner_fees)} #{unit}" <> if(gone > 0, do: ", and #{share(gone, r.fees)}% removed from supply, #{Format.zec_plain(gone)} #{unit}", else: "")}>
-          <span class="coin" style={"--w:#{pct(r.miner_fees, r.fees)}"}></span><%= if gone > 0 do %><span class="gone" style={"--w:#{pct(gone, r.fees)}"}></span><% end %>
+        <div class="fee-bar" role="img" aria-label={"Fees, drawn on their own scale: #{share(r.miner_fees, r.fees)}% to the miner, #{Format.zec_plain(r.miner_fees)} #{unit}, and #{share(gone, r.fees)}% removed from supply, #{Format.zec_plain(gone)} #{unit}"}>
+          <span class="coin" style={"--w:#{pct(r.miner_fees, r.fees)}"}></span><span class="gone" style={"--w:#{pct(gone, r.fees)}"}></span>
         </div>
         <%= if r.removed do %><p class="small num">Split by ZIP 235, since NU7 (<.height h={Reward.nu7()} />)</p><% end %>
         <div class="rw-keys num">
-          <div style={"--w:#{pct(r.miner_fees, r.fees)}"}><p class="rw-k"><span class="sw coin" aria-hidden="true"></span><%= share(r.miner_fees, r.fees) %>% · Miner<span class="v"><.zec zat={r.miner_fees} /></span></p><p class="small">Added to the miner's coinbase output</p></div>
-          <%= if gone > 0 do %><div style={"--w:#{pct(gone, r.fees)}"}><p class="rw-k"><span class="sw gone" aria-hidden="true"></span><%= share(gone, r.fees) %>% · Removed from supply<span class="v"><.zec zat={gone} /></span></p><p class="small"><%= if r.removed, do: "Network Sustainability Mechanism: taken out of circulation", else: "Not claimed in the coinbase" %></p></div><% end %>
+          <div style={"--w:#{pct(r.miner_fees, r.fees)}"}><p class="rw-k"><span class="sw coin" aria-hidden="true"></span><%= share(r.miner_fees, r.fees) %>% · Miner<span class="v"><.zec zat={r.miner_fees} /></span></p></div>
+          <div style={"--w:#{pct(gone, r.fees)}"}><p class="rw-k"><span class="sw gone" aria-hidden="true"></span><%= share(gone, r.fees) %>% · Removed from supply<span class="v"><.zec zat={gone} /></span></p><p class="small"><%= if r.removed, do: "Network Sustainability Mechanism", else: "Not claimed in the coinbase" %></p></div>
         </div>
         <% end %>
-        <%= if r.fees == 0 do %><p class="small">This block paid no fees.</p><% end %>
       </div>
 
       <%= if is_boolean(r.adds_up) do %>
       <div class="rw-check">
-        <div class="rw-ch"><h3><%= if r.adds_up, do: "The coinbase adds up", else: "The coinbase" %></h3><.derived /></div>
-        <p class="num">Coinbase <a class="mono" href={"/transactions/#{@coinbase["txid"]}"}><%= Format.short_hash(@coinbase["txid"]) %></a> pays outputs <%= Format.zec_plain(r.coinbase) %> = <%= Format.zec_plain(miner.zat) %> subsidy + <%= Format.zec_plain(r.miner_fees) %> miner's share of fees<%= for row <- r.rows, row.to in [:stream, :founders] do %> + <%= Format.zec_plain(row.zat) %> <%= short_name(row) %><% end %>.<%= for row <- r.rows, row.to == :lockbox do %> The lockbox's <%= Format.zec_plain(row.zat) %> is not an output.<% end %><%= unless r.adds_up do %><%= if r.removed, do: " The miner's share differs from the 40% of fees ZIP 235 sets.", else: " The miner's share differs from the block's fees." %><% end %></p>
+        <div class="rw-ch"><h3><%= if r.adds_up, do: "The coinbase adds up", else: "The coinbase" %></h3><.key_tip id="kt-cb" key={derived_key()}><.derived /></.key_tip></div>
+        <p class="num">The coinbase pays outputs <%= Format.zec_plain(r.coinbase) %><%= if r.adds_up, do: ": #{coinbase_parts(r)}." , else: "." %><%= if Enum.any?(r.rows, &(&1.to == :lockbox)) do %> The lockbox's share is not an output.<% end %><%= unless r.adds_up do %><%= if r.removed, do: " The miner's share differs from the 40% of fees ZIP 235 sets.", else: " The miner's share differs from the block's fees." %><% end %></p>
       </div>
       <% end %>
     </div>
@@ -125,116 +187,30 @@
     <% end %>
   </section>
 
-  <section class="sec" aria-labelledby="inside-h">
-    <%= if @txs do %>
-    <% map = Treemap.layout(@txs) %>
-    <% fees = List.to_tuple(@fees) %>
-    <% {inside, inside_bytes, tx_bytes} = bytes_split(map.tiles) %>
-    <.section_head id="inside-h" eyebrow="What's inside" title={inside_title(@txs)} prov={"getblock #{h} 2 · all #{n} transactions · exact"} />
-    <div class="map">
-      <fieldset class="chips">
-        <legend class="sr">Highlight transactions by kind or by pool touched</legend>
-        <div class="chip-row">
-          <input class="sr" type="radio" name="f" id="f-all" checked><label class="chip" for="f-all">All<span class="n num"><%= n %></span></label>
-          <%= for {kind, c} <- Facts.kinds(@txs) do %><input class="sr" type="radio" name="f" id={"f-#{kind}"}><label class="chip" for={"f-#{kind}"}><.kind_glyph kind={kind} /><%= Kind.label(kind) %><span class="n num"><%= c %></span></label><% end %>
+  <% {changes, scale} = moved(@block) %>
+  <%= if changes != [] do %>
+  <section class="sec moved" aria-labelledby="moved-h">
+    <.section_head id="moved-h" eyebrow="Pools" title="This block moved" prov={"Net change per pool (valueDelta, getblock #{h} 1) · " <> if(length(changes) == 1, do: "one pool", else: "one scale for #{count_word(length(changes))}, to ±#{scale_label(scale)} #{unit}")} />
+    <div class="eq moved-g">
+      <%= for {id, zat} <- changes do %>
+      <div class="mv">
+        <.pool id={id} />
+        <p class="live-value num"><%= if zat > 0 do %>+<% end %><.zec zat={zat} /><span class="unit"><%= unit %></span></p>
+        <div class="mv-bar" role="img" aria-label={"#{pool_name(id)}: #{if zat > 0, do: "plus", else: "minus"} #{Format.zec_short(abs(zat))} #{unit} net #{if zat > 0, do: "into", else: "out of"} the pool"}>
+          <span><%= if zat < 0 do %><i class={swatch(id)} style={"--w:#{pct(-zat, scale)}"}></i><% end %></span><span><%= if zat > 0 do %><i class={swatch(id)} style={"--w:#{pct(zat, scale)}"}></i><% end %></span>
         </div>
-        <%= if (pools = Facts.pools(@txs)) != [] do %>
-        <div class="chip-row">
-          <span class="eyebrow">Pool touched</span>
-          <%= for {pool, c} <- pools do %><input class="sr" type="radio" name="f" id={"f-#{pool}"}><label class="chip" for={"f-#{pool}"}><.sw id={pool} /><%= pool_name(pool) %><span class="n num"><%= c %></span></label><% end %>
-        </div>
-        <% end %>
-      </fieldset>
-      <div class="map-box">
-        <div class="map-in">
-          <%= if inside > 0 do %><div class="bracket" aria-hidden="true" style={"--l:#{pct(map.left)}"}><p>Touched a shielded pool</p><i></i></div><% end %>
-          <div class="tiles" role="group" aria-label={"Transaction map: #{n} transactions, area by size in bytes"}>
-            <%= for t <- map.tiles do %><.tile t={t} n={n} fee={elem(fees, t.n - 1)} reward={r} unit={unit} /><% end %>
-          </div>
-        </div>
+        <p class="mv-x num" aria-hidden="true"><span>out</span><span>0</span><span>in</span></p>
+        <%= case pool_status(id) do %><% {tag, class} -> %><p class="mv-t"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
       </div>
+      <% end %>
     </div>
-    <div class="map-foot">
-      <p class="small num">Area is size in bytes (<%= Format.int(map.floor) %>&nbsp;B minimum).<%= if inside > 0 do %> The <%= inside %> that touched a shielded pool <%= if inside == 1, do: "carries", else: "carry" %> <%= Format.int(inside_bytes) %> of <%= Format.int(tx_bytes) %>&nbsp;B.<% end %></p>
-      <ul class="legend">
-        <%= if Enum.any?(map.tiles, &(&1.kind == :fully)) do %><li><span class="sw k-fully hatch" aria-hidden="true"></span>Hatched: amounts hidden by design</li><% end %>
-        <%= if Enum.any?(map.tiles, &(&1.kind == :transparent)) do %><li><span class="sw hollow" aria-hidden="true"></span>Open: everything public</li><% end %>
-        <li><span class="sw coin" aria-hidden="true"></span>Gold: new coins</li>
-      </ul>
-    </div>
-    <div class="tools blk-tools">
-      <details>
-        <summary class="dd">Show as table<.chevron /></summary>
-        <div class="scroll-x">
-          <table class="t dense blk-t">
-            <caption class="sr">Transactions in block #<%= Format.int(h) %>, in block order</caption>
-            <thead><tr><th scope="col">Tx</th><th scope="col">Txid</th><th scope="col">Kind</th><th scope="col" class="r">Amount (<%= unit %>)</th><th scope="col" class="r">Size</th><th scope="col" class="r">Fee (<%= unit %>)</th></tr></thead>
-            <tbody>
-              <%= for {tx, i} <- Enum.with_index(@txs, 1) do %>
-              <% kind = Kind.of(tx) %>
-              <% fee = elem(fees, i - 1) %>
-              <tr>
-                <th scope="row" class="num"><%= i %></th>
-                <td><a class="mono" href={"/transactions/#{tx["txid"]}"}><%= Format.short_hash(tx["txid"]) %></a></td>
-                <td><span class="kd"><.kind_glyph kind={kind} /><%= Kind.label(kind) %></span></td>
-                <td class="r num"><%= cond do %><% kind == :fully -> %><.seal /><% zat = TransactionView.amount(tx, kind) -> %><.zec zat={zat} /><% true -> %><br><% end %></td>
-                <td class="r num"><%= Format.int(tx["size"] || 0) %> B</td>
-                <td class="r num"><%= cond do %><% kind == :coinbase -> %>No fee<% is_nil(fee) -> %>Not available<% true -> %><.zec zat={fee} /><% end %></td>
-              </tr>
-              <% end %>
-            </tbody>
-            <tfoot><tr><th scope="row">Total</th><td><br></td><td><%= Format.int(n) %>&nbsp;transactions</td><td class="r"><br></td><td class="r num"><%= Format.int(tx_bytes) %> B</td><td class="r num"><%= if r && r.fees do %><.zec zat={r.fees} /><% else %>Not available<% end %></td></tr></tfoot>
-          </table>
-        </div>
-        <% {_tx_bytes, header, count} = size_parts(@block, @txs) %>
-        <p class="small num">With its <%= Format.int(header) %>&nbsp;B header and <%= count %>&nbsp;B transaction count, the block is <%= Format.int(@block["size"]) %>&nbsp;B.</p>
-      </details>
-      <a class="btn btn-ghost" href={"/blocks/#{@block["hash"]}/transactions.csv"} download><.download_icon /><span class="sr">Download the transactions as </span>CSV</a>
-      <a class="btn btn-ghost" href={"/blocks/#{@block["hash"]}/map.svg"} download><.download_icon /><span class="sr">Download the map as </span>SVG</a>
-      <details>
-        <summary class="dd">Data &amp; definitions<.chevron /></summary>
-        <div class="defs-t">
-          <p class="num">Kinds and sizes: <code>getblock <%= h %> 2</code> (exact). A tile's area is its size in bytes; one smaller than a quarter of an equal share (<%= Format.int(map.floor) %>&nbsp;B here) is drawn at that size so it stays clickable. A tile's fill is its kind, read from the transaction's public parts. Window: this block, all <%= n %> transactions, no sampling.</p>
-          <p>Fees: transparent inputs − transparent outputs + the pools' value balances. An input's value is read from the transaction it spends, when the block spends outputs of at most 25 transactions; past that, those fees are not available here, and each transaction's page has its own. The total comes from the coinbase.</p>
-          <p>Filters use only properties of the transaction itself, never addresses or heuristics.</p>
-          <p>A kind says what is public. It does not say who paid whom.</p>
-        </div>
-      </details>
-    </div>
-    <% else %>
-    <.section_head id="inside-h" eyebrow="What's inside" title={"#{Format.int(n)} transactions, listed by txid"} prov={"getblock #{h} 1 · txids only above 250 transactions"} />
-    <ol class="txids num">
-      <%= for {id, i} <- Enum.with_index(@block["tx"], 1) do %><li><span class="z"><%= i %></span><a class="mono" href={"/transactions/#{id}"}><%= Format.short_hash(id) %></a><%= if i == 1 do %><span class="z">coinbase</span><% end %></li><% end %>
-    </ol>
-    <p class="small txids-n">A block of more than 250 transactions is listed by txid; each transaction's page gives its kind, size and fee.</p>
-    <% end %>
-
-    <% {changes, scale} = moved(@block) %>
-    <%= if changes != [] do %>
-    <% sl = scale_label(scale) %>
-    <div class="moved">
-      <div class="moved-h"><h3>This block moved</h3><p class="small num">Net change per pool (valueDelta, getblock <%= h %> 1) · <%= if length(changes) == 1, do: "one pool", else: "one scale for all #{count_word(length(changes))}" %></p></div>
-      <div class="eq moved-g">
-        <%= for {id, zat} <- changes do %>
-        <div class="mv">
-          <.pool id={id} name={pool_name(id)} />
-          <p class="live-value num"><%= if zat > 0 do %>+<% end %><.zec zat={zat} /><span class="unit"><%= unit %></span></p>
-          <div class="mv-bar" role="img" aria-label={"#{pool_name(id)}: #{if zat > 0, do: "plus", else: "minus"} #{Format.zec_short(abs(zat))} #{unit} net #{if zat > 0, do: "into", else: "out of"} the pool"}>
-            <span><%= if zat < 0 do %><i class={swatch(id)} style={"--w:#{pct(-zat, scale)}"}></i><% end %></span><span><%= if zat > 0 do %><i class={swatch(id)} style={"--w:#{pct(zat, scale)}"}></i><% end %></span>
-          </div>
-          <p class="mv-x num" aria-hidden="true"><span>−<%= sl %> out</span><span>0</span><span>in +<%= sl %></span></p>
-          <%= case pool_status(id) do %><% {tag, class} -> %><p class="mv-t"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
-        </div>
-        <% end %>
-      </div>
-      <p class="annotation">Only each pool's net change is public. Who moved value inside a pool, and how much, stays hidden.</p>
-    </div>
-    <% end %>
+    <p class="annotation">Only each pool's net change is public. Who moved value inside a pool, and how much, stays hidden.</p>
   </section>
+  <% end %>
 
   <section class="sec" aria-labelledby="cap-h">
     <% size = @block["size"] %>
-    <.section_head id="cap-h" eyebrow="Capacity and coinbase" title={"The block used #{Facts.full(@block)} of the 2 MB limit"} prov={"getblock #{h} 1 · exact"} />
+    <.section_head id="cap-h" eyebrow="Capacity and coinbase" title="Size, interval and coinbase text" prov={"getblock #{h} 1 · exact"} />
     <div class="eq cap">
       <div class="fig">
         <p class="eyebrow">Size</p>
@@ -253,11 +229,11 @@
         <% at = pct(min(max(interval, 0), scale), scale) %>
         <p class="fig-v num"><%= span(abs(interval)) %><span class="fig-u"><%= if interval < 0, do: "before", else: "after" %> #<%= Format.int(h - 1) %></span></p>
         <div class="gauge">
-          <p class="g-top" aria-hidden="true"><%= if target && abs(interval - target) * 100 > scale * 18 do %><span style={"--x:#{pct(target, scale)}"}>target <%= target %> s</span><% end %><b class={if interval * 100 > scale * 80, do: "end"} style={"--x:#{at}"}>this block</b></p>
+          <p class="g-top" aria-hidden="true"><b class={if interval * 100 > scale * 80, do: "end"} style={"--x:#{at}"}>this block</b></p>
           <div class="g-bar" role="img" aria-label={"#{mined(interval, true)}the previous block#{if target, do: ", against a #{target} second target"}, on a 0 to #{scale} second scale"}><i style={"--w:#{at}"}></i><%= if target do %><span class="g-t" style={"--x:#{pct(target, scale)}"}></span><% end %><span class="g-m" style={"--x:#{at}"}></span></div>
-          <p class="g-x num" aria-hidden="true"><%= for q <- 0..4 do %><span><%= div(scale * q, 4) %> s</span><% end %></p>
+          <%!-- The target (a fifth of the scale) takes the second quarter's place, so its number is always on the gauge. --%>
+          <p class="g-x num" aria-hidden="true"><%= for q <- 0..4 do %><%= if q == 1 and target do %><span class="g-tx" style={"--x:#{pct(target, scale)}"}>target <%= target %> s</span><% else %><span><%= div(scale * q, 4) %> s</span><% end %><% end %></p>
         </div>
-        <p class="small num"><.height h={h - 1} /> was mined at <time datetime={iso(@prev["time"])} data-clock><%= Format.clock(@prev["time"]) %></time>, this block at <time datetime={iso(@block["time"])} data-clock><%= Format.clock(@block["time"]) %></time>.</p>
         <% else %>
         <p class="fig-v"><%= if h == 0, do: "First block", else: "Not available" %></p>
         <% end %>
@@ -266,7 +242,6 @@
       <% text = TransactionView.coinbase_text(@coinbase) %>
       <div class="fig cb">
         <div class="cb-h"><p class="eyebrow">Coinbase text</p><span class="tag">self-declared</span></div>
-        <p class="cb-n">Whoever mines a block may write anything here. Nothing checks it.</p>
         <figure class="band code cb-code">
           <figcaption>
             <span class="mono cb-src"><%= cb.field %></span>
@@ -282,5 +257,20 @@
       </div>
       <% end %>
     </div>
+  </section>
+
+  <%!-- The block's id and its proof-of-work target: technical, so last (spec rule 11). --%>
+  <section class="sec blk-hdr" aria-labelledby="hdr-h">
+    <.section_head id="hdr-h" eyebrow="Header" title="Hash and difficulty" />
+    <div class="blk-hash">
+      <p class="eyebrow">Block hash</p>
+      <div class="blk-hash-row">
+        <p class="mono hash"><%= for line <- Enum.chunk_every(Format.chunks(@block["hash"]), 8) do %><span class="hl"><%= for {c, i} <- Enum.with_index(line) do %><span class="chunk"><%= c %></span><%= if i == 3 do %><wbr/><% end %><% end %></span><% end %></p>
+        <button type="button" class="btn btn-ghost btn-icon" data-copy={@block["hash"]} aria-label="Copy block hash"><.copy_icons /></button>
+      </div>
+    </div>
+    <%= if is_number(@block["difficulty"]) do %>
+    <dl class="blk-dl num"><div><dt>Difficulty</dt><dd><%= Format.difficulty(@block["difficulty"]) %></dd></div></dl>
+    <% end %>
   </section>
 </main>

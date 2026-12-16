@@ -51,6 +51,23 @@ defmodule ZcashExplorer.UpgradesTest do
       assert {:ok, nil} = Cachex.get(:app_cache, "next_halving")
     end
 
+    test "searches below the height zebra 8.0 stops answering at" do
+      # zebra 8.0.0 on mainnet (Dec 16, 2026): #8,939,663 answers, #8,939,664
+      # and every height above, past the block after the tip, errors.
+      {subsidy, calls} = step(@halving)
+
+      zebra8 = fn h ->
+        if h >= 8_939_664 and h > @tip + 1,
+          do:
+            {:error,
+             "the block subsidy is only known up to the block after the best chain tip from the NSM reissuance height"},
+          else: subsidy.(h)
+      end
+
+      assert Upgrades.next_halving(@tip, zebra8) == {@halving, 26_041_666, 52_083_333}
+      assert calls.() <= 25
+    end
+
     test "rounds the node's ZEC to zats" do
       # 0.06510416 * 100_000_000 is 6510415.999999999 as a float.
       {subsidy, _calls} = step(@halving, 0.13020833, 0.06510416)
@@ -279,41 +296,6 @@ defmodule ZcashExplorer.UpgradesTest do
     test "brackets the latest year only when every activation has its time" do
       undated = List.update_at(rows([@tbd]), 3, &%{&1 | time: nil})
       assert PageView.timeline(undated, @tip, @tip_time).year == nil
-    end
-  end
-
-  describe "the headings" do
-    defp dated(names_years) do
-      for {name, year} <- names_years do
-        time = DateTime.new!(Date.new!(year, 6, 1), ~T[00:00:00]) |> DateTime.to_unix()
-        %{name: name, height: 1, status: :active, time: time}
-      end
-    end
-
-    test "count the activations of the latest year, in words" do
-      rows = dated(for {n, i} <- Enum.with_index(~w(A B C D E F G H)), do: {n, 2018 + div(i, 3)})
-      # 2018: A B C; 2019: D E F; 2020: G H
-      assert PageView.tl_heading(rows) == "Two of the eight activations landed in 2020"
-      assert PageView.tl_heading(dated(a: 2026, b: 2026)) == "Both activations landed in 2026"
-      assert PageView.tl_heading(dated(a: 2026)) == "One activation, in 2026"
-
-      undated = List.update_at(rows, 0, &%{&1 | time: nil})
-      assert PageView.tl_heading(undated) == "Eight activations by height"
-
-      scheduled = %{name: "NU8", height: 9, status: :scheduled, time: 0}
-      assert PageView.tl_heading(rows ++ [scheduled]) =~ "of the eight"
-    end
-
-    test "say how many upgrades are active" do
-      assert PageView.active_sentence(dated(a: 2026), "mainnet") ==
-               "One upgrade is active on mainnet."
-
-      eleven = dated(for i <- 1..11, do: {i, 2020})
-
-      assert PageView.active_sentence(eleven, "testnet") ==
-               "Eleven upgrades are active on testnet."
-
-      assert PageView.words(21) == "21"
     end
   end
 end

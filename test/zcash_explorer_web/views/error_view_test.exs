@@ -34,7 +34,7 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       assert title(html) == "Not found · Zcash Explorer"
       assert html =~ ~s(<p class="eyebrow">Error 404</p>)
       assert html =~ "<h1>Not found</h1>"
-      assert html =~ "This page does not exist."
+      refute html =~ "nf-lead"
       assert html =~ ~s(<input id="nf-q" name="q" type="search")
 
       # only pages that exist
@@ -84,8 +84,8 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       assert html =~ ~s(<p class="eyebrow">Search · error 404</p>)
       assert html =~ "<h1>Not recognized</h1>"
 
-      assert html =~
-               "‘&lt;b&gt;&quot;x&quot;&lt;/b&gt;’ is not a block height, hash, transaction id or address."
+      # the box holds the query; the table says what search takes
+      refute html =~ "is not a block height"
 
       assert html =~ ~s(value="&lt;b&gt;&quot;x&quot;&lt;/b&gt;")
       refute html =~ "<b>"
@@ -133,14 +133,13 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       assert get_resp_header(conn, "cache-control") == ["no-store"]
       assert get_resp_header(conn, "content-security-policy") == [@csp]
       assert title(html) == "Search · Zcash Explorer"
-      assert html =~ ~s(<p class="eyebrow">Search · error 422</p>)
+      assert html =~ ~s(<p class="eyebrow">Error 422</p>)
       assert html =~ "<h1>Search</h1>"
 
       assert html =~
-               "This looks like a viewing key. Search does not take keys, so it was not sent to the node."
+               ~s(<span class="mono">zxviews</span> is a Sapling viewing key, matched by its prefix. Search does not take keys, so it was not sent to the node.</span></div>)
 
-      assert html =~
-               ~s(Matched by its prefix: <span class="mono">zxviews</span> is a Sapling viewing key.)
+      refute html =~ "Matched by its prefix"
 
       # the form starts empty and the key is nowhere on the page
       assert html =~
@@ -180,9 +179,10 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
 
     test "a spending key keeps its warning", %{conn: conn} do
       html = html_response(get(conn, "/search?q=secret-extended-key-main1qqqq"), 422)
-      assert html =~ "This looks like a spending key."
-      assert html =~ "Do not share it."
-      assert html =~ ~s(<span class="mono">secret-extended-key-</span> is a Sapling spending key.)
+
+      assert html =~
+               ~s(<span class="mono">secret-extended-key-</span> is a Sapling spending key, matched by its prefix. Search does not take keys, so it was not sent to the node. Do not share it.)
+
       refute html =~ "main1qqqq"
     end
   end
@@ -193,6 +193,6 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
 
     assert_shell(html)
     assert title(html) == "Not found · Zcash Explorer"
-    assert html =~ "This page does not exist."
+    assert html =~ "<h1>Not found</h1>"
   end
 end

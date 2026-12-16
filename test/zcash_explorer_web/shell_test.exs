@@ -145,14 +145,23 @@ defmodule ZcashExplorerWeb.ShellTest do
         assert html =~ ~s(name="reduce")
         assert html =~ ~s(<p class="eyebrow">Private by construction</p>)
         assert html =~ ~s(<p class="ftr-serif">No third-party requests · no accounts.</p>)
-        assert html =~ ~s(<a href="/privacy.html">Read the privacy statement</a>)
-        assert html =~ ~s(<a href="/key">Key: how to read this site</a>)
+
+        assert html =~
+                 ~s(<p class="ftr-links"><a href="/privacy.html">Read the privacy statement</a></p>)
+
+        refute html =~ "/key"
+
+        assert html =~ "Saved in this browser only, never sent."
         assert html =~ "Explorer <span class=\"mono\">#{LayoutView.build_sha()}</span>"
         # no claim the deployment can't back yet, and no node tip
         refute html =~ "query logs"
         refute html =~ "node tip"
         refute html =~ "x-data"
       end
+    end
+
+    test "the footer does not link the page being read", %{conn: conn} do
+      refute html_response(get(conn, "/privacy.html"), 200) =~ "ftr-links"
     end
 
     test "a cached page's strip is an empty shell, whatever the cache holds", %{conn: conn} do
@@ -170,7 +179,7 @@ defmodule ZcashExplorerWeb.ShellTest do
           do:
             assert(html_response(get(conn, path), 200) =~ ~s(<header class="zx band" data-live>))
 
-      for html <- [html_response(get(conn, @tx_page), 503), html_response(get(conn, "/key"), 200)],
+      for html <- [html_response(get(conn, @tx_page), 503), get(conn, "/upgrades").resp_body],
           do: assert(html =~ ~s(<header class="zx band">))
     end
 

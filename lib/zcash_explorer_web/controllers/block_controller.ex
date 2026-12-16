@@ -12,6 +12,42 @@ defmodule ZcashExplorerWeb.BlockController do
   # getblock(h, 2); a bigger block lists its txids from getblock(h, 1).
   @max_txs 250
 
+  # zebra reads a negative height from the tip (-1 is the tip), so such a URL
+  # names another block each time one is mined: send it, uncached, to the
+  # height it names now.
+  plug :absolute when action in [:get_block, :transactions_csv, :map_svg]
+
+  defp absolute(%{params: %{"hash" => "-" <> _ = rel}} = conn, _opts) do
+    case Integer.parse(rel) do
+      {n, ""} when n < 0 -> conn |> pin(rel) |> halt()
+      # Not a whole number: getblock answers it as any other string.
+      _other -> conn
+    end
+  end
+
+  defp absolute(conn, _opts), do: conn
+
+  defp pin(conn, rel) do
+    case Zcashex.getblockheader(rel) do
+      {:ok, %{"height" => h}} when is_integer(h) ->
+        # From the decoded segments: the raw path may spell "-" as "%2D".
+        path = "/" <> Enum.join(List.replace_at(conn.path_info, 1, Integer.to_string(h)), "/")
+        conn |> CacheControl.no_store() |> redirect(to: path)
+
+      {:error, reason} ->
+        fail(conn, missing?(reason))
+
+      _other ->
+        fail(conn, false)
+    end
+  end
+
+  defp fail(%{private: %{phoenix_action: :get_block}} = conn, true),
+    do: conn |> CacheControl.no_store() |> not_found()
+
+  defp fail(%{private: %{phoenix_action: :get_block}} = conn, false), do: unavailable(conn)
+  defp fail(conn, missing), do: download_error(conn, if(missing, do: 404, else: 503))
+
   # `hash` may also be a height, which a reorg can point at another block;
   # CacheControl keys off confirmations, so both are cached only once final.
   def get_block(conn, %{"hash" => hash}) do
@@ -157,11 +193,13 @@ defmodule ZcashExplorerWeb.BlockController do
   end
 
   # zebra's answers for a block it does not have ("Block not found", "block
-  # height not in best chain") or for a string that is neither a hash nor a
-  # height ("parse error: ..."). Anything else (a refused connection, a
-  # timeout) says nothing about the block.
+  # height not in best chain", "underflow when adding negative height to tip")
+  # or for a string that is neither a hash nor a height ("parse error: ...").
+  # Anything else (a refused connection, a timeout) says nothing about the block.
   defp missing?(reason),
-    do: is_binary(reason) and reason =~ ~r/not found|not in best chain|parse error/i
+    do:
+      is_binary(reason) and
+        reason =~ ~r/not found|not in best chain|negative height|parse error/i
 
   def index(conn, params) do
     limit = min(parse_int(params["limit"]) || @default_limit, @max_limit)

@@ -1,7 +1,8 @@
 defmodule ZcashExplorer.Transactions.Summary do
   @moduledoc """
-  A transaction in one sentence (spec 8), with its own numbers. It feeds the
-  transaction lead, og:description, Home's rows and the API's `summary`.
+  A transaction in one sentence (spec 8), with its own numbers. It feeds
+  og:description, Home's rows, the block page's Transactions table and the
+  API's `summary`.
   """
   alias ZcashExplorer.Blocks.Reward
   alias ZcashExplorer.Format
@@ -12,13 +13,20 @@ defmodule ZcashExplorer.Transactions.Summary do
   trailing zeros. It opens with the kind ("Deshielding: "), except with
   `kind: false`, for rows whose Kind column already says it. `unit:` names the
   network's coin ("ZEC", or "TAZ" on a test network). A count is bound to its
-  noun with a no-break space, as on the board. A coinbase needs its block's
+  noun with a no-break space, as on the board. `reveal: false` leaves out
+  the last sentence, what the kind makes public, for rows whose Kind mark
+  carries it as a tooltip. A coinbase needs its block's
   `Blocks.Reward.at/1` to name the recipients; with nil it gives the total
   only.
   """
   def parts(tx, reward \\ nil, opts \\ []) do
     kind = Kind.of(tx)
-    body = body(kind, tx, reward, Keyword.get(opts, :unit, "ZEC")) |> List.flatten() |> merge()
+    reveal = if Keyword.get(opts, :reveal, true), do: reveal(kind), else: []
+
+    body =
+      [body(kind, tx, reward, Keyword.get(opts, :unit, "ZEC")), reveal]
+      |> List.flatten()
+      |> merge()
 
     if Keyword.get(opts, :kind, true),
       do: merge([Kind.label(kind) <> ": " | body]),
@@ -34,103 +42,64 @@ defmodule ZcashExplorer.Transactions.Summary do
   end
 
   @doc """
-  "What this means": fixed sentences per kind (the Transaction board's voice),
-  with the transaction's own amount and pools. Amounts drop their trailing
-  zeros, as the board's prose does ("the 70 ZEC").
+  "What this means": what follows from the kind, in fixed sentences (the
+  Transaction board's voice). The page shows the amounts, the pools and what
+  is public or hidden elsewhere, so these say only what happens next; nil
+  where nothing is left to say (fully shielded, mixed).
   """
-  def meaning(tx, unit \\ "ZEC") do
+  def meaning(tx) do
     case Kind.of(tx) do
       :deshielding ->
-        {pools, _zat} = moved(tx, -1)
-
-        receiving =
-          if length(tx["vout"]) == 1,
-            do: "t-address and everything it does",
-            else: "t-addresses and everything they do"
-
-        "From here on the #{short(outputs(tx))} #{unit} is public: anyone can follow the receiving " <>
-          "#{receiving} next. Inside #{names(pools)}, the chain keeps no readable trace of who " <>
-          "sent it or which notes it came from."
+        if length(tx["vout"]) == 1,
+          do:
+            "From here on this value is public: anyone can follow the receiving address " <>
+              "and everything it does next.",
+          else:
+            "From here on this value is public: anyone can follow the receiving addresses " <>
+              "and everything they do next."
 
       :shielding ->
-        {pools, zat} = moved(tx, 1)
-
-        came_from =
+        "From here on the chain no longer shows where this value goes next." <>
           case left(tx) do
-            [] ->
-              "The transparent addresses it came from stay public."
-
-            from ->
-              "The transparent addresses that paid in stay public; the #{names(from)} part's sender does not."
+            [] -> ""
+            from -> " The sender of the #{names(from)} part stays private too."
           end
 
-        "From here on the #{short(zat)} #{unit} is inside #{names(pools)}: the chain no longer shows " <>
-          "who holds it or where it goes next. " <> came_from
-
-      :fully ->
-        "Everything happened inside #{names(Kind.pools(tx))}: the chain shows that this " <>
-          "transaction exists and the fee it paid, but not who sent it, who received it or how much moved."
-
       :migration ->
-        {from, _zat} = moved(tx, -1)
-        {to, zat} = moved(tx, 1)
-
-        "The #{short(zat)} #{unit} moved from #{names(from)} into #{names(to)}. Each pool keeps a " <>
-          "public total, so the amount crossing between them is public; who owns it is not."
-
-      :mixed ->
-        "The transparent inputs and outputs are public, with their addresses and amounts. The " <>
-          "part inside #{names(Kind.pools(tx))} is not: its senders, recipients and amounts stay hidden."
+        "Each pool keeps a public total, so the amount crossing between them is public; who owns it is not."
 
       :transparent ->
-        "Nothing here is private: anyone can follow every address and amount, and everything " <>
-          "those addresses do next."
+        "Anyone can follow these addresses and everything they do next."
 
-      :coinbase ->
-        "Every block starts with a coinbase: it pays out the new coins and the miner's share of " <>
-          "the fees. Its recipients and amounts are public, like any transparent output."
+      # Its From → To list already says it: new coins and fees, to whom.
+      _coinbase_fully_or_mixed ->
+        nil
     end
   end
 
   @doc """
-  The flow section's sentence heading, with the transaction's own numbers
-  (the board's "70 ZEC came out of Ironwood; the inside stays sealed").
+  What a coinbase's outputs do not show, as `parts/3` gives it: the block's
+  fees inside the miner's output, each lockbox's share (never an output) and
+  the fees removed from supply. Empty when there is none.
   """
-  def flow_title(tx, unit \\ "ZEC") do
-    case Kind.of(tx) do
-      :deshielding ->
-        {pools, _zat} = moved(tx, -1)
-        "#{short(outputs(tx))} #{unit} came out of #{names(pools)}; the inside stays sealed"
+  def coinbase_extras(reward, unit) do
+    fees =
+      if reward.miner_fees > 0,
+        do: [["The miner's output includes ", {:zec, reward.miner_fees}, " #{unit} of fees."]],
+        else: []
 
-      :shielding ->
-        {pools, zat} = moved(tx, 1)
-        "#{short(zat)} #{unit} went into #{names(pools)}; the inside stays sealed"
-
-      :fully ->
-        "Only the fee came out of #{names(Kind.pools(tx))}; the inside stays sealed"
-
-      :migration ->
-        {from, _zat} = moved(tx, -1)
-        {to, zat} = moved(tx, 1)
-        "#{short(zat)} #{unit} crossed from #{names(from)} into #{names(to)}"
-
-      :mixed ->
-        "#{count(tx["vin"], "transparent input")} and #{count(tx["vout"], "output")}, " <>
-          "with a sealed part in #{names(Kind.pools(tx))}"
-
-      :transparent ->
-        "#{short(outputs(tx))} #{unit} moved in the open, from #{count(tx["vin"], "input")} " <>
-          "to #{count(tx["vout"], "output")}"
-
-      :coinbase ->
-        "#{short(Reward.coinbase(tx))} #{unit} paid out to #{count(tx["vout"], "output")}"
-    end
+    (fees ++ extras(reward, unit)) |> Enum.intersperse(" ") |> List.flatten() |> merge()
   end
 
-  defp short(zat), do: Format.zec_short(zat)
+  # The kind's last sentence: what it makes public.
+  defp reveal(:fully), do: [" Only the fee and the pool are public."]
+  defp reveal(:shielding), do: [" The recipient stays private."]
+  defp reveal(:deshielding), do: [" The shielded sender stays private."]
+  defp reveal(:migration), do: [" The amount crossing is public; the owner stays private."]
+  defp reveal(:transparent), do: [" Every address and amount is public."]
+  defp reveal(_coinbase_or_mixed), do: []
 
-  defp body(:fully, tx, _reward, _unit),
-    do: ["value moved inside #{the(Kind.pools(tx))}. Only the fee and the pool are public."]
+  defp body(:fully, tx, _reward, _unit), do: ["value moved inside #{the(Kind.pools(tx))}."]
 
   # Value another pool gave (an Orchard spend into Ironwood) came in with the
   # transparent inputs, so the sentence names that pool too.
@@ -145,8 +114,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, zat},
-      " #{unit} from #{count(tx["vin"], "transparent input")}#{also} entered #{the(pools)}.",
-      " The recipient stays private."
+      " #{unit} from #{count(tx["vin"], "transparent input")}#{also} entered #{the(pools)}."
     ]
   end
 
@@ -155,8 +123,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, outputs(tx)},
-      " #{unit} left #{the(pools)} to #{count(tx["vout"], "transparent output")}.",
-      " The shielded sender stays private."
+      " #{unit} left #{the(pools)} to #{count(tx["vout"], "transparent output")}."
     ]
   end
 
@@ -166,8 +133,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, zat},
-      " #{unit} moved from #{names(from)} to #{names(to)}.",
-      " The amount crossing is public; the owner stays private."
+      " #{unit} moved from #{names(from)} to #{names(to)}."
     ]
   end
 
@@ -182,7 +148,7 @@ defmodule ZcashExplorer.Transactions.Summary do
     [
       "#{count(tx["vin"], "input")} → #{count(tx["vout"], "output")}, ",
       {:zec, outputs(tx)},
-      " #{unit}. Every address and amount is public."
+      " #{unit}."
     ]
   end
 
@@ -207,23 +173,28 @@ defmodule ZcashExplorer.Transactions.Summary do
       [{:zec, reward.coinbase}, " #{unit} paid out at #{height(tx)}: "],
       and_list([miner | for(row <- others, do: [{:zec, row.zat}, " to " <> row.name])]),
       ".",
-      for(
-        %{to: :lockbox, zat: zat} <- reward.rows,
-        do: [" ", {:zec, zat}, " #{unit} went to the Lockbox."]
-      ),
-      # ZIP 235 removes 60% of the fees; a block whose fees all went to the
-      # miner says nothing about it.
+      for(sentence <- extras(reward, unit), do: [" " | sentence])
+    ]
+  end
+
+  # Each lockbox's share, then the fees ZIP 235 removed (60%); a block whose
+  # fees all went to the miner says nothing about it.
+  defp extras(reward, unit) do
+    for(
+      %{to: :lockbox, zat: zat, name: name} <- reward.rows,
+      do: [{:zec, zat}, " #{unit} went to the #{name}."]
+    ) ++
       if(is_integer(reward.removed) and reward.removed > 0,
         do: [
-          " ",
-          {:zec, reward.removed},
-          " #{unit} of the ",
-          {:zec, reward.fees},
-          " #{unit} in fees was removed from supply."
+          [
+            {:zec, reward.removed},
+            " #{unit} of the ",
+            {:zec, reward.fees},
+            " #{unit} in fees was removed from supply."
+          ]
         ],
         else: []
       )
-    ]
   end
 
   # The pools value entered (sign 1) or left (-1), and how much; when none

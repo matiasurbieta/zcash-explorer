@@ -33,13 +33,6 @@ defmodule ZcashExplorerWeb.PageController do
     |> render("privacy.html", page_title: "Zcash Explorer - Privacy Policy")
   end
 
-  # 6.19, the footer's "Key: how to read this site". Static, 15s like privacy.
-  def key(conn, _params) do
-    conn
-    |> ZcashExplorerWeb.CacheControl.recent()
-    |> render("key.html", v21: true, page_title: "Key: how to read this site")
-  end
-
   # The router sets :to for each route that moved.
   def moved(conn, _params),
     do: conn |> put_status(:moved_permanently) |> redirect(to: conn.assigns.to)
@@ -220,7 +213,6 @@ defmodule ZcashExplorerWeb.PageController do
           tip_time: tip_time,
           halving: halving,
           halving_time: halving && due(elem(halving, 0), head),
-          peers: peers(ZcashExplorer.Cache.get("zcash_nodes")),
           as_of: System.os_time(:second)
         )
 
@@ -270,9 +262,6 @@ defmodule ZcashExplorerWeb.PageController do
         nil
     end
   end
-
-  defp peers(list) when is_list(list), do: length(list)
-  defp peers(_cold), do: nil
 
   defp csv(rows) do
     iso = &(&1 |> DateTime.from_unix!() |> DateTime.to_iso8601())

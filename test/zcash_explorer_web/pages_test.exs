@@ -96,7 +96,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       warm()
       conn = get(conn, "/")
       html = html_response(conn, 200)
-      text = html |> String.replace(~r/<[^>]+>/, "") |> String.replace(~r/\s+/, " ")
+      text = html |> untip() |> String.replace(~r/<[^>]+>/, "") |> String.replace(~r/\s+/, " ")
 
       # a session page: never stored by a shared cache
       refute get_resp_header(conn, "cache-control") |> Enum.any?(&(&1 =~ "public"))
@@ -106,31 +106,127 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       refute html =~ "data-strip-src"
       assert text =~ "Tip #3,674,520"
-      assert text =~ "Next block 1 tx · 2,345 B"
-      assert text =~ "0.1% of 2 MB · ≈ 25 s"
+      assert text =~ "Mempool 1 tx · 2.3 kB"
+      assert text =~ "Next block From the mempool"
       assert html =~ ~s(<li id="lb-3674520" class="lane-blk lane-tip">)
       assert text =~ "#3,674,520Tip 2 tx · 39,215 B"
       assert text =~ "1 of 100 confirmations Coinbase, 1 deshielding"
-      assert text =~ "… 98 more blocks inside the reorg window … Final up to #3,674,421"
+
+      assert text =~
+               "… 98 more blocks inside the reorg window … Final past zebra’s 99-block reorg window"
+
       # the paper
-      assert text =~ "28.85% of all ZEC is shielded: 4,931,964 of 17,094,446 ZEC."
-      assert text =~ "Ironwood holds 89.6% of shielded ZEC."
-      assert text =~ "Orchard 243,828.85261078ZEC 1.43%"
-      assert text =~ "Inside the shielded 28.85%"
-      assert text =~ "100.0% of transactions touched a shielded pool"
+      assert text =~ "4,931,964 ZEC shielded, of 17,094,446 ZEC in all."
+      assert text =~ "Ironwood 4,419,756.97831442ZEC 25.85%"
+      assert text =~ "Inside the shielded derived Ironwood 89.6%"
+      assert text =~ "Transactions by kind getblock · 1 non-coinbase"
+      assert text =~ "Touched a shielded pool Fully shielded"
       assert html =~ String.duplicate("cd", 32)
 
       assert text =~
                "Deshielding 70 ZEC left the Ironwood pool. cdcd cdcd … cdcd #3,674,520 Confirmed 1 of 100"
 
-      assert text =~ "0.52083333ZEC issued with every block"
+      assert text =~ ~r/New coins per block ?getblocksubsidy ?0.52083333ZEC ?Miner/
       assert text =~ "#6,132,390"
       assert text =~ "36.94Gsol/s"
       assert text =~ "114,709,983.5"
       assert text =~ "284.7GB"
-      assert text =~ "How to read this site"
+      refute text =~ "How to read this site"
       refute text =~ "All transactions"
       refute text =~ "Track the migration"
+    end
+
+    test "the Key is on its marks, as tooltips, and no longer a section", %{conn: conn} do
+      warm()
+      html = html_response(get(conn, "/"), 200)
+
+      # each recent transaction's status; its summary says what its kind reveals
+      assert html =~ ~s(<div class="kind-cell"><span class="stamp">)
+
+      assert html =~
+               ~s(<td><span class="tt mt" tabindex="0" aria-describedby="kt-s0"><span class="stamp stamp-confirmed">)
+
+      assert html =~
+               ~s(id="kt-s0" role="tooltip" aria-hidden="true"><b>In a block,</b> <span class="l">but the network can still replace recent blocks.)
+
+      # the mix's kinds, DERIVED, and the lockbox's dots
+      assert html =~ ~s(aria-describedby="kt-deshielding"><span class="kk">)
+
+      for id <- ~w(kt-lens kt-halv),
+          do: assert(html =~ ~r{aria-describedby="#{id}"><span class="tag tag-derived})
+
+      assert html =~
+               ~s(<span class="tt-box" id="kt-c2" role="tooltip" aria-hidden="true"><b>Not circulating:</b> <span class="l">set aside by the protocol to fund future development.</span></span>)
+
+      refute html =~ "How to read this site"
+      refute html =~ ~s(class="key")
+      refute html =~ ~s(href="/key")
+    end
+
+    test "says each fact once: the strip's figures are not restated", %{conn: conn} do
+      warm()
+      html = html_response(get(conn, "/"), 200)
+      [_shell, body] = String.split(html, ~s(aria-label="Chain lane"), parts: 2)
+      [body, _footer] = String.split(body, "<footer", parts: 2)
+      body = tx_text(body)
+
+      # the strip's shielded share, final height, target and mempool
+      for gone <- [
+            "28.85%",
+            "#3,674,421",
+            "Target 25 s",
+            "2,345 B",
+            "of 2 MB",
+            "tip #",
+            "At tip",
+            "Ironwood holds",
+            "own zebra node",
+            "issued with every block",
+            "Closes Sapling deposits",
+            "final at",
+            "(not shielded)"
+          ],
+          do: refute(body =~ gone, "#{gone} is on the page")
+
+      # Transparent's share of the supply and of the window's transactions
+      # is on its card and in the kinds key, not again on the bars.
+      assert count(body, "70.67%") == 1
+      assert count(body, "Last 1 block") == 1
+      assert count(body, "as of") == 1
+      assert count(body, "0.24M") == 0
+    end
+
+    test "puts the recent transactions and their status before the statistics", %{conn: conn} do
+      warm()
+      html = html_response(get(conn, "/"), 200)
+      at = &(:binary.match(html, &1) |> elem(0))
+
+      # spec rule 11: what a visitor checks first (the recent blocks with
+      # their confirmations, then the recent transactions with their
+      # status), then the figures; phones keep the same order
+      assert at.(~s(class="band lane-sec")) < at.(~s(id="recent-h"))
+      assert at.(~s(id="recent-h")) < at.(~s(id="issue-h"))
+      assert at.(~s(id="recent-h")) < at.(~s(id="privacy-h"))
+      assert at.(~s(id="recent-h")) < at.(~s(id="mix-h"))
+      assert at.(~s(id="recent-h")) < at.(~s(id="glance-h"))
+    end
+
+    test "leaves out a pool that is empty and not monitored, names an unknown one by its id",
+         %{conn: conn} do
+      warm()
+      fdldf = %{"id" => "fdldf", "chainValue" => 0.0, "chainValueZat" => 0, "monitored" => false}
+      Cachex.put(:app_cache, "metrics", Map.update!(@metrics, "valuePools", &(&1 ++ [fdldf])))
+      html = html_response(get(conn, "/"), 200)
+      refute html =~ ~r/fdldf/i
+
+      holding = %{fdldf | "chainValue" => 1.0, "chainValueZat" => 100_000_000}
+      Cachex.put(:app_cache, "metrics", Map.update!(@metrics, "valuePools", &(&1 ++ [holding])))
+      html = html_response(get(conn, "/"), 200)
+
+      assert html =~
+               ~s(<span class="pool"><span class="sw p-fdldf" aria-hidden="true"></span><span class="mono">fdldf</span></span>)
+
+      refute html =~ "Fdldf"
     end
 
     test "a reload on a warm cache asks the node nothing", %{conn: conn} do
@@ -202,9 +298,19 @@ defmodule ZcashExplorerWeb.PagesTest do
     Cachex.put(:app_cache, "next_halving", {6_132_390, 26_041_666, 52_083_333})
   end
 
+  # A mark's Key tooltip shows only on demand, so it is not the page's text.
+  defp untip(html),
+    do:
+      String.replace(
+        html,
+        ~r{<span class="tt-box"[^>]* aria-hidden="true"><b>.*?</b>( <span class="l">[^<]*</span>)?</span>},
+        ""
+      )
+
   defp text(html),
     do:
       html
+      |> untip()
       |> String.replace(~r/<[^>]+>/, " ")
       |> String.replace("&nbsp;", " ")
       |> String.replace(~r/\s+/, " ")
@@ -235,7 +341,7 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["no-store"]
       assert html =~ ~s(<header class="zx band">)
-      assert text(html) =~ "Network upgrades Network upgrades Not available"
+      assert text(html) =~ "Network upgrades Not available"
     end
 
     test "dates the upgrades by their blocks, and gives the next halving", %{conn: conn} do
@@ -245,38 +351,69 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert row(html, "Overwinter") =~ "#347,500 Jun 26, 2018 Transaction expiry"
       assert html =~ ~s(<a href="/blocks/347500">#347,500</a>)
       assert html =~ ~s(<time datetime="2018-06-26T00:00:00Z" data-date>Jun 26, 2018</time>)
-      assert row(html, "NU7") =~ "#3,543,405 Nov 6, 2026 25 s blocks"
+      # NU7's changes are in its card, which the row points at
+      assert row(html, "NU7") =~ "#3,543,405 Nov 6, 2026 Sprout frozen · before → after below"
+      assert html =~ ~s(<a href="#nu7-h">before → after below</a>)
 
-      # The halving: its height, the subsidy now and after it, and the two
-      # halvings before it at Canopy's and NU6's blocks.
+      # The halving: its height and the subsidy after it. Now's subsidy is
+      # the NU7 card's After, so its bar keeps only the label.
       assert text(html) =~
-               "Next halving derived # 6,132,390 Not #4,406,400: NU7 tripled the blocks per halving"
+               "Next halving derived # 6,132,390 Not #4,406,400: halvings still come ≈ every 4 years. ≈ 2,457,870 blocks left · ≈ late Nov 2028 ≈ 25 s/block"
 
-      assert text(html) =~ "≈ 2,457,870 blocks left · ≈ late Nov 2028 ≈ 25 s/block"
-      assert text(html) =~ "Subsidy per block Now 0.52083333 ZEC After 0.26041666 ZEC"
+      assert text(html) =~ "Subsidy per block Now After 0.26041666 ZEC NU7 before → after"
       assert html =~ ~s(<span class="b" style="--w:50.0"><i></i></span>)
-      assert text(html) =~ "1st · Canopy #1,046,400 Nov 18, 2020"
-      assert text(html) =~ "2nd · NU6 #2,726,400 Nov 23, 2024"
-      assert html =~ ~s(<tr class="fin"><th scope="row">2nd<span class="z"> · NU6</span></th>)
-      assert row(html, "Next") =~ "# 6,132,390 ≈ late Nov 2028 at 25 s per block"
-      assert text(html) =~ "NU7 before → after Activated at #3,543,405 on Nov 6, 2026"
+      assert tx_text(html) =~ "Subsidy per block 1.56250000 ZEC 0.52083333 ZEC"
+      refute html =~ "Halvings by height"
+      refute text(html) =~ "Activated at"
     end
 
-    test "heads the timeline with the latest year's activations", %{conn: conn} do
+    test "says each fact once", %{conn: conn} do
+      warm_upgrades()
+      Cachex.put(:app_cache, "zcash_nodes", List.duplicate(%{}, 43))
+      body = main_text(html_response(get(conn, "/upgrades"), 200))
+
+      # The tip and the peers are the strip's; the activations' heights and
+      # statuses the table's, their count the timeline prov's.
+      for gone <- [
+            "Eleven",
+            "eleven",
+            "peers",
+            "active on",
+            "#3,674,520",
+            "Proposals listed",
+            "at 75 s"
+          ],
+          do: refute(body =~ gone, "#{gone} is on the page")
+
+      for once <- [
+            "#3,543,405",
+            "#347,500",
+            "11 active",
+            "as of",
+            "at 25 s per block",
+            "0.52083333"
+          ],
+          do: assert(count(body, once) == 1, "#{once} is not on the page once")
+    end
+
+    test "brackets the timeline's latest year, labels the tip with its date", %{conn: conn} do
       warm_upgrades()
       html = html_response(get(conn, "/upgrades"), 200)
 
-      assert text(html) =~ "Timeline by height Three of the eleven activations landed in 2026"
+      assert text(html) =~ "Timeline Activations by height"
       assert text(html) =~ ~r/getblockchaininfo.upgrades · 11 active · as of \d\d:\d\d:\d\d UTC/
       # the bracket under NU6.2 to NU7, and the tip's label with its date
       assert html =~ ~s(<span class="tl-yr" style="--x:84.24;--x2:88.717"></span>)
       assert html =~ ~s(<div class="lbl below tipl" style="--x:92.0">)
       assert html =~ ~s(<div class="lbl far next" style="--x:96">)
 
-      # Without one activation's time the year can't be counted.
+      # Labels name the upgrades on their positions; the table has the rest.
+      refute html =~ ~s(<p class="h">)
+      refute text(html) =~ "Tip #"
+
+      # Without one activation's time the year can't be bracketed.
       Cachex.del(:app_cache, "upgrade_time:347500")
       html = html_response(get(conn, "/upgrades"), 200)
-      assert text(html) =~ "Timeline by height Eleven activations by height"
       refute html =~ "tl-yr"
     end
 
@@ -296,15 +433,12 @@ defmodule ZcashExplorerWeb.PagesTest do
       html = html_response(get(conn, "/upgrades"), 200)
 
       assert text(html) =~
-               "Eleven upgrades are active on mainnet. NU8 has no mainnet activation height yet."
-
-      assert text(html) =~
-               "Next upgrade NU8 · Height TBD Activation height not set on mainnet yet. Blocks left Not set NU8 height − tip ≈ Date Not set at 25 s per block"
+               "Network upgrades Next upgrade NU8 · Height TBD Activation height not set on mainnet yet. Blocks left Not set NU8 height − tip ≈ Date Not set at 25 s per block"
 
       assert html =~ ~s(aria-disabled="true" aria-describedby="ics-note")
-      assert row(html, "NU8") =~ "TBD TBD Draft Proposals listed above"
-      assert html =~ ~s(<a href="#nu-h">Proposals listed above</a>)
-      assert text(html) =~ "What NU8 proposes Draft ZIPs: the scope can change before activation."
+      # the card is NU8's row
+      refute html =~ ~s(<th scope="row">NU8</th>)
+      assert text(html) =~ "What NU8 proposes The scope can change before activation."
       assert html =~ ~s(<a href="https://zips.z.cash/zip-0317">ZIP&nbsp;317</a>)
       refute html =~ "next.ics"
     end
@@ -315,15 +449,12 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       # 25,480 blocks at 25 s after the tip: Dec 21, 2026 11:34:29 UTC.
       assert text(html) =~
-               "Eleven upgrades are active on mainnet. NU8 activates at #3,700,000, ≈ Dec 21, 2026 at 25 s per block."
-
-      assert text(html) =~
-               "Next upgrade NU8 · #3,700,000 zebra reports this activation height on mainnet. Blocks left 25,480"
+               "Network upgrades Next upgrade NU8 · #3,700,000 zebra reports this activation height on mainnet. Blocks left 25,480"
 
       assert html =~ ~s(<a class="btn btn-secondary" href="/upgrades/next.ics">)
       refute html =~ "aria-disabled"
       assert html =~ ~s(<time datetime="2026-12-21T11:34:29Z" data-date>Dec 21, 2026</time>)
-      assert row(html, "NU8") =~ "#3,700,000 ≈ Dec 21, 2026 at 25 s per block Draft"
+      refute html =~ ~s(<th scope="row">NU8</th>)
       refute html =~ ~s(href="/blocks/3700000")
       # NU8 is the top height now, past the tip; its tick is dashed.
       assert html =~ ~s(<div class="lbl far next" style="--x:92.0">)
@@ -338,24 +469,15 @@ defmodule ZcashExplorerWeb.PagesTest do
       Cachex.put(:app_cache, "upgrade_time:3600000", 1_795_800_000)
       html = html_response(get(conn, "/upgrades"), 200)
 
-      assert text(html) =~ "Twelve upgrades are active on mainnet. Timeline by height"
+      assert text(html) =~ "Network upgrades Timeline Activations by height"
       refute html =~ "Next upgrade"
       refute html =~ "NU8 has"
       refute html =~ "NU8 proposes"
       assert row(html, "NU8") =~ "#3,600,000 Nov 27, 2026 See the ZIP index for NU8"
-      assert text(html) =~ "Four of the twelve activations landed in 2026"
+      assert text(html) =~ "getblockchaininfo.upgrades · 12 active"
     end
 
-    test "shows the peer count from the cache, and leaves it out when cold", %{conn: conn} do
-      warm_upgrades()
-      refute html_response(get(conn, "/upgrades"), 200) =~ "peers connected"
-
-      Cachex.put(:app_cache, "zcash_nodes", List.duplicate(%{}, 43))
-      html = html_response(get(conn, "/upgrades"), 200)
-      assert text(html) =~ "Peers 43 peers connected getpeerinfo · count only"
-    end
-
-    test "labels testnet amounts TAZ, and lists no mainnet halvings", %{conn: conn} do
+    test "labels testnet amounts TAZ, and leaves out mainnet's halving note", %{conn: conn} do
       config = Application.get_env(:zcash_explorer, Zcashex)
       on_exit(fn -> Application.put_env(:zcash_explorer, Zcashex, config) end)
       testnet = Keyword.put(config, :zcash_network, "testnet")
@@ -363,13 +485,23 @@ defmodule ZcashExplorerWeb.PagesTest do
       warm_upgrades()
       text = tx_text(html_response(get(conn, "/upgrades"), 200))
 
-      assert text =~ "Subsidy per block Now 0.52083333 TAZ After 0.26041666 TAZ"
+      assert text =~ "Subsidy per block Now After 0.26041666 TAZ"
       assert text =~ "1.56250000 TAZ"
-      assert text =~ "TAZ/day at 75 s"
+      assert text =~ "≈ 1,800 TAZ/day"
       refute text =~ "ZEC"
-      refute text =~ "1st · Canopy"
       refute text =~ "Not #4,406,400"
     end
+  end
+
+  test "/upgrades: DERIVED and the lockbox's dots carry the Key", %{conn: conn} do
+    warm_upgrades()
+    html = html_response(get(conn, "/upgrades"), 200)
+
+    for id <- ~w(kt-halv kt-est),
+        do: assert(html =~ ~r{aria-describedby="#{id}"><span class="tag tag-derived})
+
+    assert html =~
+             ~s(aria-describedby="kt-lockbox"><span><span class="sw p-lockbox dots" aria-hidden="true"></span>Lockbox</span><span class="tt-box" id="kt-lockbox" role="tooltip" aria-hidden="true"><b>Not circulating:</b> <span class="l">set aside by the protocol to fund future development.</span></span></span> and Zcash Community Grants)
   end
 
   describe "GET /upgrades.csv" do
@@ -405,26 +537,8 @@ defmodule ZcashExplorerWeb.PagesTest do
     end
   end
 
-  describe "GET /key" do
-    test "is the Key, public for 15s and without a cookie", %{conn: conn} do
-      conn = get(conn, "/key")
-      html = html_response(conn, 200)
-
-      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
-      assert get_resp_header(conn, "set-cookie") == []
-      assert html =~ ~s(<body class="zx">)
-      assert text(html) =~ "Key How to read this site The same marks and lines on every page."
-
-      for group <- ["Pools", "Transaction kinds", "Marks", "Lines"],
-          do: assert(html =~ ~s(<h3 class="eyebrow">#{group}</h3>))
-
-      # the seven kind glyphs, 36 by 24
-      assert length(Regex.scan(~r/<svg class="glyph" width="36" height="24"/, html)) == 7
-
-      # as every v2 board draws Sapling: dashed, a planned change
-      assert html =~
-               ~s(<span class="key-n">Sapling</span><span class="tag tag-planned">Deposits close in NU8</span>)
-    end
+  test "/key is gone: its Key is on the marks", %{conn: conn} do
+    assert_error_sent(404, fn -> get(conn, "/key") end)
   end
 
   describe "broadcast" do
@@ -614,6 +728,8 @@ defmodule ZcashExplorerWeb.PagesTest do
       |> String.replace(" ", " ")
       |> String.replace("&#39;", "'")
       |> String.replace("&amp;", "&")
+      # a line-break hint, not a space
+      |> String.replace("<wbr></wbr>", "")
       |> text()
 
   defp tx_page(conn, txid, status) do
@@ -640,99 +756,104 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ "<title>Transaction #{@dfed} · Zcash Explorer</title>"
       text = tx_text(html)
 
-      # The head: crumb, stamps, H1, the txid in two lines of 8 with copy, Raw JSON, the lead.
+      # The head: crumb, the kind stamp, H1, the txid in two lines of 8 with
+      # copy; no lead and no Raw JSON button (Reproduce links the raw route).
+      # The phone's one status line follows, then the rail: only the time.
       assert text =~
-               "Blocks #3,674,455 Transaction Deshielding Confirmed 66 of 100 v6 536,254 B Transaction " <>
+               "Blocks #3,674,455 Transaction Deshielding Transaction " <>
                  "Transaction id dfed 0591 caed ec1e 2b19 0555 b0d1 781e b386 bbcd 0584 4916 5cbd 48c8 c49f 1973 " <>
-                 "Copy txid Raw JSON Print receipt " <>
-                 "Deshielding: 70.00000000 ZEC left the Ironwood pool to 1 transparent output. The shielded sender stays private. " <>
-                 "66 of 100 confirmations · final in ≈ 14 min at 25 s per block"
+                 "Copy txid Print receipt Final in ≈ 14 min at 25 s per block " <>
+                 "Mined 02:11:33 UTC Mon, Dec 14, 2026 Status and finality"
 
       assert html =~ ~s(data-copy="#{@dfed}")
-
-      assert html =~
-               ~s(<a class="btn btn-ghost raw" href="/transactions/#{@dfed}/raw">Raw JSON</a>)
-
+      refute html =~ ~s(class="btn btn-ghost raw")
       assert html =~ ~s(<button type="button" class="btn btn-ghost print" data-print>)
-
-      # The rail: block, mined (UTC clock and weekday), size, version, Times in.
-      assert text =~
-               "Block #3,674,455 Mined 02:11:33 UTC Mon, Dec 14, 2026 Size 536,254 B Version 6 Times in Local UTC Unix"
 
       assert html =~
                ~s(<time class="num" datetime="2026-12-14T02:11:33Z" data-clock>02:11:33 UTC</time>)
 
       assert html =~ ~s(<time class="day" datetime="2026-12-14T02:11:33Z" data-day>)
-      assert html =~ ~s(<input class="sr" type="radio" name="time-in" value="utc" checked>)
 
-      # The stepper: Mined, Confirming with the 100-tick rail, Final; no Seen.
+      # The stepper holds the status: Mined, Confirming with the 100-tick rail, Final; no Seen.
       assert text =~
-               "Mined in #3,674,455 65 blocks below the tip #3,674,520 Mined #3,674,455 " <>
-                 "Confirming 66 of 100 34 blocks more to Final Confirming: 66 of 100 " <>
-                 "Final in 34 blocks (≈ 14 min at 25 s per block) when the tip reaches #3,674,554 Final : in 34 blocks"
+               "Mined in #3,674,455 Mined #3,674,455 " <>
+                 "Confirming 66 of 100 Confirming: 66 of 100 " <>
+                 "Final in ≈ 14 min at 25 s per block when the tip reaches #3,674,554 Final " <>
+                 "Final after 100 confirmations: until then the network can still replace its block."
 
       assert html =~
-               ~s(aria-valuenow="66" aria-valuetext="66 of 100 confirmations, final in 34 blocks" style="--n:66")
+               ~s(aria-valuenow="66" aria-valuetext="66 of 100 confirmations" style="--n:66")
 
       refute text =~ "Seen"
 
+      # Inputs and outputs, visible, in plain words: From (the pool, its
+      # sender hidden) → To (the address), the fee beside them. The drawing
+      # is the same rows, folded, with its provenance.
       assert text =~
-               "Public on chain Recipient t1SWupg…tyvG9 Amount 70.00000000 ZEC Fee derived 0.00170000 ZEC " <>
-                 "Pool Ironwood net valueBalance 70.00170000 ZEC out"
+               "Flow Inputs and outputs From ZEC Ironwood Sender hidden by design " <>
+                 "70.00170000 To ZEC t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9 70.00000000 " <>
+                 "Fee derived 0.00170000 ZEC Paid to have this transaction mined. " <>
+                 "Show as diagram getrawtransaction · vout + Ironwood valueBalance Ironwood pool"
 
       assert html =~
-               ~s(<a class="mono" href="/address/t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9" title="t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9">)
+               ~s(<a class="mono" href="/address/t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9">t1SWupgUkHFbnM26qD<wbr></wbr>55eix1XH7F11tyvG9</a>)
 
-      # Hidden by design, with the seal tape, at every width.
+      # The Fee card's DERIVED carries its Key.
+      assert html =~ ~s(aria-describedby="kt-fee"><span class="tag tag-derived">derived</span>)
+
+      assert html =~ ~r{<details class="io-dia">\s*<summary class="dd">Show as diagram}
+      assert html =~ ~s(d="M752 126C848 126 848 126 944 126V174C848 174 848 174 752 174Z")
+      assert html =~ ~s(<path class="fl-fee" d="M752 222C848 222 848 238 944 238">)
+      assert html =~ ~s(<text class="fl-m fl-c" x="592" y="166">169 actions</text>)
+      refute text =~ "Show as table"
+
+      assert text =~
+               "Data & definitions Input values are read from the transactions they spend. Strand width"
+
+      refute html =~ ".csv"
+
+      # What stays hidden: the list marks the sender, the panel the rest,
+      # with the seal tape. The Public half is gone: the list holds it.
       assert html =~ ~s(<div class="tape hatch" aria-hidden="true"></div>)
 
       assert text =~
-               "Hidden by design Shielded senders, amounts and memos never leave the pool. Nothing here is estimated. " <>
-                 "Sender(s) Hidden by design Notes spent Hidden by design Memo Hidden by design " <>
+               "What stays hidden Hidden by design Nothing here is estimated. " <>
+                 "Notes spent Hidden by design Memo Hidden by design " <>
                  "Amounts inside the pool Hidden by design"
 
+      refute text =~ "Public on chain"
+      refute text =~ "Sender(s)"
+
+      # No key line: the kind stamp's tooltip and the list say what it said.
       assert text =~
-               "Deshielding: shielded in → public out Hidden by design derived computed by this explorer " <>
-                 "What this means From here on the 70 ZEC is public"
+               "Amounts inside the pool Hidden by design " <>
+                 "What this means From here on this value is public: anyone can follow the receiving " <>
+                 "address and everything it does next."
 
+      refute html =~ "key-line"
+
+      # The technical details, last: in-page tabs, Times in, the block hash,
+      # size, version, expiry, the fee's formula, Advanced, Reproduce. Phones
+      # show the rail's time under the status.
       assert text =~
-               "Fee derived 0.00170000 ZEC 170,000 zats Transparent inputs − transparent outputs + the pools' " <>
-                 "value balances. Since NU7, 40% goes to the miner and 60% is removed from supply (ZIP 235)."
+               "Technical Transaction details Inputs & outputs Reproduce Raw Times in Local UTC Unix " <>
+                 "Block hash i The id of the block that holds this transaction. " <>
+                 "0000 0000 0072 86b7 d9e4 080b 8f21 ff65 7158 d973 e2b8 f20d 3622 1d1e 7c64 8a3b Size i"
 
-      # The flow: the board's heading and its drawing, the table and the definitions.
-      assert text =~
-               "Flow 70 ZEC came out of Ironwood; the inside stays sealed " <>
-                 "getrawtransaction · vout + Ironwood valueBalance · widths to scale"
-
-      assert html =~ ~s(d="M752 126C848 126 848 126 944 126V174C848 174 848 174 752 174Z")
-      assert html =~ ~s(<path class="fl-fee" d="M752 222C848 222 848 238 944 238">)
-      assert html =~ "169 actions · amounts hidden"
-      assert html =~ "→ 40% miner · 60% removed"
-      assert text =~ "Show as table"
-      assert text =~ "Ironwood pool, net valueBalance In 70.00170000"
-      assert text =~ "Data & definitions"
-      refute html =~ ".csv"
-
-      # The details: in-page tabs, the Overview with its toggletips, Advanced, Reproduce.
-      assert text =~ "Overview Inputs & outputs 0 → 1 Pools 1 Reproduce Raw"
-      assert html =~ ~s(<a class="on" href="#overview">Overview</a>)
+      assert html =~ ~s(<input class="sr" type="radio" name="time-in" value="utc" checked>)
+      refute html =~ ~s(<div class="ph-only">)
 
       assert text =~
-               "Confirmations i 100 confirmations make a transaction Final here: zebra can roll back at most 99 blocks. " <>
-                 "Confirmed 66 of 100 Final in 34 blocks (≈ 14 min at 25 s per block)"
+               "Version i The transaction format decides which pools' parts it can carry. 6 Expiry height i"
 
       assert text =~
-               "Time i Block time as the miner set it in the block header. Mon, Dec 14, 2026 · 02:11:33 UTC"
+               "it never expires. #3,674,574 How the fee is computed Transparent inputs − transparent outputs " <>
+                 "+ the pools' value balances. Since NU7, 40% goes to the miner and 60% is removed from supply " <>
+                 "(ZIP 235). Advanced"
 
-      assert text =~
-               "Version i The transaction format decides which pools' parts it can carry. 6 the shielded part sits in the Ironwood bundle (NU6.3)"
-
-      assert text =~ "Expiry height i Expiry height past it"
-      assert text =~ "#3,674,574 after this height an unmined copy is dropped"
-      assert text =~ "Ironwood Active since NU6.3"
       assert html =~ ~s(<details class="adv" data-advanced>)
       # The trimmed fixture keeps no proofs or signatures, so Advanced names none.
-      assert html =~ ~s(Advanced<span class="z">versiongroupid · expiryheight</span>)
+      assert html =~ ~s(Advanced<span class="z">versiongroupid · locktime</span>)
 
       assert html =~ ~s(<span class="s">"#{@dfed}"</span>)
       assert html =~ ~s(<a class="s" href="/transactions/#{@dfed}/raw">)
@@ -742,6 +863,85 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert part(html, "tabbar band") =~ ~r{href="#top".*href="#flow".*href="#raw"}s
       refute html =~ "data-age"
       refute html =~ "SAMPLE"
+
+      # Each fact once (rule 10). Some are drawn twice for two widths, never
+      # both shown: the stepper's value and its phone label. The block is also the breadcrumb, which is
+      # navigation; the folded drawing is the list's other view.
+      body = main_text(html)
+
+      for {fact, n} <- [
+            {"66 of 100", 2},
+            {"≈ 14 min", 2},
+            {"#3,674,554", 1},
+            {"#3,674,455", 3},
+            # the fee, and inside 70.00170000
+            {"0.00170000", 2},
+            {"70.00170000", 1},
+            {"70.00000000", 1},
+            {"536,254", 1},
+            {"#3,674,574", 1},
+            {"Hidden by design", 4}
+          ],
+          do: assert(count(body, fact) == n, "#{fact} appears #{count(body, fact)} times")
+
+      for repeat <- [
+            "Confirmed",
+            "below the tip",
+            "more to Final",
+            "in 34 blocks",
+            "zats",
+            "40% miner",
+            "amounts hidden",
+            "widths to scale",
+            "Net public valueBalance",
+            "net valueBalance",
+            "Pools touched",
+            "bundle",
+            "never leave the pool",
+            "as the miner set it Mon",
+            "unmined copy is dropped",
+            "Source:",
+            "Fee =",
+            "came out of Ironwood",
+            "left the Ironwood pool"
+          ],
+          do: refute(body =~ repeat, "the page repeats #{repeat}")
+
+      # No Overview or Pools tab: the rail and the list hold them.
+      refute html =~ ~s(href="#overview")
+      refute html =~ ~s(href="#pools")
+
+      refute html =~ ~s(<span class="tag plain num">)
+    end
+
+    test "answers first: the txid, the status, then inputs and outputs; technical detail last",
+         %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([tx(@dfed) |> Map.put("confirmations", 66)])
+      {_conn, html} = tx_page(conn, @dfed, 200)
+      at = &(:binary.match(html, &1) |> elem(0))
+
+      # spec rule 11, in the HTML (phones keep the same order)
+      order = [
+        ~s(id="tx-h1"),
+        ~s(class="mono hash"),
+        ~s(class="tx-steps"),
+        ~s(id="flow-h"),
+        ~s(id="io-from"),
+        ~s(id="io-to"),
+        ~s(id="fee-h"),
+        ~s(<details class="io-dia">),
+        ~s(class="tx-ph"),
+        ~s(id="det-h"),
+        ~s(id="tt-size"),
+        ~s(id="tt-version"),
+        ~s(<details class="adv"),
+        ~s(id="reproduce")
+      ]
+
+      assert Enum.map(order, at) == Enum.sort(Enum.map(order, at))
+      # The rail beside the head keeps the time only.
+      assert part(html, "tx-facts") |> String.split("</aside>") |> hd() =~ "Mined"
+      refute part(html, "tx-facts") |> String.split("</aside>") |> hd() =~ "Size"
     end
 
     test "final: the gold Final stamp and UTC only, cached for a day", %{conn: conn} do
@@ -750,15 +950,19 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
       text = tx_text(html)
-      assert text =~ "Deshielding Final v6 536,254 B"
+      assert text =~ "Transaction Deshielding Transaction Transaction id"
 
+      # The Final step's stamp is the status, once.
       assert text =~
-               "Mined in #3,674,455 Dec 14, 2026, 02:11:33 UTC Mined #3,674,455 " <>
-                 "Confirming Past the reorg window zebra can roll back at most 99 blocks Past the reorg window " <>
+               "Mined in #3,674,455 Mined #3,674,455 " <>
+                 "Confirming Done Confirming: Done " <>
                  "Final Final since the tip reached #3,674,554 Final " <>
-                 "Final = 100 confirmations: zebra can roll back at most 99 blocks."
+                 "Final after 100 confirmations: until then the network can still replace its block."
 
-      assert html =~ ~s(<span class="stamp stamp-final">)
+      # The stepper's stamp, and the phone's status line (never both shown).
+      assert count(html, ~s(<span class="stamp stamp-final">)) == 2
+      assert html =~ ~s(<p class="tx-line"><span class="stamp stamp-final">)
+      assert count(main_text(html), "Dec 14, 2026") == 1
       refute html =~ ~s(role="meter")
 
       # Nothing that changes while it is cached for a day.
@@ -780,9 +984,19 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=5"]
       text = tx_text(html)
-      assert text =~ "Mempool Transaction Deshielding Pending · expires #3,674,574 v6"
-      assert text =~ "Block Not mined yet Size 536,254 B Version 6"
-      assert text =~ "Mined Pending · expires at #3,674,574 in this node's mempool"
+      assert text =~ "Mempool Transaction Deshielding Transaction"
+      # No time, so no rail: the expiry is in the technical details.
+      refute html =~ ~s(class="tx-facts")
+      assert text =~ "it never expires. #3,674,574 How the fee is computed"
+
+      assert text =~
+               "Mined Pending in this node's mempool Mined Confirming Once it is mined Confirming Final Final"
+
+      assert html =~ ~s(<p class="tx-line"><span class="stamp stamp-pending">)
+
+      assert count(main_text(html), "#3,674,574") == 1
+      refute text =~ "Not mined yet"
+      refute text =~ "At 100 confirmations"
       refute html =~ "<time"
       refute html =~ "Times in"
       refute html =~ ~s(role="meter")
@@ -794,7 +1008,14 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
       assert html =~ ~s(<span class="stamp stamp-warn">Replaced by reorg</span>)
-      assert tx_text(html) =~ "Block Not in the best chain"
+      assert count(main_text(html), "Replaced by reorg") == 2
+
+      assert tx_text(html) =~
+               "Mined Replaced by reorg Mined Confirming Confirming Final Final " <>
+                 "The block that held this transaction was replaced by another one. It may be mined " <>
+                 "again, or be back in the mempool; until then it is not confirmed. Final after 100"
+
+      refute tx_text(html) =~ "best chain"
       refute html =~ ~s(href="/blocks/)
       refute html =~ "40% miner"
     end
@@ -802,29 +1023,85 @@ defmodule ZcashExplorerWeb.PagesTest do
     test "a coinbase pays no fee, hides nothing, and its flow starts at the new coins", %{
       conn: conn
     } do
-      # The node has no getblocksubsidy here, so the lead gives the total only.
+      # The node has no getblocksubsidy here, so no output is named.
       ZcashExplorerWeb.StubNode.serve([tx(@coinbase) |> Map.put("confirmations", 19)])
       {_conn, html} = tx_page(conn, @coinbase, 200)
       text = tx_text(html)
 
-      assert text =~ "Coinbase: 0.45882094 ZEC paid out at #3,674,502."
+      refute text =~ "paid out at"
       # 81 blocks to go at 25 s: 33.75 min, to the nearest minute
-      assert text =~ "19 of 100 confirmations · final in ≈ 34 min at 25 s per block"
-      # the miner's own words, as the block page will show them
-      assert text =~
-               "Coinbase text self-declared 🌸 Mined by milledgeville " <>
-                 "whoever mines a block may write anything here; nothing checks it"
+      assert text =~ "Final in ≈ 34 min at 25 s per block"
+      # the miner's own words, once, tagged, in the technical details
+      assert text =~ "Coinbase text self-declared 🌸 Mined by milledgeville Advanced"
+      assert count(main_text(html), "Mined by milledgeville") == 1
+      refute text =~ "nothing checks it"
 
-      assert text =~ "Amount 0.45882094 ZEC Fee derived No fee"
-      assert text =~ "Fee derived No fee A coinbase collects the block's fees; it pays none."
+      # From the new coins to each output; no output named without the reward.
+      assert text =~
+               "Flow Inputs and outputs From ZEC New coins and fees 0.45882094 " <>
+                 "To ZEC t1PEp2GJLSdhDfCKqc2J211WKDUS1NfoQNy 0.41715428 " <>
+                 "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG 0.04166666 " <>
+                 "Fee derived No fee " <>
+                 "Show as diagram getrawtransaction · vout"
+
       refute text =~ "Hidden by design"
       refute html =~ ~s(class="tape)
-      assert text =~ "Flow 0.45882094 ZEC paid out to 2 outputs"
+      # The list says what a coinbase is: no "What this means", no panel.
+      refute html =~ ~s(class="tx-ph")
+      # Without the block's reward, no reward row.
+      refute text =~ "Block reward"
+      # no fee, so no fee formula
+      refute text =~ "How the fee is computed"
       assert html =~ ~s(<text class="fl-h" x="0" y="16">New coins</text>)
       assert html =~ "Coinbase · new coins and fees"
-      assert text =~ "Pools touched i"
-      assert text =~ "None transparent only"
-      assert html =~ ~s(Advanced<span class="z">versiongroupid · expiryheight</span>)
+      assert html =~ ">vout 1</text>"
+      refute text =~ "Pools touched"
+      assert html =~ ~s(Advanced<span class="z">versiongroupid · locktime</span>)
+    end
+
+    test "a coinbase's drawing names whom each output pays, in place of the lead", %{
+      conn: conn
+    } do
+      serve_block(block(19))
+      {_conn, html} = tx_page(conn, @coinbase, 200)
+
+      assert html =~ ~s(<text class="fl-m fl-r" x="1260" y="89">Miner</text>)
+      assert html =~ ~s(<text class="fl-m fl-r" x="1260" y="181">Zcash Community Grants</text>)
+      # The phone's boxes take the width (no fee line), so the name fits beside the address.
+      assert html =~ ~s(<text class="fl-m fl-r" x="342" y="364">Zcash Community Grants</text>)
+      refute html =~ ">vout 0</text>"
+      assert html =~ "Out: Miner, t1PEp2G"
+      assert html =~ "; Zcash Community Grants, t1MkHnk"
+      refute tx_text(html) =~ "to the miner"
+
+      # What its outputs do not show, once, in the technical details.
+      text = tx_text(html)
+
+      assert text =~
+               "Block reward The miner's output includes 0.00048760 ZEC of fees. " <>
+                 "0.06249999 ZEC went to the Lockbox. 0.00073140 ZEC of the 0.00121900 ZEC " <>
+                 "in fees was removed from supply. The block's reward"
+
+      assert html =~ ~s(<a href="/blocks/3674502#reward-h">The block's reward</a>)
+
+      for fact <- ["0.00048760", "0.06249999", "0.00073140", "0.00121900"],
+          do: assert(count(main_text(html), fact) == 1, "#{fact} is not on the page once")
+    end
+
+    test "fully shielded: the pool's amount on both sides is sealed; the fee is the Fee card's",
+         %{
+           conn: conn
+         } do
+      fully = "b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e"
+      ZcashExplorerWeb.StubNode.serve([tx(fully) |> Map.put("confirmations", 19)])
+      {_conn, html} = tx_page(conn, fully, 200)
+
+      assert tx_text(html) =~
+               "From ZEC Ironwood Sender hidden by design Hidden by design " <>
+                 "To ZEC Ironwood Recipient hidden by design Hidden by design " <>
+                 "Fee derived 0.00010000 ZEC"
+
+      assert count(main_text(html), "0.00010000") == 1
     end
 
     test "transparent: inputs resolved through their funding transactions", %{conn: conn} do
@@ -837,14 +1114,42 @@ defmodule ZcashExplorerWeb.PagesTest do
       {_conn, html} = tx_page(conn, @transparent, 200)
       text = tx_text(html)
 
-      assert text =~ "Amount 0.03034541 ZEC Fee derived 0.00020700 ZEC"
-      assert text =~ "No expiry"
+      # Every input and output, each linking to its address.
+      assert text =~
+               "From ZEC t1UdNSmCCR9vyVv8mioTsiGTVYj86QD67WH 0.03055241 " <>
+                 "To ZEC t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F 0.03034541 Fee"
+
+      assert text =~ "it never expires. No expiry"
       refute text =~ "Hidden by design"
-      assert text =~ "Flow 0.03034541 ZEC moved in the open, from 1 input to 1 output"
-      assert html =~ "everything here is public"
-      # Every input and output in the table, each linking to its address.
-      assert html =~ ~s(<a class="mono" href="/address/t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F">)
-      assert text =~ "Node Side Amount (ZEC)"
+
+      assert text =~
+               "What this means Anyone can follow these addresses and everything they do next."
+
+      assert html =~ ">Transaction</text>"
+      refute html =~ "everything here is public"
+
+      assert html =~
+               ~s(<a class="mono" href="/address/t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F">)
+
+      refute text =~ "Node Side Amount"
+    end
+
+    test "a long side lists five rows, the rest folded under Show n more", %{conn: conn} do
+      base = tx(@transparent)
+      out = hd(base["vout"])
+      outs = for n <- 0..6, do: Map.put(out, "n", n)
+      ZcashExplorerWeb.StubNode.serve([Map.put(base, "vout", outs)])
+      {_conn, html} = tx_page(conn, @transparent, 200)
+
+      [_, to_side] = String.split(html, ~s(id="io-to"), parts: 2)
+      [shown, rest] = String.split(to_side, ~s(<details class="io-rest">), parts: 2)
+      assert count(shown, ~s(href="/address/t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F")) == 5
+      assert tx_text(rest) =~ ~r/^\s*Show 2 more/
+
+      assert count(
+               rest |> String.split("</details>") |> hd(),
+               ~s(href="/address/t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F")
+             ) == 2
     end
 
     test "Sapling parts with a zero value balance (the old labels' 500) render", %{conn: conn} do
@@ -860,10 +1165,19 @@ defmodule ZcashExplorerWeb.PagesTest do
       {_conn, html} = tx_page(conn, @transparent, 200)
       text = tx_text(html)
 
-      assert text =~ "Mixed: 1 transparent input and 1 output plus a shielded part in Sapling."
-      assert text =~ "Fee derived Not available Pool Sapling net valueBalance 0.00000000 ZEC"
-      assert html =~ "1 spend and 1 output · amounts hidden"
-      assert html =~ "Net public valueBalance: no change"
+      assert html =~
+               ~s(<meta name="description" content="Mixed: 1 transparent input and 1 output plus a shielded part in Sapling.")
+
+      # The pool, with no net change, on the From side beside the inputs: its
+      # amount sealed, never 0. (the input's funding transaction is not
+      # served: its value is not known)
+      assert text =~
+               "From ZEC Sapling Sender hidden by design Hidden by design Not available Not available " <>
+                 "To ZEC t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F 0.03034541 Fee derived Not available"
+
+      assert html =~ ">1 spend and 1 output</text>"
+      # Nothing left for What this means to say about a mixed transaction.
+      refute text =~ "What this means"
     end
 
     test "not found: Pages2's frame inside the shell, with the id and a way back, never cached",
@@ -879,9 +1193,9 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ "<title>Transaction not found · Zcash Explorer</title>"
 
       assert text(html) =~
-               "Transaction · error 404 Transaction not found Searched for dfed 0591 caed ec1e 2b19 0555 b0d1 781e " <>
+               "Transaction · error 404 Not found Searched for dfed 0591 caed ec1e 2b19 0555 b0d1 781e " <>
                  "b386 bbcd 0584 4916 5cbd 48c8 c49f 1973 " <>
-                 "No transaction with this id is in the chain or in this node’s mempool."
+                 "Looked in the best chain and in this node’s mempool."
 
       assert html =~
                ~s(<form class="nf-search" role="search" aria-label="Search again" action="/search">)
@@ -916,6 +1230,35 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert conn.resp_body =~ "No such mempool or main chain transaction"
     end
 
+    test "the raw route sends only a txid's shape to the node", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/transactions/xyz/raw")
+
+      assert conn.status == 404
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      refute conn.resp_body =~ "xyz"
+      refute_received {:rpc, "getrawtransaction", _params}
+    end
+
+    test "zebra 8.0's not-found wording is a 404 too, on the page and the raw route", %{
+      conn: conn
+    } do
+      ZcashExplorerWeb.StubNode.serve(
+        [],
+        [],
+        nil,
+        "Transaction not found in mempool or best chain"
+      )
+
+      {conn, html} = tx_page(conn, @dfed, 404)
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert html =~ "<title>Transaction not found · Zcash Explorer</title>"
+
+      conn = get(build_conn(), "/transactions/#{@dfed}/raw")
+      assert conn.status == 404
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
     test "a final page whose inputs the node could not resolve is not kept for a day", %{
       conn: conn
     } do
@@ -943,9 +1286,9 @@ defmodule ZcashExplorerWeb.PagesTest do
       {_conn, html} = tx_page(conn, @dfed, 200)
       text = tx_text(html)
 
-      assert text =~ "Deshielding: 70.00000000 TAZ left the Ironwood pool"
-      assert text =~ "From here on the 70 TAZ is public"
-      assert text =~ "Flow 70 TAZ came out of Ironwood"
+      assert text =~
+               "From TAZ Ironwood Sender hidden by design 70.00170000 To TAZ"
+
       assert html =~ ~s(<meta name="description" content="Deshielding: 70.00000000 TAZ left)
       refute text =~ "ZEC"
       refute text =~ "ZIP 235"
@@ -965,12 +1308,13 @@ defmodule ZcashExplorerWeb.PagesTest do
         kind = ZcashExplorer.Transactions.Kind.of(tx)
 
         assert text =~ ZcashExplorer.Transactions.Kind.label(kind), tx["txid"]
+        assert text =~ "Flow Inputs and outputs", tx["txid"]
 
-        assert text =~
-                 ZcashExplorer.Transactions.Summary.flow_title(tx)
-                 |> String.replace("\u00A0", " ")
+        if m = ZcashExplorer.Transactions.Summary.meaning(tx),
+          do: assert(text =~ "What this means " <> m, tx["txid"]),
+          else: refute(text =~ "What this means", tx["txid"])
 
-        assert html =~ ~s(<p class="standfirst tx-lead">)
+        refute html =~ "tx-lead"
       end
     end
 
@@ -1038,6 +1382,30 @@ defmodule ZcashExplorerWeb.PagesTest do
     {conn, html_response(conn, status)}
   end
 
+  # The page's own text, without the shell (the strip states the target too).
+  defp main_text(html) do
+    [_, main] = String.split(html, "<main", parts: 2)
+    [main, _] = String.split(main, "</main>", parts: 2)
+    tx_text("<main" <> main)
+  end
+
+  defp count(text, fact), do: length(String.split(text, fact)) - 1
+
+  test "a transaction's kind stamp carries what the kind reveals; the stepper explains itself",
+       %{conn: conn} do
+    ZcashExplorerWeb.StubNode.serve([tx(@dfed) |> Map.put("confirmations", 66)])
+    {_conn, html} = tx_page(conn, @dfed, 200)
+
+    assert html =~
+             ~s(<div class="stamps"><span class="tt mt" tabindex="0" aria-describedby="kt-kind"><span class="stamp">)
+
+    assert html =~
+             ~s(id="kt-kind" role="tooltip" aria-hidden="true"><b>Reveals</b> <span class="l">the amount and the public recipient; not the sender.</span>)
+
+    # The kind stamp and the Fee card's DERIVED.
+    assert count(html, ~s(class="tt mt")) == 2
+  end
+
   describe "GET /blocks/:hash" do
     test "confirming: the v2 Block board, cached for 15s", %{conn: conn} do
       serve_block(block(19))
@@ -1053,87 +1421,110 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert_received {:rpc, "getblock", [@block_hash, 2]}
       text = tx_text(html)
 
-      # The head: status, H1, the lead, the hash with copy, the time, the neighbours.
+      # The head: the status, H1, the time, the neighbours. No lead; the hash
+      # is in the header section, last.
       assert text =~
-               "Confirmed 19 of 100 final in 81 blocks (≈ 34 min at 25 s per block) Block #3,674,502 " <>
-                 "Mined 58 s after #3,674,501, more than twice the target. 4 of its 10 transactions touched " <>
-                 "a shielded pool, and the block is still inside zebra's 99-block reorg window. " <>
-                 "Block hash 0000 0000 0023 191e 34cd a8a1 889f 5d45 9b56 b48f 66af fa82 a071 52e7 3b25 dd32"
+               "Confirmed 19 of 100 Block #3,674,502 Dec 14, 2026, 02:30:28 UTC " <>
+                 "Previous block #3,674,501 (2 tx) Next block #3,674,503 (2 tx)"
+
+      # The rail: when it becomes final, said once. The table numbers the
+      # transactions, so the rail has no count.
+      assert text =~
+               "Finality Final when the tip reaches #3,674,601, ≈ 34 min at 25 s per block. " <>
+                 "What's inside"
+
+      # The header, last: the hash with copy, the difficulty.
+      assert text =~
+               "Header Hash and difficulty " <>
+                 "Block hash 0000 0000 0023 191e 34cd a8a1 889f 5d45 9b56 b48f 66af fa82 a071 52e7 3b25 dd32 " <>
+                 "Difficulty 113,717,857.08"
 
       assert html =~ ~s(data-copy="#{@block_hash}")
 
-      assert text =~
-               "Dec 14, 2026, 02:30:28 UTC · mined 58 s after #3,674,501 (target 25 s) " <>
-                 "Previous block #3,674,501 (2 tx) Next block #3,674,503 (2 tx)"
-
-      # The rail: the 100-tick rail, then the facts.
-      assert html =~
-               ~s(aria-valuenow="19" aria-valuetext="19 of 100 confirmations, final in 81 blocks" style="--n:19")
-
-      assert text =~
-               "Final when the tip reaches #3,674,601, ≈ 34 min at 25 s per block. " <>
-                 "Confirmations 19 of 100 Transactions 10 Size 39,215 B Difficulty 113,717,857.08"
-
       # Reward: the figure row, the split, the fees on their own scale, the check.
       assert text =~
-               "80% of the new coins went to the miner getblocksubsidy(3674502) · fees from getblock 3674502 1 · exact " <>
+               "The block reward getblocksubsidy(3674502) · fees from getblock 3674502 1 · exact " <>
                  "0.41666668 Miner + 0.04166666 Zcash Community Grants + 0.06249999 Lockbox = 0.52083333 ZEC Block subsidy " <>
-                 "Subsidy split Shares fixed by ZIP 1015 80% Paid in the coinbase, plus 40% of fees 8% t1MkHnk… 12% Not circulating"
+                 "Subsidy split Shares fixed by ZIP 1015 80% 8% t1MkHnk… 12% Not circulating"
 
       assert text =~
                "Plus fees · own scale 0.00121900 ZEC Split by ZIP 235, since NU7 (#3,543,405) " <>
-                 "40% · Miner 0.00048760 Added to the miner's coinbase output " <>
-                 "60% · Removed from supply 0.00073140 Network Sustainability Mechanism: taken out of circulation"
+                 "40% · Miner 0.00048760 60% · Removed from supply 0.00073140 Network Sustainability Mechanism"
 
+      # The check names its parts: the figures above give their amounts.
       assert text =~
-               "The coinbase adds up derived Coinbase 2ec6 a6f3 … 8789 pays outputs 0.45882094 = 0.41666668 subsidy " <>
-                 "+ 0.00048760 miner's share of fees + 0.04166666 ZCG. The lockbox's 0.06249999 is not an output."
+               "The coinbase adds up derived The coinbase pays outputs 0.45882094: " <>
+                 "the miner's subsidy and share of fees, plus the share of ZCG. The lockbox's share is not an output."
 
-      # What's inside: the chips, the bracket and BlockFinal2's tiles.
+      # What's inside: the chips, the Transactions table, then the bracket
+      # and BlockFinal2's tiles under their own heading.
       assert text =~
-               "Half the transactions were fully transparent getblock 3674502 2 · all 10 transactions · exact " <>
-                 "Highlight transactions by kind or by pool touched All 10 Coinbase 1 Fully shielded 1 Pool migration 1 " <>
-                 "Shielding 1 Deshielding 1 Transparent 5 Pool touched Ironwood 3 Sapling 1 Orchard 1 Touched a shielded pool"
+               "What's inside Transactions " <>
+                 "Highlight transactions by kind or by pool touched All Coinbase 1 Fully shielded 1 Pool migration 1 " <>
+                 "Shielding 1 Deshielding 1 Transparent 5 Pool touched Ironwood 3 Sapling 1 Orchard 1 Tx Kind"
+
+      assert text =~ "Fee 0.00003000 9,313 B Transactions by kind Touched a shielded pool"
 
       assert html =~ ~s(<input class="sr" type="radio" name="f" id="f-all" checked>)
       assert html =~ ~s(style="--l:13.46")
       assert length(String.split(html, ~s(<a class="tile ))) == 11
 
+      # A tile is its glyph and number, and links to its row: the table holds the rest.
       assert html =~
-               ~s(href="/transactions/b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e" data-p="ironwood" style="--x:13.46;--y:0.00;--w:21.80;--h:100.00")
+               ~s(href="#tx-8" data-k="fully" data-p="ironwood" style="--x:13.46;--y:0.00;--w:21.80;--h:100.00" aria-label="Tx 8, fully shielded")
 
-      assert html =~ ~s(data-p="ironwood orchard")
-
-      assert html =~
-               ~s(aria-label="Tx 3 of 10, deshielding, 2,763 B, fee 0.00015 ZEC, touched Sapling")
-
-      assert html =~
-               ~s(aria-label="Tx 9 of 10, pool migration, 15,150 B, fee 0.00015 ZEC, touched Ironwood and Orchard")
+      assert html =~ ~s(data-k="migration" data-p="ironwood orchard")
+      refute html =~ ~s(<span class="card")
+      refute text =~ ~r/Tx \d+ of/
 
       assert text =~
-               "Deshielding · Tx 3 3fa1 9881 … 80c9 2,763 B size 0.00015000 ZEC fee Sapling pool touched"
+               "Area is size in bytes (943 B minimum). Those under the bracket carry 36,392 B."
 
-      refute text =~ "logical"
-
+      # The Transactions table, always open: every transaction with its summary and exact fee.
       assert text =~
-               "Area is size in bytes (943 B minimum). The 4 that touched a shielded pool carry 36,392 of 37,727 B."
+               "Tx Kind Txid Summary Fee (ZEC) Size " <>
+                 "1 Coinbase 2ec6 a6f3 … 8789 Pays the block reward No fee 174 B " <>
+                 "2 Transparent 709c dd3a … a95d 1 input → 1 output, 0.03034541 ZEC . Fee 0.00020700 207 B"
 
-      # Show as table: every transaction with its exact fee; the block's total.
-      assert text =~ "2 709c dd3a … a95d Transparent 0.03034541 207 B 0.00020700"
-      assert text =~ "8 b8e9 e1f1 … 703e Fully shielded Hidden by design 9,166 B 0.00010000"
-      assert text =~ "Total 10 transactions 37,727 B 0.00121900"
-      assert text =~ "With its 1,487 B header and 1 B transaction count, the block is 39,215 B."
+      # What a kind reveals is its mark's tooltip, not a sentence per row.
+      assert text =~
+               "8 Fully shielded b8e9 e1f1 … 703e Value moved inside the Ironwood pool. " <>
+                 "Fee 0.00010000 9,166 B"
+
+      refute text =~ "Every address and amount is public."
+
+      assert html =~
+               ~s(<td><span class="tt mt" tabindex="0" aria-describedby="kt-k8"><span class="kd">)
+
+      # The source, under the answers: in Data & definitions.
+      assert text =~ "Data & definitions getblock 3674502 2 · exact A tile"
+      # The coinbase's txid is row 1's: the check does not repeat it.
+      assert count(
+               html,
+               ~s(href="/transactions/2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789")
+             ) == 1
+
+      assert html =~ ~s(<table class="t dense blk-t" aria-labelledby="inside-h">)
+      # On phones a row stacks without its header, so its fee says "Fee".
+      assert html =~ ~s(<td class="r num"><span class="ph-l">Fee </span>)
+
+      assert html =~ ~s(<tr id="tx-8" data-k="fully" data-p="ironwood">)
+
+      assert html =~
+               ~s(<a class="mono" href="/transactions/b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e")
+
+      refute text =~ "Show as table"
+      refute text =~ "Total"
 
       # The chart recipe's downloads, by hash like the page's own getblock 2.
       assert html =~ ~s(href="/blocks/#{@block_hash}/transactions.csv" download)
       assert html =~ ~s(href="/blocks/#{@block_hash}/map.svg" download)
-      assert text =~ "Show as table"
       assert text =~ "Download the transactions as CSV Download the map as SVG Data & definitions"
 
-      # This block moved: the four pools that changed, on one scale.
+      # This block moved, after the reward: the four pools that changed, on one scale given once.
       assert text =~
-               "This block moved Net change per pool (valueDelta, getblock 3674502 1) · one scale for all four " <>
-                 "Ironwood +32.80866050 ZEC"
+               "Pools This block moved Net change per pool (valueDelta, getblock 3674502 1) · " <>
+                 "one scale for all four, to ±32.8 ZEC Ironwood +32.80866050 ZEC out 0 in"
 
       assert text =~ "Transparent −28.99719512 ZEC"
       refute text =~ "Sprout +"
@@ -1141,17 +1532,95 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       # Capacity and coinbase.
       assert text =~
-               "The block used 1.96% of the 2 MB limit getblock 3674502 1 · exact Size 39,215 B of 2,000,000 B 1.96%"
+               "Size, interval and coinbase text getblock 3674502 1 · exact Size 39,215 B of 2,000,000 B 1.96%"
 
       assert text =~ "Transactions 37,727 B, header 1,487 B, transaction count 1 B."
-      assert text =~ "Interval 58 s after #3,674,501 target 25 s this block"
-      assert text =~ "#3,674,501 was mined at 02:29:30 UTC , this block at 02:30:28 UTC ."
+      assert text =~ "Interval 58 s after #3,674,501 this block 0 s target 25 s 60 s 90 s 120 s"
       # Read by its pushes, as the transaction page reads it.
       assert text =~ "// height push 03 86 11 38 = 3,674,502 🌸 Mined by milledgeville"
-      assert text =~ "Coinbase text self-declared"
+      assert text =~ "Coinbase text self-declared vin[0].coinbase"
+
+      # Each fact once (rule 10): the interval, the target, the confirmations,
+      # the final height, the size, the fees and the coinbase's outputs.
+      body = main_text(html)
+
+      for {fact, n} <- [
+            {"58 s", 1},
+            {"target 25 s", 1},
+            {"19 of 100", 1},
+            {"#3,674,601", 1},
+            {"39,215", 1},
+            {"0.00121900", 1},
+            {"0.45882094", 1},
+            {"0.41666668", 1},
+            {"0.06249999", 1},
+            {"Self-declared", 0}
+          ],
+          do: assert(count(body, fact) == n, "#{fact} appears #{count(body, fact)} times")
+
+      for repeat <- [
+            "final in",
+            "Confirmations",
+            "Mined 58 s",
+            "mined 58 s",
+            "touched a shielded pool",
+            "reorg window",
+            "went to the miner",
+            "Paid in the coinbase",
+            "Added to the miner",
+            "taken out of circulation",
+            "Nothing checks it",
+            "was mined at",
+            "of 37,727",
+            "2 MB limit"
+          ],
+          do: refute(body =~ repeat, "the page repeats #{repeat}")
 
       for absent <- ["SAMPLE", "sample", "24h", "mean", "median", "data-age", " ago"],
           do: refute(text =~ absent, "the page says #{absent}")
+    end
+
+    test "answers first: the status and the transactions, then the reward, the pools, the header",
+         %{conn: conn} do
+      serve_block(block(19))
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+      at = &(:binary.match(html, &1) |> elem(0))
+
+      # spec rule 11, in the HTML (phones keep the same order)
+      order = [
+        ~s(class="stamp stamp-confirmed"),
+        ~s(id="blk-h1"),
+        ~s(class="small num blk-time"),
+        ~s(id="inside-h"),
+        ~s(id="f-all"),
+        ~s(<tr id="tx-1"),
+        ~s(<tr id="tx-10"),
+        ~s(class="map-h"),
+        ~s(class="tiles"),
+        ~s(id="reward-h"),
+        ~s(id="moved-h"),
+        ~s(id="cap-h"),
+        ~s(id="hdr-h"),
+        ~s(aria-label="Copy block hash"),
+        ">Difficulty<"
+      ]
+
+      assert Enum.map(order, at) == Enum.sort(Enum.map(order, at))
+    end
+
+    test "the Key is on its marks: the confirming stamp and DERIVED", %{conn: conn} do
+      serve_block(block(19))
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+
+      assert html =~
+               ~s(<div class="stamps num"><span class="tt mt" tabindex="0" aria-describedby="kt-st"><span class="stamp stamp-confirmed">)
+
+      assert html =~
+               ~s(id="kt-st" role="tooltip" aria-hidden="true"><b>In a block,</b> <span class="l">but the network)
+
+      assert html =~ ~s(aria-describedby="kt-cb"><span class="tag tag-derived">derived</span>)
+      # the stamp, DERIVED, and each row's kind (its summary no longer says it)
+      assert count(html, ~s(class="tt mt")) == 12
     end
 
     test "final: the gold Final stamp and UTC only, cached for a day", %{conn: conn} do
@@ -1160,12 +1629,17 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
       text = tx_text(html)
-      assert text =~ "Final Block #3,674,502 Mined 58 s after #3,674,501"
+      assert text =~ "Final Block #3,674,502 Dec 14, 2026, 02:30:28 UTC"
 
+      # The head stamp says Final; the rail says only why.
       assert text =~
-               "Finality Final Past the reorg window Zebra never reorganizes more than 99 blocks deep"
+               "Finality Zebra never reorganizes more than 99 blocks deep, so this block can no longer be replaced. " <>
+                 "What's inside"
 
-      assert text =~ "Transactions 10 Size 39,215 B Difficulty 113,717,857.08"
+      assert count(html, ~s(class="stamp stamp-final")) == 1
+      # the rail says what Final means, so the stamp has no tooltip
+      assert html =~ ~s(<div class="stamps num"><span class="stamp stamp-final">)
+      refute text =~ "Past the reorg window"
       refute html =~ ~s(role="meter")
 
       # Nothing that changes while it is cached for a day.
@@ -1179,6 +1653,29 @@ defmodule ZcashExplorerWeb.PagesTest do
             "below the tip"
           ],
           do: refute(html =~ changing, "a final page says #{changing}")
+    end
+
+    test "a block of one transaction: its row, no chips and no map", %{conn: conn} do
+      serve_block(Map.put(block(19), "tx", [@coinbase]), txs: [tx(@coinbase)])
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+
+      assert html =~ ~s(<tr id="tx-1")
+      refute html =~ ~s(id="f-all")
+      refute html =~ ~s(class="map-h")
+      refute html =~ ~s(class="tile)
+      refute html =~ "map.svg"
+    end
+
+    test "fees the page could not work out are left blank, and said why once", %{conn: conn} do
+      # The funding transactions are not served: the transparent inputs' values are unknown.
+      serve_block(block(19), txs: for(id <- block_fixture("getblock_3674502")["tx"], do: tx(id)))
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+
+      refute html =~ "Not available</td>"
+
+      assert tx_text(html) =~
+               "A blank fee is not worked out here: the node did not give the value of every " <>
+                 "input it spends. Each transaction's page has its fee."
     end
 
     test "a final page the node could not complete is not kept for a day", %{conn: conn} do
@@ -1201,15 +1698,19 @@ defmodule ZcashExplorerWeb.PagesTest do
       refute_received {:rpc, "getblock", [_, 2]}
       text = tx_text(html)
 
-      assert text =~
-               "It holds 261 transactions, and the block is still inside zebra's 99-block reorg window."
-
       refute html =~ "transactions.csv"
 
+      # The numbered list has the count, the note says why only txids, then the source.
       assert text =~
-               "261 transactions, listed by txid getblock 3674502 1 · txids only above 250 transactions"
+               "What's inside Transactions 1 2ec6 a6f3 … 8789 coinbase 2 0000 0000 … 0001"
 
-      assert text =~ "1 2ec6 a6f3 … 8789 coinbase 2 0000 0000 … 0001"
+      refute text =~ "Transactions 261"
+      refute text =~ "261 transactions"
+
+      assert text =~
+               "A block of more than 250 transactions is listed by txid; each transaction's page " <>
+                 "gives its kind, size and fee. getblock 3674502 1 · exact"
+
       refute html =~ ~s(class="tile)
       refute text =~ "Show as table"
       # The reward and the coinbase text still come from its coinbase.
@@ -1224,12 +1725,20 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
 
       text = tx_text(html)
-      assert text =~ "Finality Replaced by reorg Not in the best chain Transactions 10"
+      # The head stamp says it; the rail has no finality, the banner only what follows.
+      assert text =~ "Replaced by reorg Block #3,674,502"
+
+      assert text =~
+               "Previous block #3,674,501 (2 tx) Next block #3,674,503 (2 tx) Its transactions"
+
+      assert count(main_text(html), "Replaced by reorg") == 1
+      refute text =~ "Finality"
+      refute html =~ "blk-rail"
 
       # The Block board's banner, under the head.
       assert text =~
-               "Replaced by reorg A reorg took this block off the best chain. Its transactions may be " <>
-                 "in the replacing block or back in the mempool. Go to the replacing block Reward"
+               "Its transactions may be in the replacing block or back in the mempool. " <>
+                 "Go to the replacing block What's inside"
 
       assert html =~ ~s(<a href="/blocks/3674502">Go to the replacing block)
     end
@@ -1263,9 +1772,11 @@ defmodule ZcashExplorerWeb.PagesTest do
       {_conn, html} = block_page(conn, @block_hash, 200)
       text = tx_text(html)
 
-      assert text =~ "Confirmed 19 of 100 final in 81 blocks Block #3,674,502"
+      assert text =~ "Confirmed 19 of 100 Block #3,674,502"
       assert text =~ "Final when the tip reaches #3,674,601. "
       refute text =~ "25 s"
+      # No target: the gauge's axis keeps its quarters.
+      assert text =~ "this block 0 s 30 s 60 s 90 s 120 s"
     end
 
     test "the gauge's name says before when the block is timestamped before its parent", %{
@@ -1355,12 +1866,42 @@ defmodule ZcashExplorerWeb.PagesTest do
     test "a block the node does not have is a 404", %{conn: conn} do
       ZcashExplorerWeb.StubNode.serve([])
       conn = get(conn, "/blocks/99999999")
-      assert html_response(conn, 404) =~ "This page does not exist."
+      assert html_response(conn, 404) =~ "<h1>Not found</h1>"
       assert get_resp_header(conn, "cache-control") == ["no-store"]
     end
 
     test "with the node down it is a 503, not a 404", %{conn: conn} do
       conn = get(conn, "/blocks/3674502")
+      assert html_response(conn, 503) =~ "This node did not answer."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "a height counted from the tip moves every block: sent, uncached, to the height", %{
+      conn: conn
+    } do
+      # The tip is #3,674,503, so zebra reads -2 as #3,674,502.
+      serve_block(block(120))
+      conn = get(conn, "/blocks/-2")
+      assert redirected_to(conn, 302) == "/blocks/3674502"
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert_received {:rpc, "getblockheader", ["-2"]}
+      refute_received {:rpc, "getblock", _params}
+
+      conn = get(build_conn(), "/blocks/-1/map.svg")
+      assert redirected_to(conn, 302) == "/blocks/3674503/map.svg"
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+
+      # "-" spelled %2D: the decoded height, never back to the same URL.
+      conn = get(build_conn(), "/blocks/%2D2/transactions.csv")
+      assert redirected_to(conn, 302) == "/blocks/3674502/transactions.csv"
+
+      conn = get(build_conn(), "/blocks/-99999999")
+      assert html_response(conn, 404) =~ "<h1>Not found</h1>"
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "a height counted from the tip with the node down is a 503", %{conn: conn} do
+      conn = get(conn, "/blocks/-150")
       assert html_response(conn, 503) =~ "This node did not answer."
       assert get_resp_header(conn, "cache-control") == ["no-store"]
     end

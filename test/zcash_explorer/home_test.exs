@@ -132,7 +132,6 @@ defmodule ZcashExplorer.HomeTest do
       assert Home.mix([board]) == %{
                blocks: 1,
                total: 4_266,
-               with_coinbase: 7_722,
                shielded: 2_097,
                share: "49.2%",
                kinds: [
@@ -148,7 +147,7 @@ defmodule ZcashExplorer.HomeTest do
 
     test "sums the window's blocks; a window of coinbases only has no share" do
       mix = Home.mix([slim_3674502(), %{"kinds" => %{coinbase: 1, transparent: 1}}])
-      assert %{blocks: 2, total: 10, with_coinbase: 12, shielded: 4, share: "40.0%"} = mix
+      assert %{blocks: 2, total: 10, shielded: 4, share: "40.0%"} = mix
 
       assert %{total: 0, share: nil} = Home.mix([%{"kinds" => %{coinbase: 1}}])
     end
@@ -169,16 +168,33 @@ defmodule ZcashExplorer.HomeTest do
   end
 
   describe "privacy/1" do
-    test "gives the shielded share of the supply and Ironwood's share of it" do
+    test "gives the shielded share of the supply" do
       assert %{
                supply: 1_709_444_599_826_601,
                shielded: 493_196_422_302_701,
                share: "28.85%",
-               ironwood_share: "89.6%",
                pools: [{"transparent", 1_207_984_858_905_016} | _]
              } = Home.privacy(@metrics)
 
       assert Home.privacy(%{}) == nil
+    end
+
+    test "leaves out a pool that is empty and not monitored, keeps one that holds value" do
+      # zebra 8.0.0 adds {"id": "fdldf", "chainValueZat": 0, "monitored": false}.
+      fdldf = %{"id" => "fdldf", "chainValue" => 0.0, "chainValueZat" => 0, "monitored" => false}
+      with_fdldf = Map.update!(@metrics, "valuePools", &(&1 ++ [fdldf]))
+
+      assert Home.privacy(with_fdldf) == Home.privacy(@metrics)
+      refute List.keymember?(Home.privacy(with_fdldf).pools, "fdldf", 0)
+
+      holding = %{fdldf | "chainValue" => 1.0, "chainValueZat" => 100_000_000}
+      pools = Home.privacy(Map.update!(@metrics, "valuePools", &(&1 ++ [holding]))).pools
+      assert List.last(pools) == {"fdldf", 100_000_000}
+
+      # a monitored pool is listed even when empty
+      monitored = %{fdldf | "monitored" => true}
+      pools = Home.privacy(Map.update!(@metrics, "valuePools", &(&1 ++ [monitored]))).pools
+      assert List.last(pools) == {"fdldf", 0}
     end
   end
 

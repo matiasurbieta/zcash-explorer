@@ -46,7 +46,7 @@ defmodule ZcashExplorerWeb.Flow do
   also has its `id`, an output its `n`. A pool is one row valued by its
   public net change, never by its notes: on the left when value left it (or
   it had no net change, and no value), on the right when value entered it.
-  Every row is listed, so the "Show as table" table can use them too.
+  Every row is listed, so the From → To list on the page can use them too.
   """
   def sides(tx, fee) do
     changes = for pool <- Kind.pools(tx), do: {pool, Kind.change(tx, pool)}
@@ -175,7 +175,7 @@ defmodule ZcashExplorerWeb.Flow do
         1 | for(v <- [sum_in, sum_out | Enum.map(fee ++ mid, & &1.value)], is_integer(v), do: v)
       ])
 
-    {inputs, y} = tall_column(inputs, if(inputs == [], do: 0, else: 24))
+    {inputs, y} = tall_column(inputs, if(inputs == [], do: 0, else: 24), @tall_box)
 
     strand_in =
       if inputs == [], do: [], else: [tall_strand(sum_in, peak, y, 40, hd(inputs).class)]
@@ -196,7 +196,9 @@ defmodule ZcashExplorerWeb.Flow do
         do: {[], mid_end},
         else: {[tall_strand(sum_out, peak, mid_end, 56, source)], mid_end + 56}
 
-    {outputs, y} = tall_column(outputs, y)
+    # Without a fee (a coinbase) no line runs down the right: the boxes take
+    # the width, so a payee's name fits beside the address.
+    {outputs, y} = tall_column(outputs, y, if(fee == [], do: @tall_w, else: @tall_box))
     fee = for n <- fee, do: Map.merge(n, %{x: 0, y: y + 30, w: @tall_w, h: 64})
     line = for n <- fee, do: %{x: 314, y0: mid_end, y1: n.y}
     notes = if fee == [], do: y + 30, else: hd(fee).y + 64 + 30
@@ -304,9 +306,9 @@ defmodule ZcashExplorerWeb.Flow do
     |> elem(0)
   end
 
-  defp tall_column(rows, y0) do
+  defp tall_column(rows, y0, w) do
     Enum.map_reduce(rows, y0, fn row, y ->
-      {Map.merge(row, %{x: 0, y: y, w: @tall_box, h: @tall_node}), y + @tall_node + @tall_gap}
+      {Map.merge(row, %{x: 0, y: y, w: w, h: @tall_node}), y + @tall_node + @tall_gap}
     end)
     |> then(fn {nodes, y} -> {nodes, if(nodes == [], do: y, else: y - @tall_gap)} end)
   end

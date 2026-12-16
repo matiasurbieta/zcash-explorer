@@ -10,9 +10,8 @@ defmodule ZcashExplorerWeb.TransactionView do
   # confirmations. Every "≈" counts NU7's 25 s target spacing.
   @final 100
   @spacing 25
-  # Addresses the Public panel names before "+N more"; the table lists all.
-  @listed 3
-
+  # Rows each side of the From → To list shows before the rest fold.
+  @io_shown 5
   # Legacy pages (raw mempool, address, payment disclosure) still print floats.
   def format_zec(value) when value == nil do
     ""
@@ -65,29 +64,6 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   def mined_height(_tx), do: nil
 
-  @doc "The expiry height a pending transaction is dropped after; nil when it has none."
-  def expiry(%{"expiryheight" => h}) when is_integer(h) and h > 0, do: h
-  def expiry(_tx), do: nil
-
-  @doc """
-  The transparent senders and recipients as `{label, addresses, more}`:
-  the first #{@listed} without repeats, and how many others there are. An
-  input whose address could not be resolved is nil.
-  """
-  def parties(tx) do
-    senders =
-      if Kind.of(tx) == :coinbase, do: [], else: for(i <- tx["vin"] || [], do: i["address"])
-
-    recipients = for out <- tx["vout"] || [], a = address(out), do: a
-
-    for {noun, list} <- [{"Sender", senders}, {"Recipient", recipients}],
-        list = Enum.uniq(list),
-        list != [],
-        do:
-          {if(length(list) == 1, do: noun, else: noun <> "s"), Enum.take(list, @listed),
-           length(list) - @listed}
-  end
-
   @doc "The public amount the lead names, or nil for a kind that has none."
   def amount(tx, kind) when kind in [:deshielding, :transparent],
     do: Enum.sum(for out <- tx["vout"] || [], do: out["valueZat"])
@@ -104,30 +80,32 @@ defmodule ZcashExplorerWeb.TransactionView do
   @doc """
   What the Hidden by design panel names, by kind (spec 4.3). A transparent
   transaction hides nothing, and neither does a coinbase: ZIP 213 lets anyone
-  read its shielded outputs. A shielding transaction's senders are its
-  transparent inputs; its recipient is what stays hidden.
+  read its shielded outputs. The From → To list marks a hidden sender or
+  recipient on its pool's row, so the panel names only the rest.
   """
   def hidden(kind) when kind in [:coinbase, :transparent], do: []
-  def hidden(:shielding), do: ["Recipient(s)" | hidden_rest()]
-  def hidden(_kind), do: ["Sender(s)" | hidden_rest()]
+  def hidden(_kind), do: ["Notes spent", "Memo", "Amounts inside the pool"]
 
-  defp hidden_rest, do: ["Notes spent", "Memo", "Amounts inside the pool"]
+  @doc """
+  The From → To list: `Flow.sides/2`'s rows without the fee (the Fee card
+  beside the list has it). When no value left the pools to a public output,
+  the To side lists each pool touched as `kind: :hidden`: the recipient and
+  amount stayed inside it. A pool on the From side is `:hidden` too when its
+  net change is nothing or, with nothing public out, only the fee: its
+  amount there would read as a sum sent.
+  """
+  def io(tx, {from, to}) do
+    to = Enum.reject(to, &(&1.kind == :fee))
 
-  @doc "The key row's reading of the kind glyph: what goes in, what comes out."
-  def glyph_key(:coinbase), do: "new coins in → public out"
-  def glyph_key(:fully), do: "shielded in → shielded out"
-  def glyph_key(:migration), do: "one pool in → another pool out"
-  def glyph_key(:shielding), do: "public in → shielded out"
-  def glyph_key(:deshielding), do: "shielded in → public out"
-  def glyph_key(:mixed), do: "public and shielded on both sides"
-  def glyph_key(:transparent), do: "public in → public out"
+    from =
+      for row <- from,
+          do: if(row.kind == :pool and (to == [] or is_nil(row.value)), do: hide(row), else: row)
 
-  @doc "A pool's status tag, as the Key gives it."
-  def pool_tag("ironwood"), do: "Active since NU6.3"
-  def pool_tag("sapling"), do: "Active"
-  def pool_tag("orchard"), do: "Spend-only since NU6.3"
-  def pool_tag("sprout"), do: "Frozen since NU7"
-  def pool_tag(_id), do: nil
+    hidden = for pool <- Kind.pools(tx), do: %{kind: :hidden, id: pool, value: nil}
+    {from, if(to == [], do: hidden, else: to)}
+  end
+
+  defp hide(row), do: %{row | kind: :hidden, value: nil}
 
   @doc ~S|A pool's parts in `tx`, counted: "169 actions", "2 spends and 2 outputs".|
   def parts(tx, "sprout"), do: count(tx["vjoinsplit"], "JoinSplit")
@@ -142,21 +120,23 @@ defmodule ZcashExplorerWeb.TransactionView do
     "#{Format.int(n)} #{noun}#{if n != 1, do: "s"}"
   end
 
-  @doc "Which bundle the shielded part sits in, and the upgrade that added it."
-  def bundle(tx) do
-    case Kind.pools(tx) do
-      [] -> nil
-      [pool] -> "the shielded part sits in the #{bundle_name(pool)}"
-      pools -> "the shielded parts sit in the " <> Enum.map_join(pools, " and ", &bundle_name/1)
+  @doc """
+  Whom a coinbase's transparent outputs pay, `%{vout n => name}`: a funding
+  stream's address is that stream's, any other output the miner's. Empty for
+  any other transaction, or without the block's reward.
+  """
+  def payees(%{"vout" => outs} = tx, %{rows: rows}) do
+    if Kind.of(tx) == :coinbase do
+      streams = for %{to: :stream, address: a, name: name} <- rows, into: %{}, do: {a, name}
+      for out <- outs, into: %{}, do: {out["n"], Map.get(streams, address(out), "Miner")}
+    else
+      %{}
     end
   end
 
-  defp bundle_name("ironwood"), do: "Ironwood bundle (NU6.3)"
-  defp bundle_name("orchard"), do: "Orchard bundle (NU5)"
-  defp bundle_name("sapling"), do: "Sapling spends and outputs (Sapling)"
-  defp bundle_name("sprout"), do: "Sprout JoinSplits"
+  def payees(_tx, _reward), do: %{}
 
-  @doc ~S|The flow's provenance: "getrawtransaction · vout + Ironwood valueBalance · widths to scale".|
+  @doc ~S|The flow's provenance: "getrawtransaction · vout + Ironwood valueBalance".|
   def flow_source(tx) do
     used =
       [
@@ -166,13 +146,13 @@ defmodule ZcashExplorerWeb.TransactionView do
       ]
       |> Enum.reject(&is_nil/1)
 
-    Enum.join(["getrawtransaction", Enum.join(used, " + "), "widths to scale"], " · ")
+    Enum.join(["getrawtransaction", Enum.join(used, " + ")], " · ")
   end
 
   @doc """
   Advanced's rows as `{field, :mono | :num | :hash, value}`, named as zebra's
-  JSON names them: the shielded parts by pool, the anchors, the proofs' size
-  and the binding signatures.
+  JSON names them: the anchors, the proofs' size and the binding signatures.
+  The expiry height and each pool's parts are shown elsewhere on the page.
   """
   def technical(tx) do
     bundles =
@@ -181,14 +161,6 @@ defmodule ZcashExplorerWeb.TransactionView do
           is_map(b),
           b["actions"] not in [nil, []],
           do: {pool, b}
-
-    parts = [
-      {"vjoinsplit", tx["vjoinsplit"]},
-      {"vShieldedSpend", tx["vShieldedSpend"]},
-      {"vShieldedOutput", tx["vShieldedOutput"]},
-      {"orchard.actions", get_in(tx, ["orchard", "actions"])},
-      {"ironwood.actions", get_in(tx, ["ironwood", "actions"])}
-    ]
 
     proofs =
       for %{"proof" => p} when is_binary(p) <-
@@ -208,14 +180,8 @@ defmodule ZcashExplorerWeb.TransactionView do
     Enum.concat([
       [
         {"versiongroupid", :mono, tx["versiongroupid"]},
-        {"locktime", :num, tx["locktime"] && Format.int(tx["locktime"])},
-        {"expiryheight", :num, tx["expiryheight"] && Format.int(tx["expiryheight"])}
+        {"locktime", :num, tx["locktime"] && Format.int(tx["locktime"])}
       ],
-      for(
-        {field, list} <- parts,
-        list not in [nil, []],
-        do: {field, :num, Format.int(length(list))}
-      ),
       for(
         {pool, %{"anchor" => a}} when is_binary(a) <- bundles,
         do: {pool <> ".anchor", :hash, a}
@@ -229,12 +195,12 @@ defmodule ZcashExplorerWeb.TransactionView do
     |> Enum.reject(&is_nil(elem(&1, 2)))
   end
 
-  @doc ~S|Advanced's summary line: "versiongroupid · expiryheight · proofs · binding signature".|
+  @doc ~S|Advanced's summary line: "versiongroupid · locktime · proofs · binding signature".|
   def advanced_summary(rows) do
     fields = Enum.map(rows, &elem(&1, 0))
 
     Enum.join(
-      ["versiongroupid", "expiryheight"] ++
+      ["versiongroupid", "locktime"] ++
         if("proofs" in fields, do: ["proofs"], else: []) ++
         if(Enum.any?(fields, &String.ends_with?(&1, "bindingSig")),
           do: ["binding signature"],
@@ -281,15 +247,14 @@ defmodule ZcashExplorerWeb.TransactionView do
         if(gt.from == [], do: "No transparent inputs."),
         if(gt.strands != [],
           do: "Strand width to scale: 48 px = #{Format.zec_short(gt.peak)} #{unit}."
-        ),
-        "No line joins an input to an output."
+        )
       ],
       &is_nil/1
     )
   end
 
-  @doc "The flow drawing's text alternative: what each column holds, in order."
-  def flow_label(tx, g, unit) do
+  @doc "The flow drawing's text alternative: what each column holds, in order, and whom a coinbase pays."
+  def flow_label(tx, g, unit, payees \\ %{}) do
     inputs =
       case g.from do
         [] -> "No transparent inputs."
@@ -309,11 +274,14 @@ defmodule ZcashExplorerWeb.TransactionView do
     outputs =
       case g.to do
         [] -> "No transparent outputs."
-        nodes -> "Out: " <> Enum.map_join(nodes, "; ", &spoken(&1, unit)) <> "."
+        nodes -> "Out: " <> Enum.map_join(nodes, "; ", &spoken(&1, unit, payees[&1[:n]])) <> "."
       end
 
     Enum.join(["Flow of this transaction.", inputs, middle, outputs], " ")
   end
+
+  defp spoken(n, unit, nil), do: spoken(n, unit)
+  defp spoken(n, unit, payee), do: "#{payee}, " <> spoken(n, unit)
 
   defp spoken(%{kind: :fee} = n, unit), do: "the fee, " <> amount_text(n.value, unit)
 
@@ -370,42 +338,14 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
 
-  # A transparent address links to its page; a script type or an input that
-  # could not be resolved does not. `short` cuts it in the middle.
+  # A transparent address links to its page, in full (a payer checks it
+  # whole), and wraps at its middle when it must; a script type or an input
+  # that could not be resolved does not link.
   defp party(assigns) do
-    assigns = Phoenix.LiveView.assign_new(assigns, :short, fn -> false end)
-
     ~H"""
-    <%= cond do %><% is_nil(@label) -> %>Not available<% SearchController.classify(@label) == :transparent -> %><a class="mono" href={"/address/#{@label}"} title={if @short, do: @label}><%= if @short, do: Format.short(@label), else: @label %></a><% true -> %><%= @label %><% end %>
+    <%= cond do %><% is_nil(@label) -> %>Not available<% SearchController.classify(@label) == :transparent -> %><% {a, b} = String.split_at(@label, div(String.length(@label) + 1, 2)) %><a class="mono" href={"/address/#{@label}"}><%= a %><wbr/><%= b %></a><% true -> %><%= @label %><% end %>
     """
   end
-
-  # A flow row's name in "Show as table".
-  defp row_name(%{row: %{kind: :pool}} = assigns) do
-    ~H"""
-    <span class="pool"><.sw id={@row.id} /><%= @row.label %>, net valueBalance</span>
-    """
-  end
-
-  defp row_name(%{row: %{kind: :coinbase}} = assigns) do
-    ~H"""
-    <span class="pool"><span class="sw coin" aria-hidden="true"></span>Coinbase: new coins and fees</span>
-    """
-  end
-
-  defp row_name(%{row: %{kind: :fee}} = assigns), do: ~H"Fee <.derived />"
-
-  defp row_name(%{row: %{n: n}} = assigns) when is_integer(n),
-    do: ~H|<.party label={@row.label} /> <span class="z">transparent output <%= @row.n %></span>|
-
-  defp row_name(assigns), do: ~H"<.party label={@row.label} />"
-
-  # A row's amount; a pool with no net change gave or took nothing.
-  defp row_zec(%{row: %{value: zat}} = assigns) when is_integer(zat),
-    do: ~H"<.zec zat={@row.value} />"
-
-  defp row_zec(%{row: %{kind: :pool}} = assigns), do: ~H"<.zec zat={0} />"
-  defp row_zec(assigns), do: ~H"Not available"
 
   # Amounts inside the SVGs: the trailing zeros and the unit muted.
   defp svg_zec(%{zat: zat} = assigns) when is_integer(zat) do
@@ -430,7 +370,6 @@ defmodule ZcashExplorerWeb.TransactionView do
     <text class="fl-b" x={@n.x + 20} y={@n.y + 24}>Fee</text>
     <rect class="fl-tagbox" x={@n.x + 54.5} y={@n.y + 11.5} width="68" height="17" rx="2"></rect>
     <text class="fl-tag" x={@n.x + 61} y={@n.y + 24}>derived</text>
-    <%= if @split do %><text class="fl-s" x={@n.x + 134} y={@n.y + 24}>→ 40% miner · 60% removed</text><% end %>
     <text class="fl-b num" x={@n.x + 20} y={@n.y + 50}><.svg_zec zat={@n.value} unit={@unit} /></text>
     """
   end
@@ -455,18 +394,17 @@ defmodule ZcashExplorerWeb.TransactionView do
     ~H"""
     <rect class="fl-node" x={@n.x + 0.75} y={@n.y + 0.75} width={@n.w - 1.5} height={@n.h - 1.5}></rect>
     <.svg_party n={@n} x={@n.x + 20} y={@n.y + 29} />
-    <%= if @n[:n] do %><text class="fl-m fl-r" x={@n.x + @n.w - 20} y={@n.y + 29}>vout <%= @n.n %></text><% end %>
+    <.node_tag n={@n} payee={@payee} x={@n.x + @n.w - 20} y={@n.y + 29} />
     <text class="fl-v num" x={@n.x + 20} y={@n.y + 57}><.svg_zec zat={@n.value} unit={@unit} /></text>
     """
   end
 
-  # The middle column: a hatched pool box with its label plate and its net
-  # value balance under it, or the transaction's own open box.
+  # The middle column: a hatched pool box with its label plate (the Public
+  # panel gives its net value balance), or the transaction's own open box.
   defp flow_mid(%{n: %{kind: :tx}} = assigns) do
     ~H"""
     <rect class="fl-txbox" x={@n.x + 0.75} y={@n.y + 0.75} width={@n.w - 1.5} height={@n.h - 1.5}></rect>
-    <text class="fl-b fl-c" x={@n.x + 160} y={@n.cy - 4}>Transaction</text>
-    <text class="fl-m fl-c" x={@n.x + 160} y={@n.cy + 16}>everything here is public</text>
+    <text class="fl-b fl-c" x={@n.x + 160} y={@n.cy + 5}>Transaction</text>
     """
   end
 
@@ -476,9 +414,7 @@ defmodule ZcashExplorerWeb.TransactionView do
     <rect class="fl-hatch" x={@n.x} y={@n.y} width={@n.w} height={@n.h}></rect>
     <rect class="fl-plate" x={@n.x + 40} y={@n.cy - 32} width="240" height="64"></rect>
     <text class="fl-b fl-c" x={@n.x + 160} y={@n.cy - 4}><%= String.capitalize(@n.id) %></text>
-    <text class="fl-m fl-c" x={@n.x + 160} y={@n.cy + 16}><%= parts(@tx, @n.id) %> · amounts hidden</text>
-    <text class="fl-m" x={@n.x} y={@n.y + @n.h + 26}><%= case @n do %><% %{value: nil} -> %>Net public valueBalance: no change<% %{dir: :out} -> %>Net public valueBalance, out of the pool<% %{dir: :in} -> %>Net public valueBalance, into the pool<% end %></text>
-    <%= if @n.value do %><text class="fl-b num" x={@n.x} y={@n.y + @n.h + 48}><.svg_zec zat={@n.value} unit={@unit} /></text><% end %>
+    <text class="fl-m fl-c" x={@n.x + 160} y={@n.cy + 16}><%= parts(@tx, @n.id) %></text>
     """
   end
 
@@ -495,10 +431,80 @@ defmodule ZcashExplorerWeb.TransactionView do
     ~H"""
     <rect class={if @n.kind == :more, do: "fl-more", else: "fl-node"} x={@n.x + 0.75} y={@n.y + 0.75} width={@n.w - 1.5} height={@n.h - 1.5}></rect>
     <%= if @n.kind == :more do %><text class="fl-b" x="16" y={@n.y + 28}><%= @n.label %></text><% else %><.svg_party n={@n} x={16} y={@n.y + 28} /><% end %>
-    <%= if @n[:n] do %><text class="fl-m fl-r" x={@n.w - 16} y={@n.y + 28}>vout <%= @n.n %></text><% end %>
+    <.node_tag n={@n} payee={@payee} x={@n.w - 16} y={@n.y + 28} />
     <text class="fl-v num" x="16" y={@n.y + 55}><.svg_zec zat={@n.value} unit={@unit} /></text>
     """
   end
+
+  # An output's tag at its box's right: whom a coinbase pays, else its index.
+  defp node_tag(assigns) do
+    ~H"""
+    <%= cond do %><% @payee -> %><text class="fl-m fl-r" x={@x} y={@y}><%= @payee %></text><% @n[:n] -> %><text class="fl-m fl-r" x={@x} y={@y}>vout <%= @n.n %></text><% true -> %><% end %>
+    """
+  end
+
+  # A side of the From → To list, as a 6.10 table: each row's name (an
+  # address, a pool, the new coins), what is hidden about it, its amount.
+  # Past 5 rows the rest fold under "Show n more", so a shielding
+  # of 26 inputs still shows its To side on the first screen.
+  defp io_table(assigns) do
+    {shown, rest} = Enum.split(assigns.rows, @io_shown)
+    assigns = Phoenix.LiveView.assign(assigns, shown: shown, rest: rest)
+
+    ~H"""
+    <div class="io-side">
+      <table class="t io-t" aria-labelledby={@id}>
+        <thead><tr><th scope="col" id={@id}><%= @title %></th><th scope="col" class="r"><%= @unit %></th></tr></thead>
+        <tbody>
+          <%= for row <- @shown do %><.io_row row={row} side={@side} payees={@payees} /><% end %>
+          <%= if @rows == [] do %><tr><th scope="row" class="z">No outputs</th><td class="r"><br></td></tr><% end %>
+        </tbody>
+      </table>
+      <%= if @rest != [] do %>
+      <details class="io-rest">
+        <summary class="dd">Show <%= length(@rest) %> more<.chevron /></summary>
+        <table class="t io-t" aria-label={"#{@title}, continued"}>
+          <tbody><%= for row <- @rest do %><.io_row row={row} side={@side} payees={@payees} /><% end %></tbody>
+        </table>
+      </details>
+      <% end %>
+    </div>
+    """
+  end
+
+  defp io_row(assigns) do
+    ~H"""
+    <tr><th scope="row"><.io_name row={@row} /><.io_note row={@row} side={@side} payee={@payees[@row[:n]]} /></th><td class="r num"><.io_zec row={@row} /></td></tr>
+    """
+  end
+
+  defp io_name(%{row: %{kind: kind}} = assigns) when kind in [:pool, :hidden],
+    do: ~H|<.pool id={@row.id} />|
+
+  defp io_name(%{row: %{kind: :coinbase}} = assigns),
+    do:
+      ~H|<span class="pool"><span class="sw coin" aria-hidden="true"></span>New coins and fees</span>|
+
+  defp io_name(assigns), do: ~H|<.party label={@row.label} />|
+
+  # The amount cell's seal says when the amount is hidden too.
+  defp io_note(%{row: %{kind: kind}, side: :from} = assigns) when kind in [:pool, :hidden],
+    do: ~H|<span class="sub">Sender hidden by design</span>|
+
+  defp io_note(%{row: %{kind: kind}} = assigns) when kind in [:pool, :hidden],
+    do: ~H|<span class="sub">Recipient hidden by design</span>|
+
+  defp io_note(%{payee: payee} = assigns) when is_binary(payee),
+    do: ~H|<span class="sub"><%= @payee %></span>|
+
+  defp io_note(assigns), do: ~H""
+
+  defp io_zec(%{row: %{kind: :hidden}} = assigns), do: ~H"<.seal />"
+
+  defp io_zec(%{row: %{value: zat}} = assigns) when is_integer(zat),
+    do: ~H"<.zec zat={@row.value} />"
+
+  defp io_zec(assigns), do: ~H"Not available"
 
   # 6.16: the (i) toggletip, shown on hover and while the button has focus.
   defp tip(assigns) do

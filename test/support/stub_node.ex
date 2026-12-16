@@ -14,11 +14,20 @@ defmodule ZcashExplorerWeb.StubNode do
   (getblock(h, 1) maps, by their height or hash; at verbosity 2 each txid
   becomes its transaction from `txs`) for the calling test, and `subsidy`
   (a getblocksubsidy answer) at any height from the first halving. The
-  highest block served is the tip (getblockcount, getbestblockhash).
+  highest block served is the tip (getblockcount, getbestblockhash), and
+  getblockheader reads a negative height from it as zebra does (-1 is the
+  tip). `missing_tx` is zebra's answer for any other txid: the wording before
+  8.0 unless a test gives 8.0's.
   """
-  def serve(txs, blocks \\ [], subsidy \\ nil) do
+  def serve(
+        txs,
+        blocks \\ [],
+        subsidy \\ nil,
+        missing_tx \\ "No such mempool or main chain transaction"
+      ) do
     opts = %{
       subsidy: subsidy,
+      missing_tx: missing_tx,
       txs: Map.new(txs, &{&1["txid"], &1}),
       blocks:
         Map.new(
@@ -47,7 +56,7 @@ defmodule ZcashExplorerWeb.StubNode do
   def init(opts), do: opts
 
   @impl true
-  def call(conn, %{txs: txs, blocks: blocks, subsidy: subsidy, tip: tip, test: test}) do
+  def call(conn, %{txs: txs, blocks: blocks, subsidy: subsidy, tip: tip, test: test} = opts) do
     {:ok, body, conn} = Plug.Conn.read_body(conn)
     %{"method" => method, "params" => params} = Jason.decode!(body)
     send(test, {:rpc, method, params})
@@ -72,6 +81,21 @@ defmodule ZcashExplorerWeb.StubNode do
         {"getbestblockhash", []} when tip != nil ->
           %{"result" => tip["hash"], "error" => nil}
 
+        {"getblockheader", ["-" <> _ = rel | _]} when tip != nil ->
+          case tip["height"] + String.to_integer(rel) + 1 do
+            h when h < 0 ->
+              %{
+                "result" => nil,
+                "error" => %{
+                  "code" => -8,
+                  "message" => "underflow when adding negative height to tip"
+                }
+              }
+
+            h ->
+              %{"result" => %{"height" => h}, "error" => nil}
+          end
+
         {"getblock", _params} ->
           %{"result" => nil, "error" => %{"code" => -8, "message" => "Block not found"}}
 
@@ -92,7 +116,7 @@ defmodule ZcashExplorerWeb.StubNode do
         {"getrawtransaction", _params} ->
           %{
             "result" => nil,
-            "error" => %{"code" => -5, "message" => "No such mempool or main chain transaction"}
+            "error" => %{"code" => -5, "message" => opts.missing_tx}
           }
 
         _other ->

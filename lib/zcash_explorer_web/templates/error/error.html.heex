@@ -3,7 +3,7 @@
   <p class="eyebrow">Error <%= @conn.status %></p>
   <h1><%= heading(@conn) %></h1>
   <%= if @conn.status == 503 do %>
-  <p class="takeaway nf-lead">This node did not answer. Try again in a moment.</p>
+  <p class="takeaway nf-lead">This node did not answer.</p>
   <% end %>
   <div class="nf-act">
     <%= if @conn.status == 503 do %><a class="btn btn-secondary" href={Phoenix.Controller.current_path(@conn)}>Try again</a><% end %>

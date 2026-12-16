@@ -241,12 +241,22 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  @doc "6.5: a pool's swatch and name, and its status tag when given (12 px after it, centred)."
+  # The valuePools ids spec 4.2 names.
+  @pools ~w(ironwood sapling orchard sprout transparent lockbox)
+
+  @doc ~S|A pool's name: spec 4.2's for the ids it names, else zebra's raw id ("fdldf"), never a guess.|
+  def pool_name(id) when id in @pools, do: String.capitalize(id)
+  def pool_name(id), do: id
+
+  @doc """
+  6.5: a pool's swatch and name, a raw id in mono, and its status tag when
+  given (12 px after it, centred).
+  """
   def pool(assigns) do
-    assigns = assign_new(assigns, :tag, fn -> nil end)
+    assigns = assign(assigns, tag: assigns[:tag], raw: assigns.id not in @pools)
 
     ~H"""
-    <%= if @tag do %><span class="pool-tag"><span class="pool"><.sw id={@id} /><%= @name %></span> <span class="tag"><%= @tag %></span></span><% else %><span class="pool"><.sw id={@id} /><%= @name %></span><% end %>
+    <%= if @tag do %><span class="pool-tag"><.pool id={@id} /> <span class="tag"><%= @tag %></span></span><% else %><span class="pool"><.sw id={@id} /><%= if @raw do %><span class="mono"><%= @id %></span><% else %><%= pool_name(@id) %><% end %></span><% end %>
     """
   end
 
@@ -319,89 +329,77 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  # A planned change gets the dashed tag, as every v2 board draws Sapling's.
+  # The Key (6.19) lives on its marks, as tooltips (key_tip/1): each mark's
+  # words are here once. A planned change gets the dashed tag, as every v2
+  # board draws Sapling's.
   @key_pools [
-    {"ironwood", "Ironwood", "Active since NU6.3", nil},
-    {"sapling", "Sapling", "Deposits close in NU8", "tag-planned"},
-    {"orchard", "Orchard", "Spend-only since NU6.3", nil},
-    {"sprout", "Sprout", "Frozen since NU7", nil},
-    {"transparent", "Transparent", "Public", nil},
-    {"lockbox", "Lockbox", "Not circulating", nil}
+    {"ironwood", "Active since NU6.3", nil},
+    {"sapling", "Deposits close in NU8", "tag-planned"},
+    {"orchard", "Spend-only since NU6.3", nil},
+    {"sprout", "Frozen since NU7", nil},
+    {"transparent", "Public", nil},
+    {"lockbox", "Not circulating", nil}
   ]
+  # What each kind reveals (spec 4.3), in plain words.
   @key_kinds [
-    coinbase: "New issuance; recipients and amounts are public",
-    fully: "Only the fee and the pools touched",
-    migration: "The amount crossing between pools; not the owner",
-    shielding: "Transparent inputs; not the shielded recipient",
-    deshielding: "The amount leaving and the transparent recipient; not the sender",
-    mixed: "Its transparent parts; the shielded parts stay hidden",
-    transparent: "Everything: addresses and amounts"
-  ]
-  @key_marks [
-    {"seal hatch", "Seal bar", "Hidden by design. Never printed as 0 or estimated"},
-    {"hatch p-orchard", "Hatch on a pool", "Spend-only"},
-    {"dots p-lockbox", "Dots", "Not circulating or frozen"},
-    {"hollow", "Open outline", "Public"},
-    {"coin", "Gold", "New coins and the present"}
-  ]
-  @key_lines [
-    {"ln", "Solid", "Observed and final"},
-    {"ln dashed", "Dashed",
-     "Provisional: mempool, the reorg window, the next block, TBD, planned"},
-    {"ln dotted", "Dotted",
-     "Derived by this explorer: fees, logical actions, shares, ≈ estimates"}
+    coinbase: "the new coins: who gets them and how much.",
+    fully: "only the fee and the pools touched.",
+    migration: "the amount crossing between pools; not the owner.",
+    shielding: "the public senders and the amount; not the recipient.",
+    deshielding: "the amount and the public recipient; not the sender.",
+    mixed: "its public parts; the shielded parts stay hidden.",
+    transparent: "everything: addresses and amounts."
   ]
 
   @doc ~S|A pool's status tag and its class, as the Key gives it: `{"Spend-only since NU6.3", nil}`; nil for an id zebra added.|
   def pool_status(id) do
     case List.keyfind(@key_pools, id, 0) do
-      {_id, _name, tag, class} -> {tag, class}
+      {_id, tag, class} -> {tag, class}
       nil -> nil
     end
   end
 
-  @doc "6.19: the Key, the marks and lines every page uses, in four groups."
-  def key(assigns) do
-    assigns =
-      assign(assigns, pools: @key_pools, kinds: @key_kinds, marks: @key_marks, lines: @key_lines)
+  @doc "A kind's Key text for key_tip/1: what it reveals."
+  def kind_key(kind), do: {"Reveals", Keyword.fetch!(@key_kinds, kind)}
 
+  @doc "A pool's Key text for key_tip/1: its status tag, and what the Lockbox is for. Only for the pools the Key names."
+  def pool_key("lockbox"),
+    do: {"Not circulating:", "set aside by the protocol to fund future development."}
+
+  def pool_key(id), do: {elem(pool_status(id), 0), nil}
+
+  @doc "A status stamp's Key text for key_tip/1, in plain words."
+  def status_key(:pending),
+    do: {"Not in a block yet:", "it waits in this node's mempool to be mined."}
+
+  def status_key({:confirmed, _n}),
+    do:
+      {"In a block,",
+       "but the network can still replace recent blocks. After 100 confirmations it can't."}
+
+  def status_key(:final), do: {"Final:", "it can no longer be undone."}
+
+  def status_key(:replaced),
+    do: {"Not confirmed:", "the block that held it was replaced by another one."}
+
+  @doc "The DERIVED tag's Key text for key_tip/1."
+  def derived_key, do: {"Worked out by this explorer", "from the node's data."}
+
+  @doc ~S|The "≈ 25 s/block" tag's Key text for key_tip/1.|
+  def estimate_key, do: {"Estimated", "from the 25-second target time between blocks."}
+
+  @doc """
+  6.16 on a mark: wraps the mark (the inner block) so its Key text (`key`,
+  `{lead, rest}` from kind_key/1, pool_key/1, status_key/1 or derived_key/0)
+  shows on hover, keyboard focus and tap, and reaches screen readers once,
+  as the mark's description: the box itself is aria-hidden. `id` is unique on
+  the page. The wrapper is the focus stop, so it never goes inside a link
+  or a control. The box hangs under the mark from a static wrapper, so no
+  table or scroll box clips it; app.js keeps it inside the viewport.
+  """
+  def key_tip(assigns) do
     ~H"""
-    <div class="key">
-      <div>
-        <h3 class="eyebrow">Pools</h3>
-        <ul>
-          <%= for {id, name, tag, class} <- @pools do %>
-          <li><span class={["mk", swatch(id)]} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class={["tag", class]}><%= tag %></span></span></li>
-          <% end %>
-        </ul>
-      </div>
-      <div>
-        <h3 class="eyebrow">Transaction kinds</h3>
-        <ul>
-          <%= for {kind, reveals} <- @kinds do %>
-          <li><.kind_glyph kind={kind} size={2} /><span><span class="key-n"><%= Kind.label(kind) %></span><span class="key-d"><%= reveals %></span></span></li>
-          <% end %>
-        </ul>
-      </div>
-      <div class="marks">
-        <h3 class="eyebrow">Marks</h3>
-        <ul>
-          <%= for {mark, name, means} <- @marks do %>
-          <li><span class={["mk", mark]} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class="key-d"><%= means %></span></span></li>
-          <% end %>
-        </ul>
-      </div>
-      <div class="marks">
-        <h3 class="eyebrow">Lines</h3>
-        <ul>
-          <%= for {line, name, means} <- @lines do %>
-          <li><span class={line} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class="key-d"><%= means %></span></span></li>
-          <% end %>
-        </ul>
-        <p class="small key-st">The same grammar on status stamps</p>
-        <p class="key-stamps"><.status_stamp status={:pending} /><.status_stamp status={{:confirmed, 66}} /><.status_stamp status={:final} /></p>
-      </div>
-    </div>
+    <span class="tt mt" tabindex="0" aria-describedby={@id}><%= render_slot(@inner_block) %><span class="tt-box" id={@id} role="tooltip" aria-hidden="true"><b><%= elem(@key, 0) %></b><%= if rest = elem(@key, 1) do %> <span class="l"><%= rest %></span><% end %></span></span>
     """
   end
 

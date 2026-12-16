@@ -4,7 +4,7 @@
   <p class="eyebrow">Transaction · error 503</p>
   <h1>Not available</h1>
   <p class="mono hash nf-id"><span class="sr">Looked up </span><%= for line <- Enum.chunk_every(Format.chunks(@searched), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
-  <p class="takeaway nf-lead">This node did not answer, so the transaction can’t be shown right now. Try again in a moment.</p>
+  <p class="takeaway nf-lead">This node did not answer.</p>
   <div class="nf-act">
     <a class="btn btn-secondary" href={"/transactions/#{@searched}"}>Try again</a>
     <.home_link />

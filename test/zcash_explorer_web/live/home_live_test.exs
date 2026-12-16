@@ -100,15 +100,27 @@ defmodule ZcashExplorerWeb.HomeLiveTest do
     refute text(socket) =~ "Confirmed 100 of 100"
   end
 
-  test "names the block interval by the blocks held, a gap in the window aside" do
+  test "names the window by the blocks held, a gap in it aside for the interval" do
     Cachex.put(:app_cache, "recent_blocks", [
-      block(@tip, @time, %{}),
+      block(@tip, @time, %{deshielding: 1}),
       block(@tip - 2, @time - 50, %{}),
       block(@tip - 3, @time - 75, %{})
     ])
 
     {:ok, socket} = HomeLive.mount(%{}, %{}, %Socket{})
-    assert text(socket) =~ "Block interval (last 3 blocks) 25.0"
+    assert text(socket) =~ "Last 3 blocks"
+    assert text(socket) =~ "Block interval 25.0"
+    # The figure names the window it is over.
+    assert text(socket) =~ ~r/s median\s?Last 3 blocks/
+  end
+
+  test "a window of coinbases only says so once, in Recent transactions" do
+    only = fn h, t -> %{block(h, t, %{coinbase: 1}) | "txs" => []} end
+    Cachex.put(:app_cache, "recent_blocks", [only.(@tip, @time), only.(@tip - 1, @time - 25)])
+    {:ok, socket} = HomeLive.mount(%{}, %{}, %Socket{})
+
+    assert length(String.split(text(socket), "No transactions besides the coinbase")) == 2
+    refute text(socket) =~ "Transactions by kind"
   end
 
   test "a paper read cold is read again on each push until it is warm" do
@@ -127,7 +139,7 @@ defmodule ZcashExplorerWeb.HomeLiveTest do
     })
 
     {:noreply, socket} = HomeLive.handle_info({:raw_mempool, []}, socket)
-    assert text(socket) =~ "Privacy today 25.00%"
+    assert text(socket) =~ "Privacy today 0 ZEC shielded, of 0 ZEC in all."
     assert text(socket) =~ "Hashrate Not available"
 
     # Home's warmer has run: the next head reads it, with its window
@@ -151,8 +163,8 @@ defmodule ZcashExplorerWeb.HomeLiveTest do
     assert text(socket) =~ "36.94Gsol/s"
   end
 
-  test "the mempool moves the next block", %{socket: socket} do
-    assert text(socket) =~ "Next block Not available"
+  test "the mempool moves the strip; the next block leads to it", %{socket: socket} do
+    assert text(socket) =~ "Next block From the mempool"
 
     txs =
       for s <- [21_480, 14_512, 9_866, 5_035, 3_032],
@@ -160,7 +172,6 @@ defmodule ZcashExplorerWeb.HomeLiveTest do
 
     {:noreply, socket} = HomeLive.handle_info({:raw_mempool, txs}, socket)
 
-    assert text(socket) =~ "Next block 5 tx · 53,925 B 2.7% of 2 MB · ≈ 25 s"
     assert text(socket) =~ "Mempool 5 tx · 53.9 kB"
   end
 

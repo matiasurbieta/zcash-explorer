@@ -1,16 +1,9 @@
 <main class="wrap">
   <div class="masthead">
-    <p class="eyebrow">Network upgrades</p>
     <h1>Network upgrades</h1>
-    <p class="standfirst"><%= if @rows do %><%= active_sentence(@rows, @zcash_network) %><%= case @next do %>
-      <% %{height: nil, name: name} -> %> <%= name %> has no <%= @zcash_network %> activation height yet.
-      <% %{height: height, name: name, time: nil} -> %> <%= name %> activates at #<%= Format.int(height) %>.
-      <% %{height: height, name: name, time: time} -> %> <%= name %> activates at #<%= Format.int(height) %>, ≈ <.date unix={time} /> at 25 s per block.
-      <% nil -> %>
-    <% end %><% else %>Not available<% end %></p>
+    <%= unless @rows do %><p class="standfirst">Not available</p><% end %>
   </div>
 <%= if @rows do %>
-  <% props = @next != nil and @next.name == "NU8" %>
   <%= if @next do %>
   <section class="nu" aria-labelledby="nu-h">
     <div class="nu-top">
@@ -44,9 +37,9 @@
         <% end %>
       </div>
     </div>
-    <%= if props do %>
+    <%= if @next.name == "NU8" do %>
     <div class="nu-props">
-      <div><h3 class="eyebrow">What NU8 proposes</h3><p class="small">Draft ZIPs: the scope can change before activation.</p></div>
+      <div><h3 class="eyebrow">What NU8 proposes</h3><p class="small">The scope can change before activation.</p></div>
       <ul class="props">
         <li><span class="tag tag-planned">Draft</span><span>Post-quantum (Bonsai) transparent addresses · <a href="https://zips.z.cash/zip-0274">ZIP&nbsp;274</a></span></li>
         <li><span class="tag tag-planned">Draft</span><span>Closing Sapling deposits · <a href="https://zips.z.cash/zip-0219">ZIP&nbsp;219</a></span></li>
@@ -59,11 +52,10 @@
   <% end %>
 
   <section class="sec" aria-labelledby="tl-h">
-    <.section_head id="tl-h" eyebrow="Timeline by height" title={tl_heading(@rows)} prov={"getblockchaininfo.upgrades · #{Enum.count(@rows, &(&1.status == :active))} active · as of #{Format.clock(@as_of)}"} />
+    <.section_head id="tl-h" eyebrow="Timeline" title="Activations by height" prov={"getblockchaininfo.upgrades · #{Enum.count(@rows, &(&1.status == :active))} active · as of #{Format.clock(@as_of)}"} />
     <% tl = timeline(@rows, @tip, @tip_time) %>
     <figure class="tl-fig">
       <ul class="legend">
-        <li><i class="lg-tip" aria-hidden="true"></i>Tip</li>
         <li><i class="lg-after" aria-hidden="true"></i>After the tip</li>
         <%= if tl.brk do %><li><svg class="brk" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 10.5 5 1.5M7 10.5l3.5-9"></path></svg>Axis break: not to scale</li><% end %>
       </ul>
@@ -78,19 +70,13 @@
           <%= for l <- tl.labels do %>
           <div class={"lbl #{l.level}#{if l.kind in [:scheduled, :tbd], do: " next"}#{if l.kind == :tip, do: " tipl"}"} style={"--x:#{l.x}"}>
             <p class="n"><%= l.name %></p>
-            <%= if l.height do %><p class="h">#<%= Format.int(l.height) %></p><% end %>
-            <div class="s"><%= case l.kind do %>
-              <% :active -> %><span class="tag">active</span>
-              <% :scheduled -> %><span class="tag tag-planned">scheduled</span>
-              <% :tbd -> %><span class="tag tag-planned">TBD</span>
-              <% :tip -> %><%= if l.time do %><.date unix={l.time} /><% end %>
-            <% end %></div>
+            <%= if l.kind == :tip and l.time do %><div class="s"><.date unix={l.time} /></div><% end %>
           </div>
           <% end %>
           <span class="tl-dot" style={"--x:#{tl.axis}"}></span>
         </div>
       </div>
-      <p class="small tl-note">Scrolls sideways on narrow screens · every activation is also in the table below.</p>
+      <p class="small tl-note">Scrolls sideways on narrow screens · Heights and dates are in the table below.</p>
     </figure>
 
     <div class="scroll-x">
@@ -98,7 +84,7 @@
         <caption class="sr">Network upgrades by activation height</caption>
         <thead><tr><th scope="col">Upgrade</th><th scope="col" class="r">Height</th><th scope="col">Date</th><th scope="col">What changed</th></tr></thead>
         <tbody>
-          <%= for row <- @rows do %>
+          <%= for row <- @rows, row != @next do %>
           <tr>
             <th scope="row"><%= row.name %></th>
             <%= case row do %>
@@ -107,7 +93,7 @@
               <% %{status: :scheduled, height: h, time: time} -> %><td class="r">#<%= Format.int(h) %></td><td>≈ <.date unix={time} /><span class="sub">at 25 s per block</span></td>
               <% %{height: h, time: time} -> %><td class="r"><%= if h <= @tip do %><a href={"/blocks/#{h}"}>#<%= Format.int(h) %></a><% else %>#<%= Format.int(h) %><% end %></td><td><%= if time do %><.date unix={time} /><% else %>Not available<% end %></td>
             <% end %>
-            <td><.what_changed name={row.name} props={props and row.status != :active} /></td>
+            <td><.what_changed name={row.name} nu7_card={nu7_card?(@rows)} /></td>
           </tr>
           <% end %>
         </tbody>
@@ -118,7 +104,7 @@
       <details>
         <summary class="dd">Data &amp; definitions<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></summary>
         <dl class="defs">
-          <dt>Height</dt><dd>Activation height and status from getblockchaininfo.upgrades: <%= words(Enum.count(@rows, &(&1.status == :active))) %> report active.<%= if Enum.any?(@rows, &is_nil(&1.height)) do %> NU8 is not listed until it has a height.<% end %></dd>
+          <dt>Height</dt><dd>Activation height and status from getblockchaininfo.upgrades.<%= if Enum.any?(@rows, &is_nil(&1.height)) do %> NU8 is not listed until it has a height.<% end %></dd>
           <dt>Date</dt><dd>The activation block's time, from getblockheader. These blocks are final, so the dates are cached. A scheduled upgrade's ≈ date counts 25 s per block from the tip's time.</dd>
           <dt>Axis</dt><dd>Linear from genesis, labelled every 1,000,000 blocks.<%= if tl.brk do %> NU8 has no height yet: its dashed tick sits past an axis break (//), so its position is not a height.<% end %></dd>
         </dl>
@@ -127,44 +113,30 @@
   </section>
 
   <section class="sec" aria-labelledby="iss-h">
-    <.section_head id="iss-h" eyebrow="Issuance" title="NU7 tripled the blocks, not the issuance" prov={"getblocksubsidy · as of #{Format.clock(@as_of)}"} />
+    <.section_head id="iss-h" eyebrow="Issuance" title="Subsidy and halvings" prov="getblocksubsidy" />
     <div class="eq iss">
       <section class="card" aria-labelledby="halving-h">
-        <div class="card-h"><h3 id="halving-h">Next halving</h3><.derived /></div>
+        <div class="card-h"><h3 id="halving-h">Next halving</h3><.key_tip id="kt-halv" key={derived_key()}><.derived /></.key_tip></div>
         <%= case @halving do %>
         <% {height, after_zat, now_zat} -> %>
         <p class="figure halv-fig num"><span class="z">#</span><%= Format.int(height) %></p>
-        <%= if @zcash_network == "mainnet" do %><p class="small halv-c">Not #4,406,400: NU7 tripled the blocks per halving, so halvings still come ≈&nbsp;every 4 years at 25&nbsp;s per block.</p><% end %>
-        <div class="halv-left num"><span>≈&nbsp;<b><%= Format.int(max(height - @tip, 0)) %></b> blocks left<%= if @halving_time do %> · ≈&nbsp;<%= ZcashExplorer.Upgrades.month_phrase(@halving_time) %><% end %></span><span class="tag tag-derived plain">≈ 25 s/block</span></div>
+        <%= if @zcash_network == "mainnet" do %><p class="small halv-c">Not #4,406,400: halvings still come ≈&nbsp;every 4 years.</p><% end %>
+        <div class="halv-left num"><span>≈&nbsp;<b><%= Format.int(max(height - @tip, 0)) %></b> blocks left<%= if @halving_time do %> · ≈&nbsp;<%= ZcashExplorer.Upgrades.month_phrase(@halving_time) %><% end %></span><.key_tip id="kt-est" key={estimate_key()}><span class="tag tag-derived plain">≈ 25 s/block</span></.key_tip></div>
         <div class="subsidy" role="img" aria-label={"Block subsidy: #{Format.zec_plain(now_zat)} #{unit(@zcash_network)} now, #{Format.zec_plain(after_zat)} #{unit(@zcash_network)} after the halving"}>
           <p class="eyebrow">Subsidy per block</p>
           <div class="bars">
-            <span class="l">Now</span><span class="b coin"></span><span class="v num"><.zec zat={now_zat} /><span class="unit"><%= unit(@zcash_network) %></span></span>
+            <span class="l">Now</span><span class="b coin"></span><span class="v num"><%= unless in_nu7_table?(@rows, now_zat) do %><.zec zat={now_zat} /><span class="unit"><%= unit(@zcash_network) %></span><% end %></span>
             <span class="l">After</span><span class="b" style={"--w:#{Float.round(after_zat * 100 / max(now_zat, 1), 2)}"}><i></i></span><span class="v num"><.zec zat={after_zat} /><span class="unit"><%= unit(@zcash_network) %></span></span>
           </div>
-        </div>
-        <div class="scroll-x">
-          <table class="t dense">
-            <caption class="sr">Halvings by height</caption>
-            <thead><tr><th scope="col">Halving</th><th scope="col" class="r">Height</th><th scope="col">Date</th></tr></thead>
-            <tbody>
-              <% past = past_halvings(@rows, @zcash_network, @tip) %>
-              <%= for {h, i} <- Enum.with_index(past, 1) do %>
-              <tr class={if i == length(past), do: "fin"}><th scope="row"><%= h.nth %><span class="z"> · <%= h.name %></span></th><td class="r"><a href={"/blocks/#{h.height}"}>#<%= Format.int(h.height) %></a></td><td><%= if h.time do %><.date unix={h.time} /><% else %>Not available<% end %></td></tr>
-              <% end %>
-              <tr><th scope="row">Next</th><td class="r num"><span class="z">#</span><%= Format.int(height) %></td><td><%= if @halving_time do %>≈&nbsp;<%= ZcashExplorer.Upgrades.month_phrase(@halving_time) %><span class="sub">at 25 s per block</span><% else %>Not available<% end %></td></tr>
-            </tbody>
-          </table>
         </div>
         <% nil -> %>
         <p class="figure halv-fig">Not available</p>
         <% end %>
       </section>
 
-      <%= if nu7 = Enum.find(@rows, &(&1.name == "NU7" and &1.status == :active)) do %>
+      <%= if nu7_card?(@rows) do %>
       <section class="card nu7" aria-labelledby="nu7-h">
         <div class="card-h"><h3 id="nu7-h">NU7 before → after</h3></div>
-        <p class="small num">Activated at #<%= Format.int(nu7.height) %><%= if nu7.time do %> on <.date unix={nu7.time} /><% end %></p>
         <div class="scroll-x">
           <table class="t dense nu7-t">
             <caption class="sr">NU7 before and after</caption>
@@ -173,8 +145,8 @@
               <tr><th scope="row">Target spacing</th><td>75 s</td><td>25 s</td></tr>
               <tr><th scope="row">Blocks per day</th><td>1,152<span class="sub">target</span></td><td>3,456<span class="sub">target</span></td></tr>
               <tr><th scope="row">Subsidy per block</th><td>1.5625<span class="z">0000</span><wbr/><span class="unit"><%= unit(@zcash_network) %></span></td><td>0.52083333<wbr/><span class="unit"><%= unit(@zcash_network) %></span></td></tr>
-              <tr><th scope="row">Issuance</th><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day at&nbsp;75&nbsp;s</span><span class="sub">target</span></td><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day at&nbsp;25&nbsp;s</span><span class="sub">target · unchanged</span></td></tr>
-              <tr><th scope="row">Fees</th><td>100% miner</td><td>40%&nbsp;miner / 60%&nbsp;NSM</td></tr>
+              <tr><th scope="row">Issuance</th><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day</span><span class="sub">target</span></td><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day</span><span class="sub">target · unchanged</span></td></tr>
+              <tr><th scope="row">Fees</th><td>100% miner</td><td>40%&nbsp;miner / 60%&nbsp;Network Sustainability Mechanism (NSM)</td></tr>
             </tbody>
           </table>
         </div>
@@ -183,12 +155,5 @@
     </div>
   </section>
 
-  <%= if @peers do %>
-  <section class="peers" aria-labelledby="peers-h">
-    <div class="eq">
-      <.figure label="Peers" heading="peers-h" variant={:live} caption="getpeerinfo · count only"><%= Format.int(@peers) %><span class="fig-u"><%= if @peers == 1, do: "peer", else: "peers" %> connected</span></.figure>
-    </div>
-  </section>
-  <% end %>
 <% end %>
 </main>

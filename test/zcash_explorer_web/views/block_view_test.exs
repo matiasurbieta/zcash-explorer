@@ -4,6 +4,7 @@ defmodule ZcashExplorerWeb.BlockViewTest do
   alias ZcashExplorer.Blocks.Facts
   alias ZcashExplorer.Format
   alias ZcashExplorerWeb.{BlockView, TransactionView}
+  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
 
   @coinbase %{"vin" => [%{"coinbase" => "03861138"}], "vout" => [%{}]}
   @transparent %{"vin" => [%{"txid" => "a"}], "vout" => [%{}]}
@@ -51,19 +52,23 @@ defmodule ZcashExplorerWeb.BlockViewTest do
     assert TransactionView.coinbase_text(coinbase.(<<3>> <> "abc")) == nil
   end
 
-  test "a tile's name carries the pools the filters match" do
-    t = %{
-      n: 8,
-      kind: :migration,
-      tx: %{
-        "size" => 3000,
-        "orchard" => %{"actions" => [%{}]},
-        "ironwood" => %{"actions" => [%{}]}
-      }
-    }
+  test "the coinbase check names its parts, not the amounts the figures give" do
+    row = &%{to: &1, name: &2, zat: 1}
+    miner = row.(:miner, "Miner")
 
-    assert BlockView.tile_label(t, 10, 15_000, "ZEC") ==
-             "Tx 8 of 10, pool migration, 3,000 B, fee 0.00015 ZEC, touched Ironwood and Orchard"
+    assert BlockView.coinbase_parts(%{rows: [miner]}) == "the miner's subsidy and share of fees"
+
+    assert BlockView.coinbase_parts(%{
+             rows: [miner, row.(:stream, "Zcash Community Grants"), row.(:lockbox, "Lockbox")]
+           }) == "the miner's subsidy and share of fees, plus the share of ZCG"
+
+    streams =
+      for name <- ["Electric Coin Company", "Zcash Foundation", "Major Grants"],
+          do: row.(:stream, name)
+
+    assert BlockView.coinbase_parts(%{rows: [miner | streams]}) ==
+             "the miner's subsidy and share of fees, plus the shares of " <>
+               "Electric Coin Company, Zcash Foundation and Major Grants"
   end
 
   test "the map's CSV: the table's rows, in block order" do
@@ -94,20 +99,37 @@ defmodule ZcashExplorerWeb.BlockViewTest do
                "3,t2,Transparent,0.03034541,207,\r\n"
   end
 
-  test "What's inside names the commonest kind and its share" do
-    assert BlockView.inside_title([@coinbase]) == "Only the coinbase"
+  test "This block moved leaves out zebra 8.0's empty, unmonitored fdldf, and names an unknown pool by its id in mono" do
+    pool = fn id, delta, extra ->
+      Map.merge(%{"id" => id, "valueDeltaZat" => delta, "chainValueZat" => 0}, extra)
+    end
 
-    assert BlockView.inside_title([@coinbase, @fully]) ==
-             "Every transaction but the coinbase was fully shielded"
+    # getblock 3682900 1 on zebra 8.0.0, Lockbox and the unchanged pools aside
+    block = %{
+      "valuePools" => [
+        pool.("transparent", 16_045_841_334, %{"monitored" => true}),
+        pool.("sapling", 0, %{"monitored" => true}),
+        pool.("lockbox", 6_249_999, %{"monitored" => true}),
+        pool.("ironwood", -16_000_020_000, %{"monitored" => true}),
+        pool.("fdldf", 0, %{"monitored" => false})
+      ]
+    }
 
-    assert BlockView.inside_title([@coinbase, @fully, @transparent, @transparent]) ==
-             "Half the transactions were fully transparent"
+    assert {[{"ironwood", _}, {"transparent", _}], 16_045_841_334} = BlockView.moved(block)
 
-    assert BlockView.inside_title([@coinbase, @fully, @transparent, @transparent, @transparent]) ==
-             "Most transactions were fully transparent"
+    block = update_in(block["valuePools"], &(&1 ++ [pool.("newpool", 5, %{})]))
+    assert {[_, _, {"newpool", 5}], _} = BlockView.moved(block)
 
-    assert BlockView.inside_title([@coinbase, @fully, @transparent, @coinbase]) ==
-             "1 of 4 transactions was fully shielded"
+    html = &rendered_to_string(ZcashExplorerWeb.Components.pool(%{id: &1, __changed__: nil}))
+
+    assert html.("newpool") =~ ~s(<span class="mono">newpool</span>)
+    assert html.("ironwood") =~ ~s(aria-hidden="true"></span>Ironwood</span>)
+    assert ZcashExplorerWeb.Components.pool_name("lockbox") == "Lockbox"
+    assert ZcashExplorerWeb.Components.pool_name("fdldf") == "fdldf"
+  end
+
+  test "the pools that moved share one scale: both, or all of them" do
+    assert Enum.map([2, 3, 4], &BlockView.count_word/1) == ["both", "all three", "all four"]
   end
 
   test "spans, target spacings and short hashes" do

@@ -124,7 +124,6 @@ defmodule ZcashExplorer.Home do
     %{
       blocks: length(blocks),
       total: total,
-      with_coinbase: total + Map.get(counts, :coinbase, 0),
       kinds: for(kind <- Kind.all(), kind != :coinbase, do: {kind, Map.get(counts, kind, 0)}),
       shielded: shielded,
       share: if(total > 0, do: Format.percent(shielded, total, 1))
@@ -165,28 +164,30 @@ defmodule ZcashExplorer.Home do
 
   @doc """
   The supply by pool from getblockchaininfo, in zats: `%{supply, pools,
-  shielded, share, ironwood_share}`. `pools` are `{id, zat}` in valuePools'
-  order; shielded is Sprout, Sapling, Orchard and Ironwood, and `share` its
-  part of chainSupply (28.85% on Dec 14); `ironwood_share` is Ironwood's part
-  of the shielded value (89.6%). nil without the pools.
+  shielded, share}`. `pools` are `{id, zat}` in valuePools' order; shielded
+  is Sprout, Sapling, Orchard and Ironwood, and `share` its part of
+  chainSupply (28.85% on Dec 14). nil without the pools.
   """
   def privacy(%{"valuePools" => [_ | _] = pools, "chainSupply" => supply}) do
-    pools = for %{"id" => id} = pool <- pools, do: {id, zat(pool)}
+    pools = for %{"id" => id} = pool <- pools, listed?(pool), do: {id, zat(pool)}
     shielded = Enum.sum(for {id, z} <- pools, id in @shielded, do: z)
-    ironwood = Enum.find_value(pools, fn {id, z} -> id == "ironwood" && z end)
 
     if zat(supply) > 0 do
       %{
         supply: zat(supply),
         pools: pools,
         shielded: shielded,
-        share: Format.percent(shielded, zat(supply)),
-        ironwood_share: if(ironwood && shielded > 0, do: Format.percent(ironwood, shielded, 1))
+        share: Format.percent(shielded, zat(supply))
       }
     end
   end
 
   def privacy(_metrics), do: nil
+
+  # zebra 8.0 lists a pool it does not track yet ("fdldf": 0 ZEC, not
+  # monitored); a pool that holds nothing and is not monitored is left out.
+  defp listed?(%{"monitored" => false} = pool), do: zat(pool) != 0
+  defp listed?(_pool), do: true
 
   @doc """
   Orchard since NU6.3: its value at the activation block (`nu63_pools`, the

@@ -98,6 +98,25 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
     assert amounts == [paid, miner_out, to_miner, zcg, lockbox, removed, fees]
   end
 
+  test "a coinbase page's extras: only what its outputs do not show" do
+    %{fees: fees, miner_fees: to_miner, removed: removed, rows: rows} = reward()
+    lockbox = List.last(rows).zat
+
+    assert Summary.coinbase_extras(reward(), "ZEC") == [
+             "The miner's output includes ",
+             {:zec, to_miner},
+             " ZEC of fees. ",
+             {:zec, lockbox},
+             " ZEC went to the Lockbox. ",
+             {:zec, removed},
+             " ZEC of the ",
+             {:zec, fees},
+             " ZEC in fees was removed from supply."
+           ]
+
+    assert Summary.coinbase_extras(%{rows: [], miner_fees: 0, removed: nil}, "ZEC") == []
+  end
+
   test "a coinbase without its block's reward gives the total only" do
     assert Summary.text(tx(@coinbase)) == "Coinbase: 0.45882094 ZEC paid out at #3,674,502."
   end
@@ -179,53 +198,36 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
              "Mixed: 1 transparent input and 2 outputs plus a shielded part in Sapling and Orchard."
   end
 
-  # "What this means" and the flow heading, one per kind. The deshielding
-  # pair is the Transaction board's, word for word, with this node's numbers.
+  # "What this means", one per kind: only what follows from it. The amount,
+  # the pools and what is public or hidden are on the page already, so fully
+  # shielded, mixed and the coinbase (its From → To list) have nothing left
+  # to say.
   @meanings %{
     "dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973" =>
-      {"From here on the 70 ZEC is public: anyone can follow the receiving t-address and " <>
-         "everything it does next. Inside Ironwood, the chain keeps no readable trace of who sent " <>
-         "it or which notes it came from.",
-       "70 ZEC came out of Ironwood; the inside stays sealed"},
+      "From here on this value is public: anyone can follow the receiving address and " <>
+        "everything it does next.",
     "0a8aee4d7c13761a21cb00675869454614d30a559b58984ccdcb8e3342d4b99e" =>
-      {"From here on the 32.7887605 ZEC is inside Ironwood: the chain no longer shows who holds " <>
-         "it or where it goes next. The transparent addresses it came from stay public.",
-       "32.7887605 ZEC went into Ironwood; the inside stays sealed"},
-    "b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e" =>
-      {"Everything happened inside Ironwood: the chain shows that this transaction exists and " <>
-         "the fee it paid, but not who sent it, who received it or how much moved.",
-       "Only the fee came out of Ironwood; the inside stays sealed"},
+      "From here on the chain no longer shows where this value goes next.",
+    "b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e" => nil,
     "82a6aa979379c37a3ea9a898bce000027863b2570c395772b82f494e303e19fc" =>
-      {"The 0.02 ZEC moved from Orchard into Ironwood. Each pool keeps a public total, so the " <>
-         "amount crossing between them is public; who owns it is not.",
-       "0.02 ZEC crossed from Orchard into Ironwood"},
-    "synthetic_mixed" =>
-      {"The transparent inputs and outputs are public, with their addresses and amounts. The " <>
-         "part inside Ironwood is not: its senders, recipients and amounts stay hidden.",
-       "2\u00A0transparent inputs and 1\u00A0output, with a sealed part in Ironwood"},
+      "Each pool keeps a public total, so the amount crossing between them is public; " <>
+        "who owns it is not.",
+    "synthetic_mixed" => nil,
     "709cdd3a36924a7f0639682329c17c5dc467f6ce3baa5cb1447e89335702a95d" =>
-      {"Nothing here is private: anyone can follow every address and amount, and everything " <>
-         "those addresses do next.",
-       "0.03034541 ZEC moved in the open, from 1\u00A0input to 1\u00A0output"},
-    @coinbase =>
-      {"Every block starts with a coinbase: it pays out the new coins and the miner's share of " <>
-         "the fees. Its recipients and amounts are public, like any transparent output.",
-       "0.45882094 ZEC paid out to 2\u00A0outputs"}
+      "Anyone can follow these addresses and everything they do next.",
+    @coinbase => nil
   }
 
-  for {name, {meaning, title}} <- @meanings do
-    test "what #{String.slice(name, 0, 16)} means, and its flow heading" do
-      tx = tx(unquote(name))
-      assert Summary.meaning(tx) == unquote(meaning)
-      assert Summary.flow_title(tx) == unquote(title)
+  for {name, meaning} <- @meanings do
+    test "what #{String.slice(name, 0, 16)} means" do
+      assert Summary.meaning(tx(unquote(name))) == unquote(meaning)
     end
   end
 
-  test "a deshielding to several outputs says t-addresses" do
+  test "a deshielding to several outputs says addresses" do
     tx = tx("dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973")
     two = %{tx | "vout" => tx["vout"] ++ tx["vout"]}
-    assert Summary.meaning(two) =~ "the receiving t-addresses and everything they do next."
-    assert Summary.flow_title(two) == "140 ZEC came out of Ironwood; the inside stays sealed"
+    assert Summary.meaning(two) =~ "the receiving addresses and everything they do next."
   end
 
   test "a test network's coin is named in every sentence" do
@@ -235,8 +237,9 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
              "Deshielding: 70.00000000 TAZ left the Ironwood pool to 1 transparent output. " <>
                "The shielded sender stays private."
 
-    assert Summary.meaning(tx, "TAZ") =~ "From here on the 70 TAZ is public"
-    assert Summary.flow_title(tx, "TAZ") == "70 TAZ came out of Ironwood; the inside stays sealed"
+    # The block table's Kind mark carries that last sentence as its tooltip.
+    assert Summary.text(tx, nil, unit: "TAZ", kind: false, reveal: false) ==
+             "70.00000000 TAZ left the Ironwood pool to 1 transparent output."
   end
 
   test "a shielding that also spends another pool names that pool as a source" do
@@ -253,10 +256,9 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
              "Shielding: 1.49990000 ZEC from 1 transparent input and the Orchard pool entered " <>
                "the Ironwood pool. The recipient stays private."
 
-    assert Summary.meaning(tx) =~
-             "The transparent addresses that paid in stay public; the Orchard part's sender does not."
-
-    assert Summary.flow_title(tx) == "1.4999 ZEC went into Ironwood; the inside stays sealed"
+    assert Summary.meaning(tx) ==
+             "From here on the chain no longer shows where this value goes next. " <>
+               "The sender of the Orchard part stays private too."
   end
 
   test "a coinbase whose fees all went to the miner says nothing was removed" do

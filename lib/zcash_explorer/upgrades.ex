@@ -71,9 +71,9 @@ defmodule ZcashExplorer.Upgrades do
   @doc """
   The next halving after `tip`, as `{height, total block subsidy after it,
   total block subsidy at the tip}` (zats), or nil when the node can't answer.
-  A binary search over getblocksubsidy, whose total never rises with height:
-  25 calls, kept for a day, and searched again once the tip reaches the
-  cached height.
+  A binary search over getblocksubsidy, whose total never rises with height,
+  up to the highest height the node answers for: about 25 calls, kept for a
+  day, and searched again once the tip reaches the cached height.
 
   zebra's getblocksubsidy errors below the first halving (Canopy, #1,046,400),
   where the founders' reward applied. This search asks only for the tip and
@@ -106,11 +106,25 @@ defmodule ZcashExplorer.Upgrades do
     end
 
     with now when is_integer(now) <- total.(tip),
-         last when is_integer(last) and last < now <- total.(tip + @span),
-         {height, after_it} <- bisect(total, now, tip, {tip + @span, last}) do
+         {hi, last} when last < now <- known(total, tip, @span),
+         {height, after_it} <- bisect(total, now, tip, {hi, last}) do
       {:commit, {height, after_it, now}}
     else
       _ -> {:ignore, nil}
+    end
+  end
+
+  # The highest of tip + span, + span/2, … the node answers for, with its
+  # total. zebra 8.0 answers only up to its NSM reissuance height (#8,939,663
+  # on mainnet in Dec 2026) beyond the block after the tip: "the block
+  # subsidy is only known up to the block after the best chain tip from the
+  # NSM reissuance height".
+  defp known(_total, _tip, 0), do: nil
+
+  defp known(total, tip, span) do
+    case total.(tip + span) do
+      nil -> known(total, tip, div(span, 2))
+      last -> {tip + span, last}
     end
   end
 

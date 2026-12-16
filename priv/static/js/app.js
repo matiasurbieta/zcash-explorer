@@ -140,24 +140,10 @@
     if (!phone.matches && panel && panel.hidePopover && panel.matches(":popover-open")) panel.hidePopover();
   });
 
-  // A block map's tile shows its card on hover or focus. A touch has
-  // neither: the first tap on a tile opens its card, the next one follows it.
-  // A keyboard's click (detail 0) follows the link at once, as with a mouse.
-  var noHover = window.matchMedia("(hover: none)");
-
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t.closest) return;
     closeMenus(t, false);
-    var tile = t.closest(".map .tile");
-    document.querySelectorAll(".map .tile.open").forEach(function (open) {
-      if (open !== tile) open.classList.remove("open");
-    });
-    if (tile) tile.classList.remove("closed");
-    if (tile && noHover.matches && e.detail !== 0 && !tile.classList.contains("open")) {
-      tile.classList.add("open");
-      e.preventDefault();
-    }
     if (t.closest(".hdr-open")) opener = t.closest(".hdr-open");
     if (t.closest("[data-search]") && openSearch()) e.preventDefault();
     if (t.closest("[data-print]")) window.print();
@@ -175,12 +161,22 @@
     }
   });
 
-  // Toggletips (6.16) and the map's tile cards show on hover and focus by
-  // CSS. Escape hides an open one until the pointer or the focus comes back
-  // to it (WCAG 1.4.13).
+  // Toggletips (6.16) and the marks' Key tooltips show on hover, focus and
+  // tap by CSS. Escape hides an open one until the pointer or the focus
+  // comes back to it (WCAG 1.4.13). A mark's box starts at the mark's left
+  // edge (CSS places it as its table stood before it scrolled sideways), and
+  // every box stays 16 px inside the viewport.
   function tipBack(e) {
-    var tip = e.target.closest && e.target.closest(".tt,.map .tile");
-    if (tip && !tip.contains(e.relatedTarget)) tip.classList.remove("closed");
+    var tip = e.target.closest && e.target.closest(".tt");
+    if (!tip || tip.contains(e.relatedTarget)) return;
+    tip.classList.remove("closed");
+    var box = tip.querySelector(".tt-box");
+    box.style.marginLeft = "";
+    var r = box.getBoundingClientRect();
+    var edge = document.documentElement.clientWidth - 16;
+    var want = tip.classList.contains("mt") ? tip.getBoundingClientRect().left : r.left;
+    var x = Math.max(16, Math.min(want, edge - r.width));
+    if (r.width && Math.abs(x - r.left) >= 1) box.style.marginLeft = Math.round(x - r.left) + "px";
   }
   document.addEventListener("mouseover", tipBack);
   document.addEventListener("focusin", tipBack);
@@ -196,9 +192,8 @@
     var t = e.target;
     if (e.key === "Escape") {
       closeMenus(null, true);
-      document.querySelectorAll(".tt:hover,.tt:focus-within,.map .tile:hover,.map .tile:focus,.map .tile.open").forEach(function (tip) {
+      document.querySelectorAll(".tt:hover,.tt:focus-within").forEach(function (tip) {
         tip.classList.add("closed");
-        tip.classList.remove("open");
       });
       var panel = document.getElementById("hdr-menu");
       if (opener && panel && panel.hidePopover && panel.contains(t) && panel.matches(":popover-open")) {
@@ -319,6 +314,15 @@
   var token = document.querySelector("meta[name='csrf-token']");
   var liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
     hooks: hooks,
+    // A patch puts back the server's class and style: a tooltip Escape
+    // closed stays closed, and a box tipBack moved stays in the viewport.
+    dom: {
+      onBeforeElUpdated: function (from, to) {
+        if (!from.classList) return;
+        if (from.classList.contains("tt") && from.classList.contains("closed")) to.classList.add("closed");
+        if (from.classList.contains("tt-box") && from.style.marginLeft) to.style.marginLeft = from.style.marginLeft;
+      }
+    },
     params: { _csrf_token: token && token.getAttribute("content") }
   });
   liveSocket.connect();

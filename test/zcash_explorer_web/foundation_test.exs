@@ -57,7 +57,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
   test "no page loads anything from another origin", %{conn: conn} do
     pages =
-      Enum.map(@session_pages ++ ["/privacy.html", "/key"], &html_response(get(conn, &1), 200))
+      Enum.map(@session_pages ++ ["/privacy.html"], &html_response(get(conn, &1), 200))
 
     # 200 or, on a cold cache, 503: the same shell either way.
     upgrades = get(conn, "/upgrades").resp_body

@@ -12,8 +12,6 @@ defmodule ZcashExplorer.Application do
       {Phoenix.PubSub, name: ZcashExplorer.PubSub},
       # Viewing-key containers whose page is open here (VkLive registers them)
       {Registry, keys: :unique, name: ZcashExplorer.VkRegistry},
-      # Start the Endpoint (http/https)
-      ZcashExplorerWeb.Endpoint,
       # Start a worker by calling: ZcashExplorer.Worker.start_link(arg)
       %{
         id: Zcashex,
@@ -37,7 +35,9 @@ defmodule ZcashExplorer.Application do
         limit: limit(size: 10_000, policy: Cachex.Policy.LRW, reclaim: 0.1),
         expiration: expiration(default: :timer.hours(1), interval: :timer.minutes(5)),
         warmers: warmers()
-      }
+      },
+      # Last: it serves only once the node client and :app_cache are up.
+      ZcashExplorerWeb.Endpoint
     ]
 
     # See https://hexdocs.pm/elixir/Supervisor.html

@@ -87,7 +87,7 @@ defmodule ZcashExplorerWeb.SearchTest do
 
     test "a key is refused, with nothing sent to the node and nothing cached", %{conn: conn} do
       conn = get(conn, "/search?q=zxviews1q" <> String.duplicate("qpzry9x8", 30))
-      assert html_response(conn, 422) =~ "This looks like a viewing key"
+      assert html_response(conn, 422) =~ "is a Sapling viewing key, matched by its prefix."
       assert get_resp_header(conn, "cache-control") == ["no-store"]
     end
 

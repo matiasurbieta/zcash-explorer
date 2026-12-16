@@ -33,7 +33,6 @@ defmodule ZcashExplorerWeb.Router do
     get "/transactions/:txid", TransactionController, :get_transaction
     get "/strip", PageController, :strip
     get "/privacy.html", PageController, :privacy
-    get "/key", PageController, :key
     get "/upgrades", PageController, :upgrades
   end
 

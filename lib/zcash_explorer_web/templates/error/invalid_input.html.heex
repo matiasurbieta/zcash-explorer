@@ -4,7 +4,7 @@
 <main class="wrap nf">
   <p class="eyebrow">Search · error 404</p>
   <h1>Not recognized</h1>
-  <p class="takeaway nf-lead"><%= if @q == "" do %>Nothing was typed.<% else %>‘<%= @q %>’ is not a block height, hash, transaction id or address.<% end %></p>
+  <%= if @q == "" do %><p class="takeaway nf-lead">Nothing was typed.</p><% end %>
   <.search_again id="inv-q" value={@q} />
   <h2 class="eyebrow nf-h" id="fmt-h">Search takes</h2>
   <div class="scroll-x nf-takes">

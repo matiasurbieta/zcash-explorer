@@ -6,59 +6,16 @@ defmodule ZcashExplorerWeb.PageView do
   # price/0 lived here reading a :price_cache that is never started, so it
   # raised on every call. Nothing referenced it.
 
-  @words ~w(no one two three four five six seven eight nine ten eleven twelve thirteen
-            fourteen fifteen sixteen seventeen eighteen nineteen twenty)
-
-  @doc ~S|A count in words, as the boards write them in prose: 11 is "eleven".|
-  def words(n) when n in 0..20, do: Enum.at(@words, n)
-  def words(n), do: Format.int(n)
-
   defp active(rows), do: Enum.filter(rows, &(&1.status == :active))
 
-  @doc ~S|The standfirst's first sentence: "Eleven upgrades are active on mainnet."|
-  def active_sentence(rows, network) do
-    case length(active(rows)) do
-      1 -> "One upgrade is active on #{network}."
-      n -> "#{String.capitalize(words(n))} upgrades are active on #{network}."
-    end
-  end
+  @doc "Whether the NU7 before → after card shows: while NU7 is active."
+  def nu7_card?(rows), do: Enum.any?(rows, &(&1.name == "NU7" and &1.status == :active))
 
-  @doc """
-  The timeline's sentence heading: how many activations landed in the latest
-  year, from the activation blocks' times. Without every time it can't count
-  a year, so it names the count only.
-  """
-  def tl_heading(rows) do
-    active = active(rows)
-    n = length(active)
-    year = &DateTime.from_unix!(&1).year
+  # The card's subsidy per block after NU7.
+  @nu7_subsidy 52_083_333
 
-    cond do
-      n == 0 ->
-        "No upgrade is active yet"
-
-      Enum.all?(active, &is_integer(&1.time)) ->
-        latest = year.(List.last(active).time)
-        k = Enum.count(active, &(year.(&1.time) == latest))
-
-        cond do
-          n == 1 ->
-            "One activation, in #{latest}"
-
-          k == n and n == 2 ->
-            "Both activations landed in #{latest}"
-
-          k == n ->
-            "All #{words(n)} activations landed in #{latest}"
-
-          true ->
-            "#{String.capitalize(words(k))} of the #{words(n)} activations landed in #{latest}"
-        end
-
-      true ->
-        "#{String.capitalize(words(n))} activations by height"
-    end
-  end
+  @doc "Whether the NU7 card already prints `zat` as the subsidy after NU7 (the halving card's Now, until the halving)."
+  def in_nu7_table?(rows, zat), do: zat == @nu7_subsidy and nu7_card?(rows)
 
   # The board's box: 224 px tall and at least 1,180 px wide, labels far above
   # (0), near above (66) or below (133) the axis at 132 px. In px of that
@@ -193,18 +150,6 @@ defmodule ZcashExplorerWeb.PageView do
     Enum.min(gaps ++ crossings, fn -> 1_000.0 end)
   end
 
-  # Mainnet's halvings before the tip, at Canopy's and NU6's heights, with
-  # those blocks' times; other networks' are not listed.
-  @halvings [{"1st", "Canopy", 1_046_400}, {"2nd", "NU6", 2_726_400}]
-  def past_halvings(rows, "mainnet", tip) do
-    for {nth, name, h} <- @halvings, h <= tip do
-      time = Enum.find_value(rows, &(&1.height == h && &1.time))
-      %{nth: nth, name: name, height: h, time: time}
-    end
-  end
-
-  def past_halvings(_rows, _network, _tip), do: []
-
   # A UTC date that Preferences can show as a local date or unix seconds.
   defp date(assigns) do
     ~H"""
@@ -216,12 +161,12 @@ defmodule ZcashExplorerWeb.PageView do
   defp unit("mainnet"), do: "ZEC"
   defp unit(_testnet), do: "TAZ"
 
-  # What each upgrade changed, in the board's words. NU8 points at its card's
-  # proposals while they show; any other upgrade without words here (NU6.1,
-  # NU6.2, an active NU8, a name zebra adds later) at the ZIP index.
-  defp what_changed(%{name: "NU8", props: true} = assigns) do
+  # What each upgrade changed, in the board's words. NU7 points at its
+  # before → after card while it shows; any other upgrade without words here
+  # (NU6.1, NU6.2, NU8, a name zebra adds later) at the ZIP index.
+  defp what_changed(%{name: "NU7", nu7_card: true} = assigns) do
     ~H"""
-    <span class="tag tag-planned">Draft</span><a href="#nu-h">Proposals listed above</a>
+    <.sw id="sprout" />Sprout frozen · <a href="#nu7-h">before → after below</a>
     """
   end
 
@@ -234,7 +179,7 @@ defmodule ZcashExplorerWeb.PageView do
       <% "Heartwood" -> %>Shielded coinbase
       <% "Canopy" -> %>Dev fund, first halving
       <% "NU5" -> %><.sw id="orchard" />Orchard pool, unified addresses
-      <% "NU6" -> %><.sw id="lockbox" />Lockbox and Zcash Community Grants (ZCG) streams, second halving
+      <% "NU6" -> %><.key_tip id="kt-lockbox" key={pool_key("lockbox")}><span><.sw id="lockbox" />Lockbox</span></.key_tip> and Zcash Community Grants (ZCG) streams, second halving
       <% "NU6.3" -> %><.sw id="ironwood" />Ironwood pool; <.sw id="orchard" />Orchard spend-only
       <% "NU7" -> %>25 s blocks, Network Sustainability Mechanism (NSM), <.sw id="sprout" />Sprout frozen
       <% name -> %><a href="https://zips.z.cash/">See the ZIP index<span class="sr"> for <%= name %></span></a>

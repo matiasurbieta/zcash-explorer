@@ -1,7 +1,7 @@
 <.strip strip={@strip} live={true} />
 <section class="band lane-sec" aria-label="Chain lane">
   <div class="wrap lane-wrap">
-    <div class="lane-top"><p class="eyebrow">The chain · next block → newest → final</p><p class="lane-nc num">Target 25 s</p></div>
+    <div class="lane-top"><p class="eyebrow">The chain · next block → newest → final</p></div>
     <div class="lane-row">
       <ol class="lane" role="list" id="lane" phx-hook="Lane">
         <.next_block mempool={@mempool} />
@@ -14,17 +14,15 @@
 </section>
 <main class="wrap home">
   <h1 class="sr">Zcash Explorer: live network dashboard</h1>
-  <.privacy privacy={@f.privacy} since={@f.since_nu63} tip={@f.tip} unit={@unit} />
-  <%= if @f.mix.blocks > 0 do %><.mix mix={@f.mix} as_of={@as_of} /><% end %>
+  <%!-- Recent transactions and their status first (spec rule 11), statistics after. --%>
   <div class="sec front">
     <div class="front-main">
-      <%= if @head do %><.recent latest={@f.latest} tip={@head.height} blocks={@f.mix.blocks} as_of={@as_of} unit={@unit} /><% end %>
+      <%= if @head do %><.recent latest={@f.latest} tip={@head.height} unit={@unit} /><% end %>
       <.issue coins={@f.new_coins} halving={@f.next_halving} head={@head} unit={@unit} />
     </div>
-    <.glance f={@f} tip={@f.tip} />
+    <.glance f={@f} />
   </div>
-  <section class="sec" aria-labelledby="key-h">
-    <.section_head eyebrow="Key" id="key-h" title="How to read this site" prov="The same marks and lines on every page" />
-    <.key />
-  </section>
+  <.privacy privacy={@f.privacy} since={@f.since_nu63} unit={@unit} />
+  <%!-- Only coinbases in the window: Recent transactions already says so. --%>
+  <%= if @f.mix.share do %><.mix mix={@f.mix} as_of={@as_of} /><% end %>
 </main>
