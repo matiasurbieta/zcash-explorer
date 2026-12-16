@@ -1,0 +1,10 @@
+<%!-- Pages2, "/search?q=zxviews1… without JavaScript". It names the prefix
+     that matched, never the key, and the form starts empty. --%>
+<main class="wrap nf">
+  <p class="eyebrow">Search · error 422</p>
+  <h1>Search</h1>
+  <div class="nf-alert" role="alert"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 14.5 13.5h-13z"></path><path d="M8 6.5v3M8 11.5h.01"></path></svg><span><%= if @kind == :spending do %>This looks like a spending key. Search does not take keys, so it was not sent to the node. Do not share it.<% else %>This looks like a viewing key. Search does not take keys, so it was not sent to the node.<% end %></span></div>
+  <p class="nf-match">Matched by its prefix: <span class="mono"><%= @prefix %></span> is a <%= @name %>.</p>
+  <.search_again id="key-q" />
+  <div class="nf-act"><.home_link /></div>
+</main>

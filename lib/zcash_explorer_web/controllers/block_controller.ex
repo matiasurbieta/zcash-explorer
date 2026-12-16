@@ -17,17 +17,28 @@ defmodule ZcashExplorerWeb.BlockController do
         |> ZcashExplorerWeb.CacheControl.for_confirmations(basic_block_data["confirmations"])
         |> render_block(hash, basic_block_data)
 
-      {:error, _reason} ->
-        conn |> ZcashExplorerWeb.CacheControl.no_store() |> not_found(hash)
+      # A node that is down or restarting is not a block that doesn't exist.
+      {:error, reason} ->
+        if missing?(reason),
+          do: conn |> ZcashExplorerWeb.CacheControl.no_store() |> not_found(),
+          else: unavailable(conn)
     end
   end
+
+  # zebra's answers for a block it does not have ("Block not found", "block
+  # height not in best chain") or for a string that is neither a hash nor a
+  # height ("parse error: ..."). Anything else (a refused connection, a
+  # timeout) says nothing about the block.
+  defp missing?(reason),
+    do: is_binary(reason) and reason =~ ~r/not found|not in best chain|parse error/i
 
   def index(conn, params) do
     limit = min(parse_int(params["limit"]) || @default_limit, @max_limit)
 
     case parse_int(params["block"]) || tip_height() do
+      # no tip: the node is down and the cache cold, as the API says too
       nil ->
-        not_found(conn, "blocks")
+        unavailable(conn)
 
       from_block ->
         render_index(conn, from_block, limit, is_nil(params["block"]))
@@ -59,17 +70,31 @@ defmodule ZcashExplorerWeb.BlockController do
 
   defp render_index(conn, from_block, limit, disable_previous) do
     to_block = max(from_block - limit, 0)
-    blocks_data = Headers.range(to_block, from_block)
 
-    render(conn, "blocks.html",
-      blocks_data: blocks_data,
-      disable_next: from_block == 0,
-      disable_previous: disable_previous,
-      date: "",
-      previous: from_block + limit,
-      next: to_block,
-      page_title: "Zcash latest blocks"
-    )
+    case Headers.range(to_block, from_block) do
+      {:ok, blocks_data} ->
+        render(conn, "blocks.html",
+          blocks_data: blocks_data,
+          disable_next: from_block == 0,
+          disable_previous: disable_previous,
+          date: "",
+          previous: from_block + limit,
+          next: to_block,
+          page_title: "Zcash latest blocks"
+        )
+
+      # A block the node did not give twice: no list with a hole in it.
+      :error ->
+        unavailable(conn)
+    end
+  end
+
+  defp unavailable(conn) do
+    conn
+    |> ZcashExplorerWeb.CacheControl.no_store()
+    |> put_status(:service_unavailable)
+    |> put_view(ZcashExplorerWeb.ErrorView)
+    |> render("503.html")
   end
 
   # A Zcashex call that exceeds its GenServer timeout exits rather than
@@ -95,10 +120,10 @@ defmodule ZcashExplorerWeb.BlockController do
     end
   end
 
-  defp not_found(conn, subject) do
+  defp not_found(conn) do
     conn
     |> put_status(:not_found)
     |> put_view(ZcashExplorerWeb.ErrorView)
-    |> render(:"404", subject: subject)
+    |> render("404.html")
   end
 end

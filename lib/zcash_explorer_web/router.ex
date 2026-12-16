@@ -2,23 +2,14 @@ defmodule ZcashExplorerWeb.Router do
   use ZcashExplorerWeb, :router
   import Phoenix.LiveView.Router
 
-  # Everything a page loads comes from this origin. data: images are for
-  # legacy.css's SVG icons and the address QR codes; drop data: once
-  # legacy.css is gone (Phase 12).
-  @security_headers %{
-    "content-security-policy" =>
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " <>
-        "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
-        "base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
-    "referrer-policy" => "same-origin"
-  }
+  # The CSP and referrer policy come from Plugs.SecurityHeaders, on every
+  # response.
 
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
     plug :fetch_live_flash
     plug :protect_from_forgery
-    plug :put_secure_browser_headers, @security_headers
     plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
   end
 
@@ -27,7 +18,6 @@ defmodule ZcashExplorerWeb.Router do
   # flash, no LiveViews. Their cache headers come from CacheControl.
   pipeline :public_cacheable do
     plug :accepts, ["html"]
-    plug :put_secure_browser_headers, @security_headers
     plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
     plug :merge_assigns, public_cache: true
   end

@@ -1,0 +1,29 @@
+<%!-- Pages2, "/search?q=xyz input not recognized". Keys never get here:
+     SearchController.classify/1 refuses them first. The table is the shapes
+     classify/1 routes, with this network's prefixes. --%>
+<main class="wrap nf">
+  <p class="eyebrow">Search · error 404</p>
+  <h1>Not recognized</h1>
+  <p class="takeaway nf-lead"><%= if @q == "" do %>Nothing was typed.<% else %>‘<%= @q %>’ is not a block height, hash, transaction id or address.<% end %></p>
+  <.search_again id="inv-q" value={@q} />
+  <h2 class="eyebrow nf-h" id="fmt-h">Search takes</h2>
+  <div class="scroll-x nf-takes">
+    <table class="t dense" aria-labelledby="fmt-h">
+      <thead><tr><th scope="col">Shape</th><th scope="col">Opens</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Digits, like <span class="mono">3674520</span></th><td>Block</td></tr>
+        <tr><th scope="row">64 hex characters</th><td>Block or transaction</td></tr>
+        <%= if ZcashExplorerWeb.LayoutView.testnet?(assigns) do %>
+        <tr><th scope="row"><span class="mono">tm…</span>, <span class="mono">t2…</span>, <span class="mono">textest1…</span></th><td>Transparent address</td></tr>
+        <tr><th scope="row"><span class="mono">ztestsapling1…</span>, <span class="mono">zt…</span></th><td>Shielded address</td></tr>
+        <tr><th scope="row"><span class="mono">utest1…</span></th><td>Unified address</td></tr>
+        <% else %>
+        <tr><th scope="row"><span class="mono">t1…</span>, <span class="mono">t3…</span>, <span class="mono">tex1…</span></th><td>Transparent address</td></tr>
+        <tr><th scope="row"><span class="mono">zs1…</span>, <span class="mono">zc…</span></th><td>Shielded address</td></tr>
+        <tr><th scope="row"><span class="mono">u1…</span></th><td>Unified address</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <div class="nf-act"><.home_link /></div>
+</main>

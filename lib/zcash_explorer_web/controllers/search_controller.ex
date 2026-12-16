@@ -11,13 +11,29 @@ defmodule ZcashExplorerWeb.SearchController do
     q = String.trim(params["q"] || params["qs"] || "")
 
     case classify(q) do
-      :height -> redirect(conn, to: "/blocks/#{q}")
-      :hash -> redirect(conn, to: hash_path(String.downcase(q)))
-      :transparent -> redirect(conn, to: "/address/#{q}")
-      :shielded -> redirect(conn, to: "/address/#{q}")
-      :unified -> redirect(conn, to: "/ua/#{q}")
-      {:key, kind} -> refuse(conn, 422, "key_refused.html", kind: kind)
-      :unknown -> refuse(conn, 404, "invalid_input.html", [])
+      :height ->
+        redirect(conn, to: "/blocks/#{q}")
+
+      :hash ->
+        redirect(conn, to: hash_path(String.downcase(q)))
+
+      :transparent ->
+        redirect(conn, to: "/address/#{q}")
+
+      :shielded ->
+        redirect(conn, to: "/address/#{q}")
+
+      :unified ->
+        redirect(conn, to: "/ua/#{q}")
+
+      {:key, _kind} ->
+        refuse_key(conn, q)
+
+      :unknown ->
+        refuse(conn, 404, "invalid_input.html",
+          q: q,
+          page_title: "Not recognized · Zcash Explorer"
+        )
     end
   end
 
@@ -26,18 +42,45 @@ defmodule ZcashExplorerWeb.SearchController do
   never be mistaken for an address and looked up.
   """
   def classify(q) do
+    case key(q) do
+      {kind, _prefix, _name} -> {:key, kind}
+      nil -> shape(q)
+    end
+  end
+
+  @doc """
+  The key `q` looks like, as `{kind, prefix, name}`, or nil. Each pattern
+  matches only the prefix (the rest is a lookahead): the refusal names that,
+  never the key. Each word of `q` is tried, so a key in quotes or after a
+  label is still one; an address, a hash or a height is one word, read as
+  before. Bech32 keys come in either case: a QR code carries capitals.
+  """
+  def key(q) do
+    q
+    |> String.split(~r/[^0-9A-Za-z-]+/, trim: true)
+    |> Enum.find_value(fn word ->
+      Enum.find_value(
+        [
+          {~r/^(zxviews|zxviewtestsapling)/i, :viewing, "Sapling viewing key"},
+          {~r/^(zivks|zivktestsapling)/i, :viewing, "Sapling incoming viewing key"},
+          {~r/^uview/i, :viewing, "unified viewing key"},
+          {~r/^uivk/i, :viewing, "unified incoming viewing key"},
+          {~r/^(ZiVK|ZiVt)/, :viewing, "Sprout viewing key"},
+          {~r/^secret-extended-key-/i, :spending, "Sapling spending key"},
+          {~r/^S[KT](?=[1-9A-HJ-NP-Za-km-z]{50,})/, :spending, "Sprout spending key"},
+          # A WIF private key: 51 or 52 base58 characters starting 5, K or L
+          # (mainnet) or 9 or c (testnet). No address or hash has that shape.
+          {~r/^[5KL9c](?=[1-9A-HJ-NP-Za-km-z]{50,51}$)/, :spending, "transparent private key"}
+        ],
+        fn {pattern, kind, name} ->
+          with [prefix | _] <- Regex.run(pattern, word), do: {kind, prefix, name}
+        end
+      )
+    end)
+  end
+
+  defp shape(q) do
     cond do
-      q =~ ~r/^(zxviews|zxviewtestsapling|zivks|zivktestsapling|uview|uivk|ZiVK|ZiVt)/ ->
-        {:key, :viewing}
-
-      q =~ ~r/^(secret-extended-key-|SK[1-9A-HJ-NP-Za-km-z]{50,}|ST[1-9A-HJ-NP-Za-km-z]{50,})/ ->
-        {:key, :spending}
-
-      # A WIF private key: 51 or 52 base58 characters starting 5, K or L
-      # (mainnet) or 9 or c (testnet). No address or hash has that shape.
-      q =~ ~r/^[5KL9c][1-9A-HJ-NP-Za-km-z]{50,51}$/ ->
-        {:key, :spending}
-
       q =~ ~r/^\d{1,10}$/ ->
         :height
 
@@ -67,6 +110,22 @@ defmodule ZcashExplorerWeb.SearchController do
       {:ok, %{"hash" => _}} -> "/blocks/#{hash}"
       _ -> "/transactions/#{hash}"
     end
+  end
+
+  @doc """
+  The 422 refusal for `q`, which `key/1` matched: no node call, not cached,
+  and a title that never repeats the input. Also used for a key typed into an
+  /address or /ua URL.
+  """
+  def refuse_key(conn, q) do
+    {kind, prefix, name} = key(q)
+
+    refuse(conn, 422, "key_refused.html",
+      kind: kind,
+      prefix: prefix,
+      name: name,
+      page_title: "Search · Zcash Explorer"
+    )
   end
 
   defp refuse(conn, status, template, assigns) do

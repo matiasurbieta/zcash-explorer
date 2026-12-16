@@ -1,5 +1,6 @@
 defmodule ZcashExplorerWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :zcash_explorer
+  @before_compile ZcashExplorerWeb.Plugs.SecurityHeaders
 
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
@@ -42,6 +43,8 @@ defmodule ZcashExplorerWeb.Endpoint do
   # :code_reloader configuration of your endpoint.
   if code_reloading? do
     socket "/phoenix/live_reload/socket", Phoenix.LiveReloader.Socket
+    # Live reload's frame runs an inline script, which the CSP blocks.
+    plug :live_reload_without_csp
     plug Phoenix.LiveReloader
     plug Phoenix.CodeReloader
   end
@@ -59,4 +62,10 @@ defmodule ZcashExplorerWeb.Endpoint do
   plug Plug.Session, @session_options
   plug ZcashExplorerWeb.Plugs.ConfigInjector
   plug ZcashExplorerWeb.Router
+
+  @doc false
+  def live_reload_without_csp(%{path_info: ["phoenix", "live_reload" | _]} = conn, _opts),
+    do: delete_resp_header(conn, "content-security-policy")
+
+  def live_reload_without_csp(conn, _opts), do: conn
 end

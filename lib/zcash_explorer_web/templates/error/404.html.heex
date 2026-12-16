@@ -1,0 +1,15 @@
+<%!-- Pages2, "/stats unknown page": also an unknown block or address. Only
+     pages that exist are listed (Pools and API come in Phases 10 and 13). --%>
+<main class="wrap nf">
+  <p class="eyebrow">Error 404</p>
+  <h1>Not found</h1>
+  <p class="takeaway nf-lead">This page does not exist.</p>
+  <.search_again id="nf-q" />
+  <h2 class="eyebrow nf-h" id="nf-pages">Pages</h2>
+  <ul class="nf-pages" aria-labelledby="nf-pages">
+    <li><a href="/blocks">Blocks</a><span>Newest first</span></li>
+    <li><a href="/mempool">Mempool</a><span>Waiting for a block</span></li>
+    <li><a href="/upgrades">Upgrades</a><span>Network upgrades by height</span></li>
+  </ul>
+  <div class="nf-act"><.home_link /></div>
+</main>

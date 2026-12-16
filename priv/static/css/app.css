@@ -160,6 +160,9 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 .zx .navlink{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;font:500 14px/20px var(--sans);color:var(--ink-2);text-decoration:none;cursor:pointer}
 .zx .navlink:hover{color:var(--ink);text-decoration:none}
 .zx .navlink[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
+/* over the orange stale band the underline sits 4 px up, clear of it: from
+   900 px, where the nav row is the header's bottom edge */
+@media (min-width:900px){.zx header:has(.strip.stale) .navlink[aria-current="page"]{box-shadow:inset 0 -4px 0 var(--bg),inset 0 -7px 0 var(--gold)}}
 /* inside: the row is the top edge of the page */
 .zx .navlink:focus-visible{outline-offset:-2px}
 .menu{position:relative;display:flex}
@@ -809,7 +812,7 @@ body:has(.tabbar){padding-bottom:64px}
 .nf{padding-top:clamp(32px,4vw,48px)}
 .zx .nf>h1{margin-top:8px}
 .nf-id{margin-top:12px;font:400 16px/24px var(--mono);color:var(--ink-2)}
-.nf-lead{max-width:68ch;margin-top:12px}
+.nf-lead{max-width:68ch;margin-top:12px;overflow-wrap:anywhere}
 .nf-search{display:flex;flex-wrap:wrap;gap:8px;max-width:560px;margin-top:24px}
 .nf-q{position:relative;flex:1 1 240px;min-width:0}
 .nf-q>.ic{position:absolute;top:14px;left:14px;color:var(--muted)}
@@ -818,6 +821,21 @@ body:has(.tabbar){padding-bottom:64px}
 .nf-act{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:24px;padding-top:12px;border-top:1px solid var(--rule)}
 .zx .nf-act>.btn-ghost{margin-left:-12px;padding:0 12px}
 .zx .nf-act>.btn-secondary+.btn-ghost{margin-left:0}
+/* the 404's Pages list and Not recognized's Search takes table (two
+   columns at most, as the board), the key refusal's danger box and the
+   closing rule, as wide as each other as the board draws them */
+.zx .nf-h{margin-top:28px}
+.nf-pages,.nf-takes,.nf-alert,.nf-act{max-width:640px}
+.nf-pages,.nf-takes{margin-top:8px}
+.nf-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));column-gap:24px;margin-bottom:0;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.nf-pages>li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;min-height:44px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.nf-pages a{font:600 14px/20px var(--sans)}
+.nf-pages span{font:400 13px/18px var(--sans);color:var(--muted)}
+.zx .nf-takes th[scope="row"]{width:52%;font-weight:400}
+.nf-alert{display:flex;align-items:flex-start;gap:10px;margin-top:20px;padding:12px 16px;border-radius:6px;background:var(--danger-bg);color:var(--danger-ink);font:600 14px/20px var(--sans)}
+.nf-alert>.ic{flex:none;margin-top:2px}
+.nf-match{margin-top:8px;font:400 13px/18px var(--sans);color:var(--muted)}
+.nf-match>.mono{color:var(--ink-2)}
 
 /* 3. Motion, only where the reader allows it: the live dot pulses over 2 s
    on LiveView pages, a new lane block slides in over 320 ms. Preferences'

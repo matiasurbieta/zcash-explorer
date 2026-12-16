@@ -79,14 +79,15 @@ defmodule ZcashExplorerWeb.ApiController do
         to = max(from - limit + 1, 0)
 
         case Headers.range(to, from) do
-          # Every lookup failed: the node is down, not the chain empty.
-          [] ->
-            error(conn, :unavailable)
-
-          headers ->
+          {:ok, [_ | _] = headers} ->
             conn
             |> cache(params["before"] != nil and Headers.final?(from))
             |> json(%{blocks: Enum.map(headers, &block_json/1), next_before: if(to > 0, do: to)})
+
+          # A block the node did not give twice, or none at all: never a
+          # listing with a hole in it.
+          _ ->
+            error(conn, :unavailable)
         end
 
       _ ->

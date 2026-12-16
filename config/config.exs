@@ -11,7 +11,13 @@ import Config
 config :zcash_explorer, ZcashExplorerWeb.Endpoint,
   url: [host: "localhost"],
   secret_key_base: "rVfb1mphofjIChVV5RIHW32JxP+aNNOGR4TaOrFSmEPhywkGmPjNHHj6QKCnMxDq",
-  render_errors: [view: ZcashExplorerWeb.ErrorView, accepts: ~w(html json), layout: false],
+  # Unknown paths and crashes render inside the shell (JSON stays JSON).
+  render_errors: [
+    view: ZcashExplorerWeb.ErrorView,
+    accepts: ~w(html json),
+    root_layout: {ZcashExplorerWeb.LayoutView, :root},
+    layout: false
+  ],
   pubsub_server: ZcashExplorer.PubSub,
   live_view: [signing_salt: "a4lss9+vZQHOxErTzxjNU4IuhAaslE0Z"]
 

@@ -7,6 +7,18 @@ defmodule ZcashExplorerWeb.AddressController do
   @max_range 1_000
   @fetch_concurrency 8
 
+  # A key typed into the URL by hand never reaches the node: the same refusal
+  # search gives, before any of the lookups below.
+  plug :refuse_keys when action in [:get_address, :get_ua]
+
+  defp refuse_keys(%{params: %{"address" => address}} = conn, _opts) do
+    if ZcashExplorerWeb.SearchController.key(address),
+      do: conn |> ZcashExplorerWeb.SearchController.refuse_key(address) |> halt(),
+      else: conn
+  end
+
+  defp refuse_keys(conn, _opts), do: conn
+
   # Shielded and unified addresses have no transparent balance or tx index, so
   # they must be routed away before any of the t-addr RPC calls below. These
   # used to be an `if` inside the transparent clauses whose `render/3` result
@@ -23,7 +35,7 @@ defmodule ZcashExplorerWeb.AddressController do
          {:ok, e} <- parse_height(e) do
       render_address(conn, address, s, e)
     else
-      :error -> invalid_address(conn, address)
+      :error -> invalid_address(conn)
     end
   end
 
@@ -46,11 +58,11 @@ defmodule ZcashExplorerWeb.AddressController do
         )
 
       {:error, _reason} ->
-        invalid_address(conn, ua)
+        invalid_address(conn)
     end
   end
 
-  def get_ua(conn, %{"address" => address}), do: invalid_address(conn, address)
+  def get_ua(conn, _params), do: invalid_address(conn)
 
   defp render_address(conn, address, s, e) do
     latest_block = latest_block()
@@ -72,7 +84,7 @@ defmodule ZcashExplorerWeb.AddressController do
         page_title: "Zcash Address #{address}"
       )
     else
-      {:error, _reason} -> invalid_address(conn, address)
+      {:error, _reason} -> invalid_address(conn)
     end
   end
 
@@ -130,10 +142,11 @@ defmodule ZcashExplorerWeb.AddressController do
     |> Base.encode64()
   end
 
-  defp invalid_address(conn, address) do
+  # An address the node does not know gets the site's 404 page.
+  defp invalid_address(conn) do
     conn
     |> put_status(:not_found)
     |> put_view(ZcashExplorerWeb.ErrorView)
-    |> render(:invalid_input, address: address)
+    |> render("404.html")
   end
 end

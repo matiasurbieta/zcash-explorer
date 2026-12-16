@@ -1,34 +1,21 @@
 defmodule ZcashExplorerWeb.ErrorView do
+  @moduledoc """
+  Pages2's error frames, inside the shell: the unknown page (404.html), the
+  search refusals (invalid_input.html, key_refused.html) and, for any other
+  status, error.html. JSON errors stay the status message.
+  """
   use ZcashExplorerWeb, :view
 
-  # If you want to customize a particular status code
-  # for a certain format, you may uncomment below.
-  # def render("500.html", _assigns) do
-  #   "Internal Server Error"
-  # end
-
-  # By default, Phoenix returns the status message from
-  # the template name. For example, "404.html" becomes
-  # "Not Found".
-  def template_not_found(template, _assigns) do
-    Phoenix.Controller.status_message_from_template(template)
+  def template_not_found(template, assigns) do
+    if Path.extname(template) == ".html",
+      do: render("error.html", assigns),
+      else: Phoenix.Controller.status_message_from_template(template)
   end
 
-  def render("invalid_input.html", _assigns) do
-    "Invalid input"
-  end
+  @doc "An error page's H1, also its tab title: from the status, never from the URL."
+  def heading(%Plug.Conn{status: 404}), do: "Not found"
+  def heading(%Plug.Conn{status: 503}), do: "Not available"
 
-  # Search refuses keys before any RPC. Only what is true goes here: nginx
-  # still logs the request line, so nothing claims the key was never stored.
-  def render("key_refused.html", %{kind: :viewing}) do
-    "This looks like a viewing key. Search does not take keys, so it was not sent to the node."
-  end
-
-  def render("key_refused.html", %{kind: :spending}) do
-    "This looks like a spending key. Search does not take keys, so it was not sent to the node. Do not share it."
-  end
-
-  def render("404.html", _assigns) do
-    "Not Found"
-  end
+  def heading(%Plug.Conn{status: status}),
+    do: status |> Plug.Conn.Status.reason_phrase() |> String.capitalize()
 end

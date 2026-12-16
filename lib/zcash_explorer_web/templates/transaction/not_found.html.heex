@@ -5,15 +5,6 @@
   <p class="mono hash nf-id"><span class="sr">Searched for </span><%= for line <- Enum.chunk_every(Format.chunks(@searched), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
   <% end %>
   <p class="takeaway nf-lead">No transaction with this id is in the chain or in this node’s mempool.</p>
-  <form class="nf-search" role="search" aria-label="Search again" action="/search">
-    <div class="nf-q">
-      <label class="sr" for="nf-q">Search by block height, transaction id or address</label>
-      <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
-      <input id="nf-q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Height, txid or address">
-    </div>
-    <button type="submit" class="btn btn-secondary">Search</button>
-  </form>
-  <div class="nf-act">
-    <a class="btn btn-ghost" href="/"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Home</a>
-  </div>
+  <.search_again id="nf-q" />
+  <div class="nf-act"><.home_link /></div>
 </main>

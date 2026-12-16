@@ -14,24 +14,33 @@ defmodule ZcashExplorer.Blocks.Headers do
   # change, so it is kept for the cache-wide hour instead of 15 s.
   @reorg_window 100
 
-  @doc "Summaries from `from_block` down to `to_block`, newest first."
+  @doc """
+  `{:ok, summaries}` from `from_block` down to `to_block`, newest first, or
+  `:error`. A listing is whole or not at all: a height that fails is asked
+  for once more, and if any still fails nothing is returned or cached. Only
+  heights above both the cached tip and every block the node gave may fail
+  and be left out: not mined yet, as the newer-page link can ask for.
+  """
   def range(to_block, from_block) do
     key = "block_headers:#{to_block}:#{from_block}"
 
-    case Cachex.fetch(:app_cache, key, fn -> {:commit, fetch(to_block, from_block)} end) do
+    case Cachex.fetch(:app_cache, key, fn -> fetch(to_block, from_block) end) do
       # Only the run that computed the value sets the TTL. Refreshing it on
       # every hit would slide the expiry forward under steady traffic and the
       # listing would never refresh. This Cachex version ignores a per-commit
       # ttl, so without it the entry would inherit the cache-wide 1h default.
       {:commit, headers} ->
         unless final?(from_block), do: Cachex.expire(:app_cache, key, :timer.seconds(15))
-        headers
+        {:ok, headers}
 
       {:ok, headers} ->
-        headers
+        {:ok, headers}
+
+      {:ignore, result} ->
+        result
 
       _ ->
-        []
+        :error
     end
   end
 
@@ -47,19 +56,46 @@ defmodule ZcashExplorer.Blocks.Headers do
   def tip, do: ZcashExplorer.Cache.field("metrics", "blocks")
 
   defp fetch(to_block, from_block) do
-    to_block..from_block
+    tip = tip()
+    {headers, failed} = summaries(Enum.to_list(to_block..from_block))
+
+    # Asked again: only a quick refusal, among blocks the node did give, of a
+    # height it should have. A second wait on a timeout would pass nginx's;
+    # a listing that failed whole means the node is down.
+    {again, given_up} =
+      Enum.split_with(failed, fn {height, slow?} ->
+        headers != [] and not slow? and not above?(height, tip)
+      end)
+
+    {retried, failed_again} = summaries(Enum.map(again, &elem(&1, 0)))
+    headers = Enum.sort_by(headers ++ retried, & &1["height"], :desc)
+    newest = headers |> Enum.map(& &1["height"]) |> Enum.max(fn -> -1 end)
+
+    if Enum.all?(given_up ++ failed_again, fn {h, _} -> above?(h, tip) and h > newest end),
+      do: {:commit, headers},
+      else: {:ignore, :error}
+  end
+
+  defp above?(height, tip), do: is_integer(tip) and height > tip
+
+  # {summaries, [{height, slow?}]} for the heights that failed
+  defp summaries(heights) do
+    heights
     |> Task.async_stream(&summary/1,
       max_concurrency: System.schedulers_online() * 2,
-      ordered: false,
       timeout: 20_000,
       on_timeout: :kill_task
     )
-    |> Enum.flat_map(fn
-      {:ok, {:ok, header}} -> [header]
-      _ -> []
+    |> Enum.zip(heights)
+    |> Enum.reduce({[], []}, fn
+      {{:ok, {:ok, header}}, _height}, {ok, failed} -> {[header | ok], failed}
+      {result, height}, {ok, failed} -> {ok, [{height, slow?(result)} | failed]}
     end)
-    |> Enum.sort_by(& &1["height"], :desc)
   end
+
+  defp slow?({:exit, :timeout}), do: true
+  defp slow?({:ok, {:error, "timeout"}}), do: true
+  defp slow?(_result), do: false
 
   # The txid list and the Equihash solution are most of the reply and nothing
   # listed reads them.

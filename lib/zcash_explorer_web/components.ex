@@ -261,13 +261,14 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
+  # A planned change gets the dashed tag, as every v2 board draws Sapling's.
   @key_pools [
-    {"ironwood", "Ironwood", "Active since NU6.3"},
-    {"sapling", "Sapling", "Active"},
-    {"orchard", "Orchard", "Spend-only since NU6.3"},
-    {"sprout", "Sprout", "Frozen since NU7"},
-    {"transparent", "Transparent", "Public"},
-    {"lockbox", "Lockbox", "Not circulating"}
+    {"ironwood", "Ironwood", "Active since NU6.3", nil},
+    {"sapling", "Sapling", "Deposits close in NU8", "tag-planned"},
+    {"orchard", "Orchard", "Spend-only since NU6.3", nil},
+    {"sprout", "Sprout", "Frozen since NU7", nil},
+    {"transparent", "Transparent", "Public", nil},
+    {"lockbox", "Lockbox", "Not circulating", nil}
   ]
   @key_kinds [
     coinbase: "New issuance; recipients and amounts are public",
@@ -303,8 +304,8 @@ defmodule ZcashExplorerWeb.Components do
       <div>
         <h3 class="eyebrow">Pools</h3>
         <ul>
-          <%= for {id, name, tag} <- @pools do %>
-          <li><span class={["mk", swatch(id)]} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class="tag"><%= tag %></span></span></li>
+          <%= for {id, name, tag, class} <- @pools do %>
+          <li><span class={["mk", swatch(id)]} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class={["tag", class]}><%= tag %></span></span></li>
           <% end %>
         </ul>
       </div>
@@ -333,6 +334,29 @@ defmodule ZcashExplorerWeb.Components do
         </ul>
       </div>
     </div>
+    """
+  end
+
+  @doc "Pages2's search form under an error page's lead. `value` keeps what was typed."
+  def search_again(assigns) do
+    assigns = assign_new(assigns, :value, fn -> nil end)
+
+    ~H"""
+    <form class="nf-search" role="search" aria-label="Search again" action="/search">
+      <div class="nf-q">
+        <label class="sr" for={@id}>Search by block height, transaction id or address</label>
+        <svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
+        <input id={@id} name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Height, txid or address" value={@value}>
+      </div>
+      <button type="submit" class="btn btn-secondary">Search</button>
+    </form>
+    """
+  end
+
+  @doc "The ← Home link that closes an error page."
+  def home_link(assigns) do
+    ~H"""
+    <a class="btn btn-ghost" href="/"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Home</a>
     """
   end
 end

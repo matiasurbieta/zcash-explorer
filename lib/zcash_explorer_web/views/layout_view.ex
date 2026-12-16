@@ -18,6 +18,30 @@ defmodule ZcashExplorerWeb.LayoutView do
 
   def current(_conn, _section), do: nil
 
+  # Every ErrorView page is a v2 page without a session. render_errors
+  # (unknown paths, crashes) hands the layout only status, kind, reason and
+  # stack, so those pages are told apart by their view, and their title
+  # comes from the status, never from the URL.
+  def error_page?(%{conn: %Plug.Conn{private: %{phoenix_view: ZcashExplorerWeb.ErrorView}}}),
+    do: true
+
+  def error_page?(_assigns), do: false
+
+  def v21?(assigns), do: assigns[:v21] || error_page?(assigns)
+
+  def title(assigns) do
+    cond do
+      assigns[:page_title] ->
+        assigns[:page_title]
+
+      error_page?(assigns) ->
+        ZcashExplorerWeb.ErrorView.heading(assigns.conn) <> " · Zcash Explorer"
+
+      true ->
+        " "
+    end
+  end
+
   def testnet?(assigns), do: assigns[:zcash_network] not in [nil, "mainnet"]
 
   @doc "The configured onion address, or nil."

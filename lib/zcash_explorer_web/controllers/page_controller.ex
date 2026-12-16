@@ -56,7 +56,8 @@ defmodule ZcashExplorerWeb.PageController do
   end
 
   def do_broadcast(conn, params) do
-    tx_hex = params["tx-hex"]
+    # A paste often brings a newline or spaces, which the node rejects.
+    tx_hex = if is_binary(params["tx-hex"]), do: String.trim(params["tx-hex"]), else: ""
 
     case Zcashex.sendrawtransaction(tx_hex) do
       {:ok, resp} ->

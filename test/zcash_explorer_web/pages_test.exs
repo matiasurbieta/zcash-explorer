@@ -376,6 +376,135 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       # the seven kind glyphs, 36 by 24
       assert length(Regex.scan(~r/<svg class="glyph" width="36" height="24"/, html)) == 7
+
+      # as every v2 board draws Sapling: dashed, a planned change
+      assert html =~
+               ~s(<span class="key-n">Sapling</span><span class="tag tag-planned">Deposits close in NU8</span>)
+    end
+  end
+
+  describe "broadcast" do
+    test "starts with an empty textarea", %{conn: conn} do
+      assert html_response(get(conn, "/broadcast"), 200) =~
+               ~r{<textarea id="broadcast"[^>]*></textarea>}
+    end
+
+    test "sends the pasted hex without its surrounding whitespace", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      post(conn, "/broadcast", %{"tx-hex" => "  0400008085202f89\r\n"})
+      assert_received {:rpc, "sendrawtransaction", ["0400008085202f89"]}
+    end
+
+    test "a tx-hex that is not a string is sent empty, not a 500", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      assert html_response(post(conn, "/broadcast", %{"tx-hex" => ["00"]}), 200)
+      assert_received {:rpc, "sendrawtransaction", [""]}
+    end
+  end
+
+  describe "block page" do
+    test "a block the node does not have is a 404", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/blocks/99999999")
+      assert html_response(conn, 404) =~ "This page does not exist."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "with the node down it is a 503, not a 404", %{conn: conn} do
+      conn = get(conn, "/blocks/3674502")
+      assert html_response(conn, 503) =~ "This node did not answer."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+  end
+
+  describe "block list (/blocks and /api/v1/blocks)" do
+    setup do
+      Cachex.put(:app_cache, "metrics", @metrics)
+      :ok
+    end
+
+    # getblock(h, 1) for #3,674,500 to the tip, #3,674,520, but `missing`
+    defp chain(missing \\ nil) do
+      for h <- 3_674_500..3_674_520, h != missing do
+        %{
+          "height" => h,
+          "hash" => h |> Integer.to_string(16) |> String.pad_leading(64, "0"),
+          "time" => 1_797_215_869 - (3_674_520 - h) * 75,
+          "size" => 1_000,
+          "difficulty" => 1.0,
+          "confirmations" => 3_674_521 - h,
+          "tx" => ["ab"]
+        }
+      end
+    end
+
+    defp rpc_count(method, params) do
+      receive do
+        {:rpc, ^method, ^params} -> 1 + rpc_count(method, params)
+      after
+        0 -> 0
+      end
+    end
+
+    test "lists every block" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+
+      html = html_response(get(build_conn(), "/blocks"), 200)
+      for h <- 3_674_500..3_674_520, do: assert(html =~ ~s(href="/blocks/#{h}"))
+
+      %{"blocks" => blocks} = json_response(get(build_conn(), "/api/v1/blocks"), 200)
+      assert Enum.map(blocks, & &1["height"]) == Enum.to_list(3_674_520..3_674_501//-1)
+    end
+
+    test "a block the node does not give, asked twice, is a 503 that nothing caches" do
+      ZcashExplorerWeb.StubNode.serve([], chain(3_674_510))
+
+      conn = get(build_conn(), "/blocks")
+      assert html_response(conn, 503) =~ "<h1>Not available</h1>"
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert rpc_count("getblock", ["3674510", 1]) == 2
+      assert Cachex.get(:app_cache, "block_headers:3674500:3674520") == {:ok, nil}
+
+      conn = get(build_conn(), "/api/v1/blocks")
+      assert %{"error" => "unavailable"} = json_response(conn, 503)
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert Cachex.get(:app_cache, "block_headers:3674501:3674520") == {:ok, nil}
+    end
+
+    test "with no tip known (node down, cache cold) the page is a 503 too", %{conn: conn} do
+      Cachex.del(:app_cache, "metrics")
+      conn = get(conn, "/blocks")
+      assert html_response(conn, 503) =~ "This node did not answer."
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "heights above the tip are not mined yet: left out, asked once, kept 15 s" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+
+      %{"blocks" => blocks} =
+        json_response(get(build_conn(), "/api/v1/blocks?before=3674526"), 200)
+
+      assert Enum.map(blocks, & &1["height"]) == Enum.to_list(3_674_520..3_674_506//-1)
+      assert rpc_count("getblock", ["3674521", 1]) == 1
+      assert {:ok, ttl} = Cachex.ttl(:app_cache, "block_headers:3674506:3674525")
+      assert ttl in 1..15_000
+    end
+
+    test "a height above the tip but below a block the node gave is a hole: 503" do
+      # the metrics warmer last saw #3,674,518; the node is already at #3,674,520
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "blocks", 3_674_518))
+      ZcashExplorerWeb.StubNode.serve([], chain(3_674_519))
+
+      conn = get(build_conn(), "/api/v1/blocks?before=3674521&limit=5")
+      assert %{"error" => "unavailable"} = json_response(conn, 503)
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+
+    test "a listing that failed whole (node down) is not asked again" do
+      ZcashExplorerWeb.StubNode.serve([], [])
+
+      assert json_response(get(build_conn(), "/api/v1/blocks"), 503)
+      assert rpc_count("getblock", ["3674510", 1]) == 1
     end
   end
 

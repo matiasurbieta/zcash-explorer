@@ -32,6 +32,37 @@ defmodule ZcashExplorerWeb.SearchTest do
                {:key, :spending}
     end
 
+    test "names the prefix that matched, never more of the key" do
+      assert SearchController.key("zxviews1q" <> String.duplicate("qpzry9x8", 30)) ==
+               {:viewing, "zxviews", "Sapling viewing key"}
+
+      assert SearchController.key("uivk1" <> String.duplicate("qpzry9x8", 30)) ==
+               {:viewing, "uivk", "unified incoming viewing key"}
+
+      assert SearchController.key("SK" <> String.duplicate("a", 50)) ==
+               {:spending, "SK", "Sprout spending key"}
+
+      assert SearchController.key("KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn") ==
+               {:spending, "K", "transparent private key"}
+
+      assert SearchController.key("t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9") == nil
+    end
+
+    test "a key in capitals, in quotes or after a label is still a key" do
+      vk = "zxviews1q" <> String.duplicate("qpzry9x8", 30)
+
+      assert SearchController.key(String.upcase(vk)) ==
+               {:viewing, "ZXVIEWS", "Sapling viewing key"}
+
+      assert SearchController.classify(~s("#{vk}")) == {:key, :viewing}
+
+      assert SearchController.classify("UFVK: uview1" <> String.duplicate("qpzry9x8", 30)) ==
+               {:key, :viewing}
+
+      assert SearchController.classify("‘KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn’") ==
+               {:key, :spending}
+    end
+
     test "anything else is not recognized" do
       assert SearchController.classify("") == :unknown
       assert SearchController.classify("hello") == :unknown
@@ -62,7 +93,7 @@ defmodule ZcashExplorerWeb.SearchTest do
 
     test "unrecognized input gets a 404 that is not cached", %{conn: conn} do
       conn = get(conn, "/search?q=hello")
-      assert html_response(conn, 404) =~ "Invalid input"
+      assert html_response(conn, 404) =~ "<h1>Not recognized</h1>"
       assert get_resp_header(conn, "cache-control") == ["no-store"]
     end
   end
