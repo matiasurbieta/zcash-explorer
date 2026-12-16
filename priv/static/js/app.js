@@ -288,7 +288,27 @@
   setInterval(tick, 1000);
 
   if (!window.LiveView || !window.Phoenix) return;
+  // A LiveView patch (Home's band) puts back the server's UTC text and ages.
+  document.addEventListener("phx:update", function () {
+    if (prefs.time !== "utc") applyTime(prefs.time);
+    tick();
+  });
   var hooks = {
+    // Home's lane: a new block re-inserts every card (the patch moves the
+    // keyed nodes), which drops the focus on <body>. Put it back on the same
+    // card, or on the Final link once that card has left the window.
+    Lane: {
+      beforeUpdate: function () {
+        var card = document.activeElement && document.activeElement.closest(".lane-blk");
+        this.focused = card && this.el.contains(card) ? card.id : null;
+      },
+      updated: function () {
+        if (!this.focused || this.el.contains(document.activeElement)) return;
+        var card = document.getElementById(this.focused);
+        var link = card ? card.querySelector("a") : document.querySelector(".lane-final a");
+        if (link) link.focus({ preventScroll: true });
+      }
+    },
     // /vk: keep the container log scrolled to its last line.
     VkContainerLog: {
       updated: function () {

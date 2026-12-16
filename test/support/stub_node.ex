@@ -13,7 +13,8 @@ defmodule ZcashExplorerWeb.StubNode do
   Serves `txs` (raw getrawtransaction maps, by their txid) and `blocks`
   (getblock(h, 1) maps, by their height or hash; at verbosity 2 each txid
   becomes its transaction from `txs`) for the calling test, and `subsidy`
-  (a getblocksubsidy answer) at any height from the first halving.
+  (a getblocksubsidy answer) at any height from the first halving. The
+  highest block served is the tip (getblockcount, getbestblockhash).
   """
   def serve(txs, blocks \\ [], subsidy \\ nil) do
     opts = %{
@@ -23,6 +24,7 @@ defmodule ZcashExplorerWeb.StubNode do
         Map.new(
           for(b <- blocks, id <- [Integer.to_string(b["height"]), b["hash"]], id, do: {id, b})
         ),
+      tip: Enum.max_by(blocks, & &1["height"], fn -> nil end),
       test: self()
     }
 
@@ -45,7 +47,7 @@ defmodule ZcashExplorerWeb.StubNode do
   def init(opts), do: opts
 
   @impl true
-  def call(conn, %{txs: txs, blocks: blocks, subsidy: subsidy, test: test}) do
+  def call(conn, %{txs: txs, blocks: blocks, subsidy: subsidy, tip: tip, test: test}) do
     {:ok, body, conn} = Plug.Conn.read_body(conn)
     %{"method" => method, "params" => params} = Jason.decode!(body)
     send(test, {:rpc, method, params})
@@ -63,6 +65,12 @@ defmodule ZcashExplorerWeb.StubNode do
 
         {"getblock", [id | _]} when is_map_key(blocks, id) ->
           %{"result" => blocks[id], "error" => nil}
+
+        {"getblockcount", []} when tip != nil ->
+          %{"result" => tip["height"], "error" => nil}
+
+        {"getbestblockhash", []} when tip != nil ->
+          %{"result" => tip["hash"], "error" => nil}
 
         {"getblock", _params} ->
           %{"result" => nil, "error" => %{"code" => -8, "message" => "Block not found"}}

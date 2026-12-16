@@ -1,13 +1,12 @@
 defmodule ZcashExplorer.Blocks.RecentBlocks do
   @moduledoc """
-  Keeps the last #{21} blocks and builds the home page's recent blocks and
-  recent transactions from them.
+  Keeps the last #{21} blocks, slimmed to what Home, the strip and the
+  upgrade estimates read, and pushes them on the `recent_blocks` topic when the
+  head changes.
 
-  This replaces two warmers that each re-fetched the same 21 full blocks every
-  15s, the second one also calling getrawtransaction for 20 transactions the
-  verbosity-2 blocks already contained. Now a tick costs one getbestblockhash
-  while the tip stands still, and getblockcount plus one getblock for the tip
-  and one per new block when it moves.
+  A tick costs one getbestblockhash while the tip stands still, and
+  getblockcount plus one getblock for the tip and one per new block when it
+  moves.
 
   Blocks near the tip can be reverted by a reorg (zebra finalizes only beyond
   99 blocks), so cached blocks are re-checked every tick: walking down from the
@@ -20,39 +19,33 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
   require Logger
 
   alias ZcashExplorer.Cache
-  alias ZcashExplorerWeb.BlockView
+  alias ZcashExplorer.Transactions.{Kind, Summary}
 
   @window 21
-  @recent_txs 20
+  # Examples kept per block, for Home's "Recent transactions".
+  @examples 10
 
   def interval, do: :timer.seconds(15)
 
   def execute(_state) do
+    cached = Cache.get("recent_blocks", [])
+
     with {:ok, best} <- Zcashex.getbestblockhash(),
          [_ | _] = blocks <-
-           update(
-             Cache.get("recent_blocks", []),
-             best,
-             &Zcashex.getblockcount/0,
-             &Zcashex.getblock(&1, 2)
-           ) do
-      block_cache = Enum.map(blocks, &block_summary/1)
-      transaction_cache = recent_transactions(blocks)
+           update(cached, best, &Zcashex.getblockcount/0, &Zcashex.getblock(&1, 2)) do
+      # Home's lane is pushed once per new head, reorgs included; a tick
+      # that finds the same head pushes nothing.
+      if head(blocks) != head(cached),
+        do:
+          Phoenix.PubSub.broadcast(
+            ZcashExplorer.PubSub,
+            "recent_blocks",
+            {:recent_blocks, blocks}
+          )
 
-      # The home page LiveViews used to re-read the cache every second per
-      # viewer; they now get the lists pushed once per tick, reorgs included.
-      Phoenix.PubSub.broadcast(
-        ZcashExplorer.PubSub,
-        "recent_blocks",
-        {:recent_blocks, block_cache, transaction_cache}
-      )
-
-      {:ok,
-       [
-         {"recent_blocks", blocks},
-         {"block_cache", block_cache},
-         {"transaction_cache", transaction_cache}
-       ]}
+      # Rewritten every tick even when unchanged, so the cache's one-hour
+      # expiry never drops it.
+      {:ok, [{"recent_blocks", blocks}]}
     else
       other ->
         Logger.error("Error while warming the recent blocks cache. #{inspect(other)}")
@@ -60,11 +53,13 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
     end
   end
 
+  defp head([%{"hash" => hash} | _]), do: hash
+  defp head(_empty), do: nil
+
   @doc """
   The window for the node's best block hash `best`. Between blocks the head
-  has not moved and nothing is fetched (this used to re-fetch the tip at
-  verbosity 2, up to ~600 KB, every 15 s); otherwise the window is refreshed
-  up to the current tip.
+  has not moved and nothing is fetched; otherwise the window is refreshed up
+  to the current tip.
   """
   def update([%{"hash" => best} | _] = cached, best, _tip, _fetch), do: cached
 
@@ -74,8 +69,9 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
 
   @doc """
   Brings `cached` (blocks, newest first) up to `tip`, fetching blocks with
-  `fetch.(height)`, and returns the window newest first. A failed fetch keeps
-  whatever was cached for that height.
+  `fetch.(height)` (getblock at verbosity 2), and returns the window newest
+  first, each block `slim/1`. A failed fetch keeps whatever was cached for
+  that height.
   """
   def refresh(cached, tip, fetch) do
     low = max(tip - @window + 1, 0)
@@ -104,49 +100,46 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
 
   defp put_fetched(blocks, h, fetch) do
     case fetch.(h) do
-      {:ok, %{} = block} -> Map.put(blocks, h, drop_raw_hex(block))
+      {:ok, %{} = block} -> Map.put(blocks, h, slim(block))
       _ -> blocks
     end
   end
 
-  # The raw hex doubles the size of every transaction and nothing here reads it.
-  defp drop_raw_hex(block) do
-    Map.update(block, "tx", [], fn txs ->
-      Enum.map(txs, fn
-        %{} = tx -> Map.delete(tx, "hex")
-        txid -> txid
-      end)
-    end)
-  end
-
-  defp block_summary(block) do
-    block = Zcashex.Block.from_map(block)
+  @doc """
+  A getblock(h, 2) answer as the window keeps it: the header fields, the
+  count of each `Transactions.Kind`, and up to #{@examples} transactions as
+  `%{"txid", "kind", "size", "summary"}` (the summary is `Summary.parts/3`
+  without the kind). The first transaction of each kind is always among them,
+  so every kind in the window has an example. A full block at verbosity 2 runs
+  to megabytes; this is a few kB.
+  """
+  def slim(%{"tx" => txs} = block) do
+    unit = if mainnet?(), do: "ZEC", else: "TAZ"
+    # zebra may leave a block's transactions without their height, which the
+    # coinbase sentence names.
+    txs = for tx <- txs, do: {Kind.of(tx), Map.put(tx, "height", block["height"])}
+    firsts = Enum.uniq_by(txs, &elem(&1, 0))
+    examples = firsts ++ Enum.take(txs -- firsts, @examples - length(firsts))
 
     %{
-      "height" => block.height,
-      "size" => block.size,
-      "hash" => block.hash,
-      "time" => BlockView.mined_time(block.time),
-      "tx_count" => BlockView.transaction_count(block.tx),
-      "output_total" => BlockView.output_total(block.tx)
+      "height" => block["height"],
+      "hash" => block["hash"],
+      "previousblockhash" => block["previousblockhash"],
+      "time" => block["time"],
+      "size" => block["size"],
+      "tx_count" => length(txs),
+      "kinds" => Enum.frequencies_by(txs, &elem(&1, 0)),
+      "txs" =>
+        for {kind, tx} <- examples do
+          %{
+            "txid" => tx["txid"],
+            "kind" => kind,
+            "size" => tx["size"],
+            "summary" => Summary.parts(tx, nil, kind: false, unit: unit)
+          }
+        end
     }
   end
 
-  defp recent_transactions(blocks) do
-    blocks
-    |> Enum.flat_map(&(&1["tx"] || []))
-    |> Enum.take(@recent_txs)
-    |> Enum.map(fn tx ->
-      tx = Zcashex.Transaction.from_map(tx)
-
-      %{
-        "txid" => tx.txid,
-        "block_height" => tx.height,
-        "time" => BlockView.mined_time(tx.time),
-        "tx_out_total" => BlockView.tx_out_total(tx),
-        "size" => tx.size,
-        "type" => BlockView.tx_type(tx)
-      }
-    end)
-  end
+  defp mainnet?, do: Application.get_env(:zcash_explorer, Zcashex)[:zcash_network] == "mainnet"
 end

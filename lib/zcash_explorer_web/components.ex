@@ -17,8 +17,8 @@ defmodule ZcashExplorerWeb.Components do
   app.js can flip it without knowing the copy. The warning is not a live
   region: its age ticks, and app.js announces the change to stale once
   instead. "Live" and its dot are always here and show only under a header
-  marked `data-live` (LiveView pages), so one cached fragment serves every
-  page.
+  marked `data-live` (LiveView pages) while the LiveView is connected, so one
+  cached fragment serves every page.
 
   The row's height must not depend on its contents: the shell reserves it
   before the fetch, and a page that moved when the strip arrived would jump.
@@ -26,7 +26,18 @@ defmodule ZcashExplorerWeb.Components do
   the groups on two lines below that (as the 768 boards draw them), and
   under 600 px MobileTx's mini strip, the first group's tip and final height.
   The warning keeps the same lines, the provenance on the second.
+
+  With `live={true}` it is a LiveView's own strip (Home), which it pushes: a
+  band of its own, marked `data-live`, that app.js never fetches, and a
+  landmark of its own, since it sits outside the header. A strip with
+  figures needs `live` either way.
   """
+  def strip(%{strip: nil, live: true} = assigns) do
+    ~H"""
+    <div class="strip band" data-live></div>
+    """
+  end
+
   def strip(%{strip: nil} = assigns) do
     ~H"""
     <div class="strip" data-strip-src="/strip"></div>
@@ -35,7 +46,7 @@ defmodule ZcashExplorerWeb.Components do
 
   def strip(assigns) do
     ~H"""
-    <div class={["strip", @strip.stale && "stale"]} data-strip-src="/strip">
+    <div class={["strip", @live && "band", @strip.stale && "stale"]} data-strip-src={unless @live, do: "/strip"} data-live={@live} role={@live && "region"} aria-label={@live && "Network status"}>
       <div class="wrap strip-row num">
         <i class="live-dot st-dot" aria-hidden="true"></i>
         <span class="st-a">
@@ -79,15 +90,49 @@ defmodule ZcashExplorerWeb.Components do
 
   defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
 
-  @doc "`zat` as ZEC with 8 decimals, the trailing zeros muted. The caller adds the unit."
+  @doc """
+  `zat` as ZEC with 8 decimals, the trailing zeros muted. The caller adds the
+  unit. `group` puts thousands separators in the whole part (Home's pools).
+  """
   def zec(assigns) do
     {significant, zeros} = Format.zec(assigns.zat)
+
+    significant =
+      if assigns[:group],
+        do: String.replace(significant, ~r/\d(?=(\d{3})+\.)/, "\\0,"),
+        else: significant
+
     assigns = assign(assigns, significant: significant, zeros: zeros)
 
     ~H"""
     <%= @significant %><%= if @zeros != "" do %><span class="z"><%= @zeros %></span><% end %>
     """
   end
+
+  @doc """
+  `Transactions.Summary.parts/3` with each amount's trailing zeros muted.
+  With `unit` ("ZEC"), the unit right after an amount is set small and muted,
+  as Home's table draws it; the transaction page keeps it full size.
+  """
+  def zec_sentence(assigns) do
+    assigns = assign(assigns, parts: small_unit(assigns.parts, assigns[:unit]))
+
+    ~H"""
+    <%= for part <- @parts do %><%= case part do %><% {:zec, zat} -> %><span class="num"><.zec zat={zat} /></span><% {:unit, unit} -> %><span class="unit"><%= unit %></span><% text -> %><%= text %><% end %><% end %>
+    """
+  end
+
+  defp small_unit(parts, nil), do: parts
+
+  defp small_unit([{:zec, _} = amount, text | parts], unit) when is_binary(text) do
+    case String.split(text, " " <> unit, parts: 2) do
+      ["", rest] -> [amount, {:unit, unit}, rest | small_unit(parts, unit)]
+      _ -> [amount | small_unit([text | parts], unit)]
+    end
+  end
+
+  defp small_unit([part | parts], unit), do: [part | small_unit(parts, unit)]
+  defp small_unit([], _unit), do: []
 
   @doc """
   6.1: the section rule, an eyebrow, the sentence heading (an h2 with `id`,
@@ -274,20 +319,6 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  @doc """
-  6.12: the key row under a proportion bar, one cell per pool: `items` are
-  `%{id, name, value, tag}` (value is the "ZEC · %" text, tag optional).
-  """
-  def key_row(assigns) do
-    ~H"""
-    <div class="eq key-row">
-      <%= for item <- @items do %>
-      <div><.pool id={item.id} name={item.name} /><span class="num"><%= item.value %></span><%= if item[:tag] do %><span><span class="tag"><%= item.tag %></span></span><% end %></div>
-      <% end %>
-    </div>
-    """
-  end
-
   # A planned change gets the dashed tag, as every v2 board draws Sapling's.
   @key_pools [
     {"ironwood", "Ironwood", "Active since NU6.3", nil},
@@ -367,6 +398,8 @@ defmodule ZcashExplorerWeb.Components do
           <li><span class={line} aria-hidden="true"></span><span><span class="key-n"><%= name %></span><span class="key-d"><%= means %></span></span></li>
           <% end %>
         </ul>
+        <p class="small key-st">The same grammar on status stamps</p>
+        <p class="key-stamps"><.status_stamp status={:pending} /><.status_stamp status={{:confirmed, 66}} /><.status_stamp status={:final} /></p>
       </div>
     </div>
     """

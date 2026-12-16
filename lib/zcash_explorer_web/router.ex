@@ -50,7 +50,8 @@ defmodule ZcashExplorerWeb.Router do
   scope "/", ZcashExplorerWeb do
     pipe_through :browser
 
-    get "/", PageController, :index
+    # Home is a LiveView: never publicly cached, its band pushed live.
+    live "/", HomeLive
     get "/broadcast", PageController, :broadcast
     post "/broadcast", PageController, :do_broadcast
     get "/payment-disclosure", PageController, :disclosure

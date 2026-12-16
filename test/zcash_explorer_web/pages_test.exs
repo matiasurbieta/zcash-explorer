@@ -62,27 +62,29 @@ defmodule ZcashExplorerWeb.PagesTest do
       }
     ])
 
-    Cachex.put(:app_cache, "block_cache", [
+    Cachex.put(:app_cache, "recent_blocks", [
       %{
         "height" => 3_674_520,
         "size" => 39_215,
         "hash" => String.duplicate("0", 64),
-        "time" => "2026-12-14 02:37:49 (36 s ago)",
-        "tx_count" => 10,
-        "output_total" => "0.45882094"
+        "time" => 1_797_215_869,
+        "tx_count" => 2,
+        "kinds" => %{coinbase: 1, deshielding: 1},
+        "txs" => [
+          %{
+            "txid" => String.duplicate("cd", 32),
+            "kind" => :deshielding,
+            "size" => 250,
+            "summary" => ["70 ZEC left the Ironwood pool."]
+          }
+        ]
       }
     ])
 
-    Cachex.put(:app_cache, "transaction_cache", [
-      %{
-        "txid" => String.duplicate("cd", 32),
-        "block_height" => 3_674_520,
-        "time" => "2026-12-14 02:37:49 (36 s ago)",
-        "tx_out_total" => "0.45882094",
-        "size" => 250,
-        "type" => "coinbase"
-      }
-    ])
+    Cachex.put(:app_cache, "networksolps", 36_935_868_762)
+    subsidy = Path.expand("../fixtures/block/getblocksubsidy_3674502.json", __DIR__)
+    Cachex.put(:app_cache, "subsidy", {3_674_520, subsidy |> File.read!() |> Jason.decode!()})
+    Cachex.put(:app_cache, "next_halving", {6_132_390, 26_041_666, 52_083_333})
   end
 
   describe "home" do
@@ -92,10 +94,52 @@ defmodule ZcashExplorerWeb.PagesTest do
 
     test "renders the warmers' values", %{conn: conn} do
       warm()
-      html = html_response(get(conn, "/"), 200)
-      assert html =~ "284.7 GB"
-      assert html =~ "243828.85261078"
-      assert html =~ "3674520"
+      conn = get(conn, "/")
+      html = html_response(conn, 200)
+      text = html |> String.replace(~r/<[^>]+>/, "") |> String.replace(~r/\s+/, " ")
+
+      # a session page: never stored by a shared cache
+      refute get_resp_header(conn, "cache-control") |> Enum.any?(&(&1 =~ "public"))
+      # the band: Home's own strip, the next block from the mempool, the lane
+      assert html =~
+               ~r/<div class="strip band( stale)?" data-live role="region" aria-label="Network status">/
+
+      refute html =~ "data-strip-src"
+      assert text =~ "Tip #3,674,520"
+      assert text =~ "Next block 1 tx · 2,345 B"
+      assert text =~ "0.1% of 2 MB · ≈ 25 s"
+      assert html =~ ~s(<li id="lb-3674520" class="lane-blk lane-tip">)
+      assert text =~ "#3,674,520Tip 2 tx · 39,215 B"
+      assert text =~ "1 of 100 confirmations Coinbase, 1 deshielding"
+      assert text =~ "… 98 more blocks inside the reorg window … Final up to #3,674,421"
+      # the paper
+      assert text =~ "28.85% of all ZEC is shielded: 4,931,964 of 17,094,446 ZEC."
+      assert text =~ "Ironwood holds 89.6% of shielded ZEC."
+      assert text =~ "Orchard 243,828.85261078ZEC 1.43%"
+      assert text =~ "Inside the shielded 28.85%"
+      assert text =~ "100.0% of transactions touched a shielded pool"
+      assert html =~ String.duplicate("cd", 32)
+
+      assert text =~
+               "Deshielding 70 ZEC left the Ironwood pool. cdcd cdcd … cdcd #3,674,520 Confirmed 1 of 100"
+
+      assert text =~ "0.52083333ZEC issued with every block"
+      assert text =~ "#6,132,390"
+      assert text =~ "36.94Gsol/s"
+      assert text =~ "114,709,983.5"
+      assert text =~ "284.7GB"
+      assert text =~ "How to read this site"
+      refute text =~ "All transactions"
+      refute text =~ "Track the migration"
+    end
+
+    test "a reload on a warm cache asks the node nothing", %{conn: conn} do
+      warm()
+      ZcashExplorerWeb.StubNode.serve([])
+
+      assert html_response(get(conn, "/"), 200)
+      assert html_response(get(build_conn(), "/"), 200)
+      refute_received {:rpc, _, _}
     end
   end
 

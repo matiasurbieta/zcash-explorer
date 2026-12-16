@@ -7,14 +7,6 @@ defmodule ZcashExplorerWeb.PageController do
   # only changes every 15s, so nginx and Cloudflare can answer for us.
   plug :cache_recent when action in [:blockchain_info_api, :supply]
 
-  # Home and Mempool are the LiveView pages: their strip says "Live".
-  def index(conn, _params) do
-    render(conn, "index.html",
-      live: true,
-      page_title: "Zcash Explorer - Search the Zcash Blockchain"
-    )
-  end
-
   # The status strip alone, for app.js to put into every page's empty shell.
   # It reads only the warmers' cache, which they refresh every 15s.
   def strip(conn, _params) do
@@ -25,7 +17,11 @@ defmodule ZcashExplorerWeb.PageController do
       strip ->
         conn
         |> ZcashExplorerWeb.CacheControl.recent()
-        |> html(Phoenix.HTML.Safe.to_iodata(ZcashExplorerWeb.Components.strip(%{strip: strip})))
+        |> html(
+          Phoenix.HTML.Safe.to_iodata(
+            ZcashExplorerWeb.Components.strip(%{strip: strip, live: false})
+          )
+        )
     end
   end
 

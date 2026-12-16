@@ -70,7 +70,8 @@
       </details>
     </div>
   </div>
-  <.strip strip={nil} />
+  <%!-- A full-page LiveView (Home) pushes its own strip, right under this. --%>
+  <%= unless assigns[:live_module] do %><.strip strip={nil} /><% end %>
 </header>
 <div class="page"><%= @inner_content %></div>
 <footer class="zx band ftr">

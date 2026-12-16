@@ -1,0 +1,243 @@
+defmodule ZcashExplorer.Home do
+  @moduledoc """
+  Home's figures, all read from the cache, so a reload makes no node call:
+  the blocks from RecentBlocks, the chain from MetricsWarmer, and the rest
+  from this warmer, once a minute: the hashrate, the block subsidy at the tip,
+  the next halving and the pools at NU6.3's activation block.
+
+  Each figure is a pure function of cached values. A figure over the recent
+  blocks covers only the blocks RecentBlocks holds (21 when warm), so the page
+  names it by that window ("Last 21 blocks"). nil means "Not available".
+  """
+  use Cachex.Warmer
+
+  alias ZcashExplorer.{Cache, Format, Upgrades}
+  alias ZcashExplorer.Blocks.Reward
+  alias ZcashExplorer.Transactions.Kind
+
+  @shielded ~w(sprout sapling orchard ironwood)
+  # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT): a block with
+  # 100 confirmations is final.
+  @final 100
+
+  # A minute once warm. Cachex runs a warmer's first execute before the cache
+  # can be read by name, so at boot the metrics read as missing: until the
+  # subsidy is in, the next run comes after 5 s, not a minute.
+  def interval, do: if(Cache.get("subsidy"), do: :timer.seconds(60), else: :timer.seconds(5))
+
+  def execute(_state) do
+    case Cache.get("metrics") do
+      %{"blocks" => tip} = metrics when is_integer(tip) ->
+        # It keeps its answer a day ("next_halving"); this keeps it warm.
+        _ = Upgrades.next_halving(tip)
+
+        pairs = [
+          {"networksolps", solps(Zcashex.getnetworksolps())},
+          {"subsidy", subsidy(tip, Zcashex.getblocksubsidy(tip))},
+          # Fetched once, then rewritten every run so the cache's one-hour
+          # expiry never drops it.
+          {"nu63_pools", Cache.get("nu63_pools") || nu63_pools(metrics)}
+        ]
+
+        {:ok, for({key, value} <- pairs, value != nil, do: {key, value})}
+
+      _cold ->
+        :ignore
+    end
+  end
+
+  defp solps({:ok, solps}) when is_integer(solps), do: solps
+  defp solps(_error), do: nil
+
+  defp subsidy(tip, {:ok, %{} = subsidy}), do: {tip, subsidy}
+  defp subsidy(_tip, _error), do: nil
+
+  # The pools at NU6.3's activation block (from the upgrades list): kept once
+  # the block is final; until then asked again.
+  defp nu63_pools(%{"upgrades" => %{}} = metrics) do
+    with %{height: h, status: :active} <-
+           Enum.find(Upgrades.list(metrics), &(&1.name == "NU6.3")),
+         {:ok, %{"valuePools" => [_ | _], "confirmations" => c} = block} when c >= @final <-
+           Zcashex.getblock(h, 1) do
+      Map.take(block, ~w(height time valuePools))
+    else
+      _ -> nil
+    end
+  end
+
+  defp nu63_pools(_metrics), do: nil
+
+  @doc """
+  Everything Home draws, from the cache only. `blocks` is the window, a pushed
+  one when given (RecentBlocks pushes it before the cache has it).
+  """
+  def figures(blocks \\ Cache.get("recent_blocks", [])) do
+    metrics = Cache.get("metrics") || %{}
+
+    %{
+      blocks: blocks,
+      # getblockchaininfo's height: the pools, difficulty and size are at it
+      tip: metrics["blocks"],
+      latest: latest_by_kind(blocks),
+      mix: mix(blocks),
+      interval: interval(blocks),
+      privacy: privacy(metrics),
+      since_nu63: since_nu63(Cache.get("nu63_pools"), metrics),
+      new_coins: new_coins(Cache.get("subsidy")),
+      next_halving: next_halving(Cache.get("next_halving"), metrics["blocks"]),
+      next_upgrade: next_upgrade(metrics),
+      hashrate: Cache.get("networksolps"),
+      difficulty: metrics["difficulty"],
+      size_on_disk: metrics["size_on_disk"]
+    }
+  end
+
+  @doc """
+  The newest transaction of each kind in `blocks` (newest first), for
+  "Recent transactions": each block's example (`RecentBlocks.slim/1`) with
+  its "height". No coinbase: every block has one, and the board lists none.
+  """
+  def latest_by_kind(blocks) do
+    for(
+      %{"height" => h, "txs" => txs} <- blocks,
+      %{"kind" => kind} = tx <- txs,
+      kind != :coinbase,
+      do: Map.put(tx, "height", h)
+    )
+    |> Enum.uniq_by(& &1["kind"])
+  end
+
+  @doc """
+  The window's transactions by kind, coinbase aside, and how many touched a
+  shielded pool (every kind but transparent): the board's "49.2% of
+  transactions touched a shielded pool", over `blocks` blocks.
+  """
+  def mix(blocks) do
+    counts =
+      Enum.reduce(blocks, %{}, fn block, sum ->
+        Map.merge(sum, block["kinds"] || %{}, fn _kind, a, b -> a + b end)
+      end)
+
+    total = Enum.sum(for {kind, n} <- counts, kind != :coinbase, do: n)
+    shielded = total - Map.get(counts, :transparent, 0)
+
+    %{
+      blocks: length(blocks),
+      total: total,
+      with_coinbase: total + Map.get(counts, :coinbase, 0),
+      kinds: for(kind <- Kind.all(), kind != :coinbase, do: {kind, Map.get(counts, kind, 0)}),
+      shielded: shielded,
+      share: if(total > 0, do: Format.percent(shielded, total, 1))
+    }
+  end
+
+  @doc """
+  Seconds between consecutive blocks of the window (20 intervals for 21
+  blocks), as `%{count, mean, median}` rounded to tenths; nil without two
+  consecutive blocks. Block times are the miners' clocks, so one interval can
+  be negative.
+  """
+  def interval(blocks) do
+    gaps =
+      for [%{"height" => h, "time" => t}, %{"height" => below, "time" => s}] <-
+            Enum.chunk_every(blocks, 2, 1, :discard),
+          below == h - 1,
+          do: t - s
+
+    case Enum.sort(gaps) do
+      [] ->
+        nil
+
+      sorted ->
+        n = length(sorted)
+        middle = Enum.slice(sorted, div(n - 1, 2), 2 - rem(n, 2))
+
+        %{
+          count: n,
+          mean: tenths(Enum.sum(sorted), n),
+          median: tenths(Enum.sum(middle), length(middle))
+        }
+    end
+  end
+
+  # sum / n rounded half up to tenths, in integers.
+  defp tenths(sum, n), do: Integer.floor_div(sum * 20 + n, 2 * n) / 10
+
+  @doc """
+  The supply by pool from getblockchaininfo, in zats: `%{supply, pools,
+  shielded, share, ironwood_share}`. `pools` are `{id, zat}` in valuePools'
+  order; shielded is Sprout, Sapling, Orchard and Ironwood, and `share` its
+  part of chainSupply (28.85% on Dec 14); `ironwood_share` is Ironwood's part
+  of the shielded value (89.6%). nil without the pools.
+  """
+  def privacy(%{"valuePools" => [_ | _] = pools, "chainSupply" => supply}) do
+    pools = for %{"id" => id} = pool <- pools, do: {id, zat(pool)}
+    shielded = Enum.sum(for {id, z} <- pools, id in @shielded, do: z)
+    ironwood = Enum.find_value(pools, fn {id, z} -> id == "ironwood" && z end)
+
+    if zat(supply) > 0 do
+      %{
+        supply: zat(supply),
+        pools: pools,
+        shielded: shielded,
+        share: Format.percent(shielded, zat(supply)),
+        ironwood_share: if(ironwood && shielded > 0, do: Format.percent(ironwood, shielded, 1))
+      }
+    end
+  end
+
+  def privacy(_metrics), do: nil
+
+  @doc """
+  Orchard since NU6.3: its value at the activation block (`nu63_pools`, the
+  cached getblock valuePools) against the tip's, as `%{height, time, then,
+  now, change}`; `change` reads "−93.5%". nil when either is missing.
+  """
+  def since_nu63(%{"valuePools" => at_nu63} = block, %{"valuePools" => [_ | _] = at_tip}) do
+    with then when is_integer(then) and then > 0 <- orchard(at_nu63),
+         now when is_integer(now) <- orchard(at_tip) do
+      sign = if now < then, do: "−", else: "+"
+
+      %{
+        height: block["height"],
+        time: block["time"],
+        then: then,
+        now: now,
+        change: sign <> Format.percent(abs(now - then), then, 1)
+      }
+    end
+  end
+
+  def since_nu63(_block, _metrics), do: nil
+
+  defp orchard(pools), do: Enum.find_value(pools, &(&1["id"] == "orchard" && zat(&1)))
+
+  @doc """
+  New coins per block at the tip, from the cached `{height,
+  getblocksubsidy}`: `%{height, total, rows}` with `Reward.split/1`'s rows
+  (miner, Zcash Community Grants, Lockbox). nil when not cached.
+  """
+  def new_coins({height, %{} = subsidy}) do
+    {total, rows} = Reward.split(subsidy)
+    %{height: height, total: total, rows: rows}
+  end
+
+  def new_coins(_missing), do: nil
+
+  @doc "The cached next halving `{height, subsidy after, subsidy now}`, unless the tip reached it."
+  def next_halving({height, _after, _now} = halving, tip) when is_integer(tip) and height > tip,
+    do: halving
+
+  def next_halving(_halving, _tip), do: nil
+
+  @doc "The first upgrade not active yet (NU8 until it activates), or nil."
+  def next_upgrade(%{"upgrades" => %{}} = metrics),
+    do: Enum.find(Upgrades.list(metrics), &(&1.status != :active))
+
+  def next_upgrade(_metrics), do: nil
+
+  # zebra's integer field, else the float one (as /api/v1/supply reads them).
+  defp zat(%{"chainValueZat" => zat}) when is_integer(zat), do: zat
+  defp zat(%{"chainValue" => zec}) when is_number(zec), do: round(zec * 100_000_000)
+  defp zat(_), do: 0
+end

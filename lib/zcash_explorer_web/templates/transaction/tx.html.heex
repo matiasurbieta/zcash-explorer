@@ -38,7 +38,7 @@
         <button type="button" class="btn btn-ghost print" data-print><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6V2h8v4M4 12H2.5V6h11v6H12M4 10h8v4H4z"></path></svg>Print receipt</button>
       </div>
     </div>
-    <p class="standfirst tx-lead"><.sentence parts={Summary.parts(@tx, @reward, unit: unit)} /></p>
+    <p class="standfirst tx-lead"><.zec_sentence parts={Summary.parts(@tx, @reward, unit: unit)} /></p>
     <%= case status do %>
       <% {:confirmed, n, _final_at, wait} -> %><p class="tx-line num"><%= n %> of 100 confirmations · final in ≈ <%= wait %> at 25 s per block</p>
       <% _other -> %>

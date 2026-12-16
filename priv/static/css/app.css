@@ -253,6 +253,9 @@ html:has(.tabbar){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom,0
 .live{font:600 11px/16px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
 .strip-row>.st-dot,.st-end>:is(.live-dot,.live){display:none}
 [data-live] .st-end>:is(.live-dot,.live){display:block}
+/* not while the LiveView is down or has not connected (JS off): the strip
+   says "own zebra node · as of", as on pages that are not live */
+body:has([data-phx-session]:not(.phx-connected)) [data-live] .st-end>:is(.live-dot,.live){display:none}
 .strip:not(.stale)>.strip-warn,.strip.stale>.strip-row:not(.strip-warn){display:none}
 /* the rule above the band stays, so the gold nav underline never meets it */
 .strip.stale{background:var(--warn);color:var(--on-warn)}
@@ -306,6 +309,8 @@ html:has(.tabbar){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom,0
 .key-n{display:block;font:600 13px/18px var(--sans)}
 .key-d{display:block;font:400 12px/16px var(--sans);color:var(--muted)}
 .key li>.tag{margin-top:4px}
+.zx .key-st{margin-top:20px}
+.key-stamps{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ln{margin-top:9px;border-top:1.5px solid var(--ink)}
 .ln.dashed{border-top-style:dashed;border-top-color:var(--ink-2)}
 .ln.dotted{border-top:2px dotted var(--ink-2)}
@@ -410,42 +415,70 @@ html:has(.tabbar){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom,0
 
 /* 6.12 Proportion bar with bracket, ruler, lens and key row. --w is a share
    in percent; the text sits only in a hollow segment. */
-.pbar-bracket{display:flex;gap:2px;margin-bottom:6px}
-.pbar-bracket>i{flex:var(--w) 1 0;height:8px;border:1px solid var(--ink);border-bottom:0}
+.pbar-bracket{display:flex;gap:2px;margin-top:6px}
+.pbar-bracket>i{flex:var(--w) 1 0;min-width:0;height:8px;border:1px solid var(--ink);border-bottom:0}
 .pbar-bracket>i+i{border:0}
-.pbar{display:flex;gap:2px;height:48px}
-.pbar>*{flex:var(--w) 1 0;min-width:3px}
+.pbar-bracket>.lb{min-width:4px;margin-left:6px}
+.pbar{display:flex;gap:2px;height:48px;margin-top:6px}
+.pbar>*,.pbar-g>*{flex:var(--w) 1 0;min-width:3px}
+.pbar-g{display:flex;gap:2px}
 .pbar>.p-lockbox{min-width:4px;margin-left:6px}
-.pbar>.hollow:not(:empty){display:flex;align-items:center;padding-left:12px;overflow:hidden;font:600 13px/18px var(--sans);color:var(--ink-2);white-space:nowrap}
-.pbar.lens{height:16px}
-.ruler{position:relative;height:18px;margin-top:6px;border-top:1px solid var(--edge);background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%) top/100% 4px no-repeat}
-.ruler>span{position:absolute;top:4px;left:calc(var(--x)*1%);transform:translateX(-50%);font:500 11px/14px var(--sans);color:var(--muted)}
+.pbar>.hollow{display:flex;align-items:center;min-width:0;overflow:hidden}
+.pbar>.hollow>span{min-width:0;margin-left:12px;padding-right:8px;overflow:hidden;text-overflow:ellipsis;font:600 13px/18px var(--sans);color:var(--ink-2);white-space:nowrap}
+.zx .pbar .k-mixed,.zx .minibar .k-mixed{box-shadow:inset 0 0 0 1px var(--edge)}
+.pbar.lens{height:16px;margin-top:0}
+/* majors every 25%, minors every 5%, the 100% tick at the end */
+.ruler{position:relative;height:20px;margin-top:6px;border-top:1px solid var(--edge);background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 25%) top/100% 6px no-repeat,repeating-linear-gradient(90deg,var(--rule-2) 0 1px,transparent 1px 5%) top/100% 3px no-repeat}
+.ruler::after{content:"";position:absolute;top:0;right:0;width:1px;height:6px;background:var(--edge)}
+.ruler>span{position:absolute;top:7px;left:calc(var(--x)*1%);transform:translateX(-50%);font:500 11px/12px var(--sans);color:var(--muted)}
 .ruler>span:first-child{transform:none}
 .ruler>span:last-child{transform:translateX(-100%)}
-.key-row>div{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--rule-2)}
-.key-row .num{font:400 14px/20px var(--sans)}
+/* the lens: dotted (derived) lines from the shielded span down to the full
+   width of the bar under it */
+.lens-link{display:block;width:100%;height:28px}
+.lens-link>path{fill:none;stroke:var(--edge);stroke-width:1;stroke-dasharray:1 3}
+.lens-cap{display:flex;align-items:center;gap:8px;margin:6px 0 8px;font:400 13px/18px var(--sans);color:var(--muted)}
+.lens-key{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:8px;font:500 13px/18px var(--sans);color:var(--ink-2)}
+.lens-key span{display:inline-flex;align-items:center;gap:6px}
+.lens-key>.lens-rest{display:flex;flex-wrap:wrap;gap:4px 20px}
+.lens-key .sw{width:10px;height:10px;margin:0;border-radius:0}
+.lens-key b{font-weight:600;color:var(--ink)}
 
 /* 6.13 Chain lane (Home, in the band): the next block dashed in gold, the
-   tip outlined in gold, the final line dashed in gold */
+   tip outlined in gold, the final line dashed in gold. The cards scroll in
+   their box; the final marker sits beside it, or under it on phones. */
+.lane-sec{border-top:1px solid var(--rule)}
 .lane-wrap{padding-block:20px 28px}
 .lane-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px}
-.zx .lane-top>.eyebrow,.zx .lane .eyebrow.gold{color:var(--gold)}
-.lane{display:flex;gap:8px;margin:0;padding:0 0 8px;list-style:none;overflow-x:auto}
+.zx .lane-sec .eyebrow{color:var(--gold)}
+.lane-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.lane{position:relative;flex:1 1 320px;min-width:0;display:flex;gap:8px;margin:-4px 0 0;padding:4px 0 8px;list-style:none;overflow-x:auto}
 .lane-next{flex:0 0 152px;padding:12px;border:1px dashed var(--gold);border-radius:2px}
+.lane-nt{margin-top:8px;font:600 14px/20px var(--sans)}
+.lane-nc{font:500 12px/16px var(--sans);color:var(--muted)}
+.lane-next>.lane-nc{margin-top:6px}
 .lane-fill{display:block;height:4px;margin-top:8px;background:var(--rule-2)}
 .lane-fill>i{display:block;width:calc(var(--w)*1%);min-width:2px;height:4px;background:var(--gold)}
-.lane-blk{flex:0 0 136px}
-.zx .lane-blk>a{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:2px;background:var(--surface);color:var(--ink);text-decoration:none}
+/* 152 px, as the next block: room for "9 min · 21 of 100" (the board's 136 fits "1/100") */
+.lane-blk{flex:0 0 146px}
+.zx .lane-blk>a{display:flex;flex-direction:column;gap:8px;height:100%;padding:12px 10px;border-radius:2px;background:var(--surface);color:var(--ink);text-decoration:none}
 .zx .lane-blk>a:hover{background:var(--hover)}
-.zx .lane-blk.tip>a{box-shadow:inset 0 0 0 1px var(--gold)}
-.lane-h{font:600 14px/20px var(--sans)}
+.zx .lane-tip>a{box-shadow:inset 0 0 0 1px var(--gold)}
+.lane-h{display:flex;align-items:baseline;justify-content:space-between;font:600 14px/20px var(--sans)}
 .lane-t{font:500 12px/16px var(--sans);color:var(--ink-2)}
-.lane-m{display:flex;align-items:center;justify-content:space-between;font:500 12px/16px var(--sans);color:var(--muted)}
+.lane-m{display:flex;align-items:center;justify-content:space-between;column-gap:6px;font:500 11px/16px var(--sans);color:var(--muted);white-space:nowrap}
+.lane-c{display:flex;align-items:center;gap:3px}
 .minibar{display:flex;gap:1px;height:6px}
 .minibar>i{flex:var(--w,1) 1 0;min-width:2px}
-.lane-gap{flex:0 0 auto;align-self:center;padding:0 16px;font:500 12px/16px var(--sans);color:var(--muted)}
-.lane-final{display:flex;flex:0 0 184px;gap:12px}
+.lane-more{display:block;margin-bottom:6px;color:var(--muted)}
+.lane>.lane-more{align-self:center;margin:0;padding:0 16px;font:500 12px/16px var(--sans)}
+.lane-final{display:flex;flex:0 0 156px;align-self:stretch;gap:12px;padding-bottom:8px}
 .lane-final::before{content:"";border-left:2px dashed var(--gold)}
+.lane-final>span{display:flex;flex-direction:column;font:500 12px/16px var(--sans)}
+.zx .lane-final a{font:600 14px/20px var(--sans);color:var(--ink)}
+/* Home pushes its own strip, a band under the header: on phones it stays
+   under the sticky header (56 px), as the header's own strip does elsewhere */
+@media (max-width:599px){@supports selector(:popover-open){.strip.band{position:sticky;top:56px;z-index:19}}}
 
 /* 6.14 Stepper: reached steps get a solid rule, the rest a dashed one */
 .stepper{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr));gap:16px 24px;margin:0;padding:0;list-style:none}
@@ -1045,6 +1078,73 @@ body:has(.tabbar){padding-bottom:64px}
 .nf-match{margin-top:8px;font:400 13px/18px var(--sans);color:var(--muted)}
 .nf-match>.mono{color:var(--ink-2)}
 
+/* page: Home (the Main board; HomeDark in dark). The band above, then the
+   paper: privacy with the supply bar, the mix, Recent transactions and new
+   coins beside At a glance (the article split), the Key. */
+.zx .na{margin-top:12px;font:500 16px/26px var(--sans);color:var(--muted)}
+.fig-v>.na{margin:0}
+.pv{display:flex;flex-wrap:wrap;gap:40px 108px}
+.pv-main{flex:7 1 480px;min-width:0}
+.pv-side{flex:4 1 300px;min-width:0}
+.pv-main>.display-xl{margin-top:12px}
+.pv-main>.standfirst{margin-top:16px}
+.pv-main>.prov{margin-top:12px}
+.pv-side>.figure{margin-top:12px}
+.nu63{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px 16px;margin-top:20px}
+.nu63-l{font:500 13px/18px var(--sans);color:var(--ink-2)}
+.nu63-b{display:block;height:12px;background:var(--sunk)}
+.nu63-b>i{display:block;width:calc(var(--w)*1%);height:12px}
+.pv-side>.takeaway{margin-top:20px}
+.supply{margin-top:40px}
+.cap-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 24px}
+.cap-l{font:600 14px/20px var(--sans)}
+.pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:24px;margin-top:32px;padding:0;list-style:none}
+.pools>li{padding-top:12px;border-top:1px solid var(--rule-2)}
+.pools .pool{display:flex}
+.pools .num{font:400 14px/20px var(--sans)}
+.pools .pool+.num{margin-top:4px}
+.zx :is(.pools,.split-key) .unit{font-size:12px}
+.pool-st{margin-top:8px}
+.mix{margin-top:32px}
+.pbar.mixbar{height:28px}
+.kinds-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px 24px;margin-top:20px;padding:0;list-style:none}
+.kinds-key>li{display:flex;align-items:flex-start;gap:10px}
+.kk-n{display:block;font:600 14px/20px var(--sans)}
+.kk-v{display:block;font:400 13px/18px var(--sans);color:var(--muted)}
+.front{display:flex;flex-wrap:wrap;gap:48px 133px}
+.front-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:48px}
+.front-side{flex:1 1 302px;min-width:0}
+.recent-t{margin-top:24px}
+/* 720 px, as drawn: the Status column's "Confirmed 19 of 100" is wider than
+   the board's "32 / 100", so the cells keep 8 px to the side and the stamp
+   takes two lines, "Confirmed" over "19 of 100", leaving Summary its room */
+.recent-t>.t{min-width:720px}
+.recent-t .stamp-confirmed{width:min-content;height:auto;padding-block:3px;white-space:normal}
+.zx .recent-t :is(th,td){padding-inline:8px}
+.recent-t th:nth-child(1){width:17.3%}
+.recent-t th:nth-child(2){width:38.1%}
+.recent-t th:nth-child(3){width:16.1%}
+.recent-t th:nth-child(4){width:12.3%}
+.recent-t th:nth-child(5){width:16.2%}
+.zx .recent-t th[scope="row"]{font-weight:400}
+.recent-t .mono{font-size:13px;white-space:nowrap}
+.kind-cell{display:flex;flex-wrap:wrap;gap:6px}
+.zx .recent-t .small{margin-top:2px}
+.fin-note{margin-top:8px}
+.fin-note path{stroke:var(--ink-2);stroke-dasharray:4 3}
+.issue{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px}
+.issue-main{flex:999 1 480px;min-width:0;padding-top:12px;border-top:1px solid var(--rule-2)}
+.issue-side{flex:1 1 240px;min-width:0;padding-top:12px;border-top:1px solid var(--rule-2)}
+.split-bar{display:flex;gap:2px;height:12px;margin-top:16px}
+.split-bar>*{flex:var(--w) 1 0;min-width:3px}
+.split-key{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:12px;padding:0;list-style:none}
+.split-key .num{display:block;font:400 14px/20px var(--sans)}
+.halv-c{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px}
+.glance{margin-top:24px}
+.fig-2{margin-left:20px}
+.fig-tag{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.home .key{margin-top:24px}
+
 /* 3. Motion, only where the reader allows it: the live dot pulses over 2 s
    on LiveView pages, a new lane block slides in over 320 ms. Preferences'
    Reduce motion (html.reduce) turns it off too. */
@@ -1059,7 +1159,7 @@ html:not(.reduce) .lane-blk.new{animation:zx-in 320ms cubic-bezier(.2,.7,.2,1)}
 /* print: the page on light paper, without the band (header, strip, menus,
    footer) or buttons. The dark set comes back light: paper has no dark mode. */
 @media print{
-header.band,footer.band,.zx .btn,.tabbar,.tx-tabs,.tx-page .times-in,:is(.tx-tools,.blk-tools)>details:not([open]),.adv:not([open]),.rep{display:none}
+header.band,footer.band,.strip.band,.lane-sec,.zx .btn,.tabbar,.tx-tabs,.tx-page .times-in,:is(.tx-tools,.blk-tools)>details:not([open]),.adv:not([open]),.rep{display:none}
 body:has(.tabbar){padding-bottom:0}
 .flow-wide>.flow{min-width:0}
 html.dark .zx,html:not(.light) .zx{--bg:#F3F1EF;--surface:#FBFAF8;--sunk:#EAE6E1;--hover:#EAE6E1;--rule:#E3DED7;--rule-2:#D2CBC3;--edge:#8A7F84;--ink:#1F1419;--ink-2:#4A3F44;--muted:#5F5B5C;--link:#4338CA;--coin-edge:#8C6100;--final-bg:#271219;--final-ink:#F3F1EF;--final-mark:#F3B724;--warn-bg:#FBE7CB;--warn-ink:#8A4B00;--danger-bg:#F8E4E1;--danger-ink:#A3261F;--p-ironwood:#6B2046;--p-sapling:#1E6E67;--p-orchard:#7E8C33;--p-sprout:#DDE4C8;--p-lockbox:#B3A385;--k-fully:#2B1520;--k-migration:#A8622C;--k-shielding:#245A9E;--k-deshielding:#9A7AC9;--k-mixed:#CFAE6C;color-scheme:light}

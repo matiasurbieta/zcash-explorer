@@ -82,9 +82,12 @@ defmodule ZcashExplorer.Blocks.Reward do
     end
   end
 
-  defp build(height, subsidy, block, paid) do
-    miner = zat(subsidy["miner"])
-
+  @doc """
+  getblocksubsidy's answer as `{total, rows}` in zats: the miner, each
+  funding stream (with its `address`), the founders' reward when there is one,
+  then the Lockbox. Home's "New coins per block" reads it at the tip.
+  """
+  def split(subsidy) do
     streams =
       for s <- subsidy["fundingstreams"] || [],
           do: %{to: :stream, name: name(s), zat: s["valueZat"], address: s["address"]}
@@ -99,13 +102,21 @@ defmodule ZcashExplorer.Blocks.Reward do
         do: [%{to: :founders, name: "Founders' reward", zat: zat(subsidy["founders"])}],
         else: []
 
-    # Fees to the miner: what the coinbase paid out beyond the subsidy it owed.
-    miner_fees = paid - miner - Enum.sum(for row <- streams ++ founders, do: row.zat)
+    miner = %{to: :miner, name: "Miner", zat: zat(subsidy["miner"])}
+    {zat(subsidy["totalblocksubsidy"]), [miner | streams] ++ founders ++ lockbox}
+  end
+
+  defp build(height, subsidy, block, paid) do
+    {total, rows} = split(subsidy)
+
+    # Fees to the miner: what the coinbase paid out beyond the subsidy it owed
+    # (the Lockbox is never an output).
+    miner_fees = paid - Enum.sum(for row <- rows, row.to != :lockbox, do: row.zat)
     fees = fees(block, paid)
 
     %{
-      rows: [%{to: :miner, name: "Miner", zat: miner} | streams] ++ founders ++ lockbox,
-      subsidy: zat(subsidy["totalblocksubsidy"]),
+      rows: rows,
+      subsidy: total,
       coinbase: paid,
       fees: fees,
       miner_fees: miner_fees,

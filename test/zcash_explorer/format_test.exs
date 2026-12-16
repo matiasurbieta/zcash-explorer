@@ -37,6 +37,12 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.percent(0, 7) == "0.00%"
   end
 
+  test "percent/3 rounds to other places: Ironwood's share of shielded, a reward share" do
+    assert Format.percent(441_975_697_831_442, 493_196_422_302_701, 1) == "89.6%"
+    assert Format.percent(41_666_668, 52_083_333, 0) == "80%"
+    assert Format.percent(1, 3, 3) == "33.333%"
+  end
+
   test "difficulty/1 separates thousands and keeps 2 decimals" do
     assert Format.difficulty(113_717_857.07811248) == "113,717,857.08"
     assert Format.difficulty(1.0) == "1.00"

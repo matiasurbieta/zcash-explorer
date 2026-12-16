@@ -25,20 +25,6 @@ defmodule ZcashExplorerWeb.TransactionView do
     float_value <> " " <> currency
   end
 
-  def orchard_actions(tx) do
-    case tx do
-      %{orchard: %{actions: actions}} when is_list(actions) -> length(actions)
-      _ -> 0
-    end
-  end
-
-  def ironwood_actions(tx) do
-    case tx do
-      %{ironwood: %{actions: actions}} when is_list(actions) -> length(actions)
-      _ -> 0
-    end
-  end
-
   @doc """
   Where `tx` stands: `:final`, `{:confirmed, n, final_at, wait}`, `:pending`
   (in the mempool) or `:replaced`: zebra found it only in a block a reorg took
@@ -383,13 +369,6 @@ defmodule ZcashExplorerWeb.TransactionView do
   defp address(out), do: List.first(get_in(out, ["scriptPubKey", "addresses"]) || [])
 
   defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
-
-  # Summary.parts/2 with each amount's trailing zeros muted.
-  defp sentence(assigns) do
-    ~H"""
-    <%= for part <- @parts do %><%= case part do %><% {:zec, zat} -> %><span class="num"><.zec zat={zat} /></span><% text -> %><%= text %><% end %><% end %>
-    """
-  end
 
   # A transparent address links to its page; a script type or an input that
   # could not be resolved does not. `short` cuts it in the middle.

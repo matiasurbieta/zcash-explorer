@@ -50,10 +50,13 @@ defmodule ZcashExplorer.Format do
     "#{int(div(tenths, 10))}.#{rem(tenths, 10)} kB"
   end
 
-  @doc "`part` of `whole` as a percentage with 2 decimals, in integers: `28.85%`."
-  def percent(part, whole) when is_integer(part) and is_integer(whole) and whole > 0 do
-    hundredths = div(part * 20_000 + whole, whole * 2)
-    "#{div(hundredths, 100)}." <> String.pad_leading("#{rem(hundredths, 100)}", 2, "0") <> "%"
+  @doc "`part` of `whole` as a percentage, rounded in integers to `places` decimals: `28.85%`."
+  def percent(part, whole, places \\ 2)
+      when is_integer(part) and part >= 0 and is_integer(whole) and whole > 0 do
+    scale = Integer.pow(10, places)
+    units = div(part * 200 * scale + whole, whole * 2)
+    frac = if places > 0, do: "." <> String.pad_leading("#{rem(units, scale)}", places, "0")
+    "#{div(units, scale)}#{frac}%"
   end
 
   @doc "A block's difficulty (zebra's float) with 2 decimals: `113,717,857.08`."

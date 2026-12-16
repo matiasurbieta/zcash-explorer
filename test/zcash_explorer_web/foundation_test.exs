@@ -73,7 +73,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
 
   describe "legacy.css" do
     test "is linked before app.css on a page that has not moved to v2.1", %{conn: conn} do
-      html = html_response(get(conn, "/"), 200)
+      html = html_response(get(conn, "/broadcast"), 200)
       assert html =~ ~r{href="/css/legacy.css".*href="/css/app.css"}s
     end
 
