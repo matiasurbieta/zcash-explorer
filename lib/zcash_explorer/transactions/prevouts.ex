@@ -16,26 +16,29 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   fraction of the full transaction with its raw hex.
   """
 
+  alias ZcashExplorer.Transactions.Kind
+
   @concurrency 8
   @timeout 12_000
 
-  @doc "`outputs` maps a funding txid to its vout list; tests pass a stub."
+  @doc "`outputs` maps a funding txid to its outputs (vout, then pqvout); tests pass a stub."
   def enrich(%{} = tx, outputs \\ &outputs/1) do
-    vin = tx["vin"] || []
+    tx = Map.put(tx, "vin", resolve(tx["vin"] || [], outputs))
+    # Post-quantum inputs (v7, ZIP 273) spend a pqvout, whose n follows the vout numbering.
+    if pqvin = tx["pqvin"], do: Map.put(tx, "pqvin", resolve(pqvin, outputs)), else: tx
+  end
 
-    enriched =
-      vin
-      |> Task.async_stream(&enrich_input(&1, outputs),
-        max_concurrency: @concurrency,
-        timeout: @timeout,
-        on_timeout: :kill_task
-      )
-      |> Enum.zip_with(vin, fn
-        {:ok, input}, _original -> input
-        _timeout, original -> original
-      end)
-
-    Map.put(tx, "vin", enriched)
+  defp resolve(inputs, outputs) do
+    inputs
+    |> Task.async_stream(&enrich_input(&1, outputs),
+      max_concurrency: @concurrency,
+      timeout: @timeout,
+      on_timeout: :kill_task
+    )
+    |> Enum.zip_with(inputs, fn
+      {:ok, input}, _original -> input
+      _timeout, original -> original
+    end)
   end
 
   defp enrich_input(%{"txid" => txid, "vout" => n} = input, outputs)
@@ -56,7 +59,7 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   defp outputs(txid) do
     fallback = fn ->
       case Zcashex.getrawtransaction(txid, 1) do
-        {:ok, tx} -> {:commit, Map.get(tx, "vout", [])}
+        {:ok, tx} -> {:commit, Kind.outputs(tx)}
         {:error, _reason} -> {:ignore, []}
       end
     end

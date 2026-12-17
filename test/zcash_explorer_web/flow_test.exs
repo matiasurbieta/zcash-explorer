@@ -25,7 +25,7 @@ defmodule ZcashExplorerWeb.FlowTest do
         do: %{kind: :address, label: "#{prefix}#{i}", value: i * 1_000, class: "p-transparent"}
       )
 
-  defp fee(zat), do: %{kind: :fee, label: "Fee", value: zat, class: "fl-fee"}
+  defp fee(zat), do: %{kind: :fee, label: "Fee", value: zat, class: "fl-fee", derived: true}
 
   # A strand's y at each end, from its path "M<x0> <y0>C… <x1> <y1>V…".
   defp ends(%{d: d}) do
@@ -107,7 +107,7 @@ defmodule ZcashExplorerWeb.FlowTest do
                class: "p-transparent",
                n: 0
              },
-             %{kind: :fee, label: "Fee", value: 170_000, class: "fl-fee"}
+             %{kind: :fee, label: "Fee", value: 170_000, class: "fl-fee", derived: true}
            ]
 
     %{width: 1280, height: 300, c: 150, from: [], mid: [pool], to: [output, fee]} =

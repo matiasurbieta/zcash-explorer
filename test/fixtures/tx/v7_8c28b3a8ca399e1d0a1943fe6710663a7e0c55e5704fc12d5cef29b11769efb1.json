@@ -1,0 +1,71 @@
+{
+ "_comment": "getrawtransaction 8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1 1 from the production mainnet node (zebra 8.0.0), block #3685005, Dec 17 2026, the first blocks after NU8. Hex, ciphertexts, proofs and Bonsai signatures stripped.",
+ "in_active_chain": true,
+ "height": 3685005,
+ "confirmations": 1,
+ "vin": [],
+ "vout": [],
+ "pqvin": [
+  {
+   "txid": "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024",
+   "vout": 0,
+   "scriptSig": {},
+   "sequence": 4294967295
+  }
+ ],
+ "pqvout": [
+  {
+   "value": 0.001,
+   "valueZat": 100000,
+   "n": 0,
+   "parameterSet": "bonsai",
+   "format": 0,
+   "scheme": 1,
+   "commitment": "3bc4f4e4c70aa1bd440fa165b98b6d55a9d05250052ec6675a069de19901190a"
+  },
+  {
+   "value": 0.0009,
+   "valueZat": 90000,
+   "n": 1,
+   "parameterSet": "bonsai",
+   "format": 0,
+   "scheme": 1,
+   "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b"
+  }
+ ],
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "vjoinsplit": [],
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "size": 8042,
+ "time": 1797478597,
+ "txid": "8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1",
+ "authdigest": "0b9a57bf12116cd84c6c406b03b56b0ff64cad96783c018c2a5b634190bcd1e4",
+ "overwintered": true,
+ "version": 7,
+ "versiongroupid": "8787a320",
+ "locktime": 0,
+ "expiryheight": 3685123,
+ "blockhash": "00000000001c5324e4bd7655bd7fdbf8ff25a01f36e1c3b9129080f9dd21a186",
+ "blocktime": 1797478597,
+ "valuePoolDeltas": [
+  {
+   "bundleType": 0,
+   "bundleVariant": 0,
+   "value": 0.0001,
+   "valueZat": 10000
+  },
+  {
+   "bundleType": 5,
+   "bundleVariant": 0,
+   "value": -0.0001,
+   "valueZat": -10000
+  }
+ ]
+}

@@ -93,6 +93,22 @@ defmodule ZcashExplorer.Blocks.FeesTest do
     assert Fees.per_tx(spends ++ [spend], &enrich/1) == List.duplicate(nil, 24) ++ [20_700]
   end
 
+  test "NU8: a v7 transaction's fee is the one it states, and none of its inputs is fetched" do
+    # 5ac45d17… (#3,685,001) spends a transparent output and states 5,000 zats;
+    # a v7 coinbase (#3,685,000's) ahead of it, as in a block
+    txs = [
+      fixture("tx/v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df.json"),
+      fixture("tx/v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29.json")
+    ]
+
+    no_fetch = fn
+      %{"vin" => []} = tx -> tx
+      tx -> flunk("fetched #{inspect(tx["vin"])}")
+    end
+
+    assert Fees.per_tx(txs, no_fetch) == [nil, 5_000]
+  end
+
   test "an NU8 v7 coinbase (empty vin, a top-level coinbase object) has no fee" do
     v7 = %{"vin" => [], "coinbase" => %{"coinbaseData" => "00"}, "vout" => [%{"valueZat" => 100}]}
     assert Fees.per_tx([v7], & &1) == [nil]

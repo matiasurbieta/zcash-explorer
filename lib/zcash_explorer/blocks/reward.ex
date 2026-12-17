@@ -9,7 +9,7 @@ defmodule ZcashExplorer.Blocks.Reward do
   grew by that subsidy minus the fees ZIP 235 burned. What the coinbase paid
   out minus that growth is the fees: 121,900 zats on #3,674,502.
   """
-  alias ZcashExplorer.Transactions.Kind
+  alias ZcashExplorer.Transactions.{Fee, Kind}
 
   # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT): a block with
   # 100 confirmations is final, and so is its reward.
@@ -71,7 +71,7 @@ defmodule ZcashExplorer.Blocks.Reward do
 
   @doc "What coinbase transaction `tx` paid out: its outputs plus any shielded ones."
   def coinbase(tx) do
-    Enum.sum(for out <- tx["vout"] || [], do: out["valueZat"]) +
+    Enum.sum(for out <- Kind.outputs(tx), do: out["valueZat"]) +
       Enum.sum(for pool <- Kind.pools(tx), do: max(Kind.change(tx, pool), 0))
   end
 
@@ -80,7 +80,7 @@ defmodule ZcashExplorer.Blocks.Reward do
          {:ok, %{"tx" => [txid | _]} = block} <- rpc.(:getblock, [height, 1]),
          {:ok, %{} = tx} <- rpc.(:getrawtransaction, [txid, 1]) do
       final = is_integer(block["confirmations"]) and block["confirmations"] >= @final
-      {if(final, do: :commit, else: :ignore), build(height, subsidy, block, coinbase(tx))}
+      {if(final, do: :commit, else: :ignore), build(height, subsidy, block, tx)}
     else
       _error -> {:ignore, nil}
     end
@@ -123,13 +123,16 @@ defmodule ZcashExplorer.Blocks.Reward do
     {zat(subsidy["totalblocksubsidy"]), [miner | streams] ++ founders ++ lockbox}
   end
 
-  defp build(height, subsidy, block, paid) do
+  defp build(height, subsidy, block, tx) do
     {total, rows} = split(subsidy)
+    paid = coinbase(tx)
 
     # Fees to the miner: what the coinbase paid out beyond the subsidy it owed
     # (the Lockbox is never an output).
     miner_fees = paid - Enum.sum(for row <- rows, row.to != :lockbox, do: row.zat)
-    fees = fees(block, paid)
+    # A v7 coinbase (NU8) states the block's fees, so a ZIP 233 burn, which
+    # shrinks the pools too, is never read as fees; older blocks use the identity.
+    fees = Fee.stated(tx) || fees(block, paid)
 
     %{
       rows: rows,

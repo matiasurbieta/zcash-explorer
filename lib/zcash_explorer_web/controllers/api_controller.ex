@@ -14,6 +14,7 @@ defmodule ZcashExplorerWeb.ApiController do
 
   alias ZcashExplorer.Addresses.History
   alias ZcashExplorer.Blocks.Headers
+  alias ZcashExplorer.Transactions.Kind
   alias ZcashExplorerWeb.{CacheControl, SearchController}
 
   @esplora_page 25
@@ -126,15 +127,21 @@ defmodule ZcashExplorerWeb.ApiController do
         block_time: tx["blocktime"] || tx["time"],
         final: CacheControl.final?(tx["confirmations"])
       },
-      vin: Enum.map(tx["vin"] || [], &esplora_vin/1),
+      vin: esplora_vins(tx),
       vout:
-        Enum.map(tx["vout"] || [], fn out ->
+        Enum.map(Kind.outputs(tx), fn out ->
           %{scriptpubkey_address: address(out), value: out["valueZat"]}
         end),
       fee: tx["fee_zat"],
       size: tx["size"]
     }
   end
+
+  # NU8 (ZIP 248): a v7 coinbase has an empty vin and a top-level `coinbase`
+  # object; clients still find the coinbase marker on the first input. Its
+  # post-quantum inputs (ZIP 273) follow the others, as its outputs do.
+  defp esplora_vins(%{"coinbase" => %{}}), do: [%{is_coinbase: true, prevout: nil}]
+  defp esplora_vins(tx), do: Enum.map(Kind.inputs(tx), &esplora_vin/1)
 
   defp esplora_vin(%{"coinbase" => _}), do: %{is_coinbase: true, prevout: nil}
 

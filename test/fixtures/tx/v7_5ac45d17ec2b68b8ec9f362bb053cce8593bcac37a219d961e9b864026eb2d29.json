@@ -1,0 +1,89 @@
+{
+ "_comment": "getrawtransaction 5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29 1 from the production mainnet node (zebra 8.0.0), block #3685001, Dec 17 2026, the first blocks after NU8. Hex, ciphertexts, proofs and Bonsai signatures stripped.",
+ "in_active_chain": true,
+ "height": 3685001,
+ "confirmations": 5,
+ "vin": [
+  {
+   "txid": "5c9ec1f97bf3942d1890178b709854c4e084c349d9f5def08b525e39ea93215d",
+   "vout": 1,
+   "scriptSig": {
+    "asm": "3045022100bdeacbc1fe95e32f40105dbf067a31a749241c96d8b9e894d364c662e9f5fe000220047dbd58fb7455dcba6b8a1662f7807f63b41d71352e34d8e0f9d0a918fbd654[ALL] 029560353a6d2fe9cf816ed7aac2b5453a8d9befd59bdbf1101498166c63c94eef",
+    "hex": "483045022100bdeacbc1fe95e32f40105dbf067a31a749241c96d8b9e894d364c662e9f5fe000220047dbd58fb7455dcba6b8a1662f7807f63b41d71352e34d8e0f9d0a918fbd6540121029560353a6d2fe9cf816ed7aac2b5453a8d9befd59bdbf1101498166c63c94eef"
+   },
+   "sequence": 4294967295
+  }
+ ],
+ "vout": [
+  {
+   "value": 0.0,
+   "valueZat": 0,
+   "n": 0,
+   "scriptPubKey": {
+    "asm": "OP_RETURN 4d6f76656420696e746f20706f73742d7175616e74756d205a4543206174204e55382e20547261636b206974206c6976653a207a65632e6b6169726f737265736561722e63682f7071",
+    "hex": "6a494d6f76656420696e746f20706f73742d7175616e74756d205a4543206174204e55382e20547261636b206974206c6976653a207a65632e6b6169726f737265736561722e63682f7071",
+    "type": "nulldata"
+   }
+  },
+  {
+   "value": 0.14164507,
+   "valueZat": 14164507,
+   "n": 1,
+   "scriptPubKey": {
+    "asm": "OP_DUP OP_HASH160 1f77f9fe46d25ea95d016f868d650f87b482a473 OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9141f77f9fe46d25ea95d016f868d650f87b482a47388ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash",
+    "addresses": [
+     "t1LjzgQ3nxWj4E7RS2Vufccm5G8EraGC1Ze"
+    ]
+   }
+  }
+ ],
+ "pqvout": [
+  {
+   "value": 0.01,
+   "valueZat": 1000000,
+   "n": 2,
+   "parameterSet": "bonsai",
+   "format": 0,
+   "scheme": 1,
+   "commitment": "1d1e51c3f7c631bf5d962e69bffa3c4327656f493d2b98395cec135580146255"
+  }
+ ],
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "vjoinsplit": [],
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "size": 363,
+ "time": 1797478419,
+ "txid": "5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29",
+ "authdigest": "41e0539b2684726e7876af96f59260172ec5cc4c32a359dacbf5be826183a7b0",
+ "overwintered": true,
+ "version": 7,
+ "versiongroupid": "8787a320",
+ "locktime": 0,
+ "expiryheight": 3685121,
+ "blockhash": "00000000010f38729ddebbfbffead479acab950b542c976b2b7f36ee7be85d0f",
+ "blocktime": 1797478419,
+ "valuePoolDeltas": [
+  {
+   "bundleType": 0,
+   "bundleVariant": 0,
+   "value": 5e-05,
+   "valueZat": 5000
+  },
+  {
+   "bundleType": 5,
+   "bundleVariant": 0,
+   "value": -5e-05,
+   "valueZat": -5000
+  }
+ ]
+}

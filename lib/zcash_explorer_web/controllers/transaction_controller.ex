@@ -71,12 +71,13 @@ defmodule ZcashExplorerWeb.TransactionController do
     do: is_binary(reason) and reason =~ ~r/^No such mempool|not found in mempool/i
 
   # A final page is cached for a day, so it must be whole: an input the node
-  # could not resolve leaves the fee and the sender unknown, and the next
-  # request may resolve it.
+  # could not resolve leaves its sender and amount unknown (and, before v7,
+  # the fee), and the next request may resolve it.
   defp cache(conn, tx, fee) do
     n = tx["confirmations"]
+    whole = fee && Enum.all?(Kind.inputs(tx), &is_integer(&1["valueSat"]))
 
-    if CacheControl.final?(n) and Kind.of(tx) != :coinbase and is_nil(fee),
+    if CacheControl.final?(n) and Kind.of(tx) != :coinbase and !whole,
       do: CacheControl.recent(conn),
       else: CacheControl.for_confirmations(conn, n)
   end

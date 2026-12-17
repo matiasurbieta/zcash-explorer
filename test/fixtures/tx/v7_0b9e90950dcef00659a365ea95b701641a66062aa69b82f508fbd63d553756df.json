@@ -1,0 +1,82 @@
+{
+ "_comment": "getrawtransaction 0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df 1 from the production mainnet node (zebra 8.0.0), block #3685000, Dec 17 2026, the first blocks after NU8. Hex, ciphertexts, proofs and Bonsai signatures stripped.",
+ "in_active_chain": true,
+ "height": 3685000,
+ "confirmations": 6,
+ "vin": [],
+ "vout": [
+  {
+   "value": 0.41712668,
+   "valueZat": 41712668,
+   "n": 0,
+   "scriptPubKey": {
+    "asm": "OP_HASH160 3ddfff4d886d023b1522495a30aa20d689750324 OP_EQUAL",
+    "hex": "a9143ddfff4d886d023b1522495a30aa20d68975032487",
+    "reqSigs": 1,
+    "type": "scripthash",
+    "addresses": [
+     "t3QCnVBcbYLdSUtXt8WSDArZa3B5yU8xGne"
+    ]
+   }
+  }
+ ],
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "vjoinsplit": [],
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "size": 144,
+ "time": 1797478390,
+ "txid": "0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df",
+ "authdigest": "91220e8ae1fb8984cb269ffed543d3997e8fa7fd321bce1a1d0a8e3e681b89a5",
+ "overwintered": true,
+ "version": 7,
+ "versiongroupid": "8787a320",
+ "locktime": 0,
+ "expiryheight": 3685000,
+ "blockhash": "0000000000b7cbadd508a206f88840f5236549458080ddb3f5c2bfc07c1c210d",
+ "blocktime": 1797478390,
+ "valuePoolDeltas": [
+  {
+   "bundleType": 0,
+   "bundleVariant": 0,
+   "value": -0.41712668,
+   "valueZat": -41712668
+  },
+  {
+   "bundleType": 1,
+   "bundleVariant": 0,
+   "value": 0.41597668,
+   "valueZat": 41597668
+  },
+  {
+   "bundleType": 5,
+   "bundleVariant": 0,
+   "value": 0.00115,
+   "valueZat": 115000
+  }
+ ],
+ "coinbase": {
+  "blockHeight": 3685000,
+  "blockSubsidy": 0.52083333,
+  "blockSubsidyZat": 52083333,
+  "lockboxDeposits": [
+   {
+    "lockboxId": 0,
+    "value": 0.06249999,
+    "valueZat": 6249999
+   },
+   {
+    "lockboxId": 1,
+    "value": 0.04166666,
+    "valueZat": 4166666
+   }
+  ],
+  "coinbaseData": "f09f8cb82f4d696e6564206279204c75786f722f"
+ }
+}

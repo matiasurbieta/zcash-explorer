@@ -7,7 +7,7 @@ defmodule ZcashExplorer.Transactions.FeeTest do
   """
   use ExUnit.Case, async: true
 
-  alias ZcashExplorer.Transactions.{Fee, Prevouts}
+  alias ZcashExplorer.Transactions.{Fee, Kind, Prevouts}
 
   @fixtures Path.expand("../fixtures/tx", __DIR__)
 
@@ -56,10 +56,56 @@ defmodule ZcashExplorer.Transactions.FeeTest do
     # no inputs at all: the rule would read its outputs as a negative fee
     assert fee("v7_coinbase_bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e") ==
              nil
+
+    # its fee entry is the block's fees, not a fee it paid
+    assert fee("v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df") == nil
   end
 
-  test "a v7 transaction's fee is unknown, never a guess" do
-    # v7 can spend post-quantum inputs outside vin: this would read -90,000.
+  # NU8's first blocks (#3,685,000 to #3,685,005): a v7 transaction states its
+  # fee (ZIP 2002: valuePoolDeltas' bundleType 5), and it can spend and pay
+  # post-quantum transparent outputs (pqvin, pqvout) the rule above never saw.
+  @v7 [
+    {"v7_83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024", 4_000,
+     "Ironwood to a post-quantum output"},
+    {"v7_2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6", 4_000,
+     "Ironwood to a post-quantum output"},
+    {"v7_8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1", 10_000,
+     "a post-quantum input to two post-quantum outputs"},
+    {"v7_309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45", 22_000,
+     "two post-quantum inputs into Ironwood"},
+    {"v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29", 5_000,
+     "a transparent input to two outputs and a post-quantum one"}
+  ]
+
+  for {name, zats, shape} <- @v7 do
+    test "v7, #{shape} #{String.slice(name, 3, 8)}, states #{zats} zats" do
+      assert fee(unquote(name)) == unquote(zats)
+    end
+  end
+
+  test "a v7 transaction's stated fee is what its inputs give minus what its outputs and pools take" do
+    # Each spent post-quantum output is in a v7 fixture, the transparent one in a funding one.
+    outputs = fn txid ->
+      case Path.wildcard(Path.join(@fixtures, "{v7,funding}_#{txid}.json")) do
+        [path] ->
+          path |> File.read!() |> Jason.decode!() |> then(&(&1["vout"] ++ (&1["pqvout"] || [])))
+
+        [] ->
+          []
+      end
+    end
+
+    for {name, zats, _shape} <- @v7 do
+      tx = name |> tx() |> Prevouts.enrich(outputs)
+      ins = Enum.sum(for input <- Kind.inputs(tx), do: input["valueSat"])
+      outs = Enum.sum(for out <- Kind.outputs(tx), do: out["valueZat"])
+      pools = Enum.sum(for pool <- Kind.pools(tx), do: Kind.change(tx, pool))
+      assert ins - outs - pools == zats, name
+    end
+  end
+
+  test "a v7 transaction without valuePoolDeltas has an unknown fee, never a guess" do
+    # v7 can spend post-quantum inputs outside vin: the rule would read -90,000.
     v7 = %{"version" => 7, "vin" => [], "pqvin" => [%{"valueZat" => 100_000}]}
     assert Fee.zat(Map.put(v7, "vout", [%{"valueZat" => 90_000}])) == nil
   end

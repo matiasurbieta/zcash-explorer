@@ -3,7 +3,7 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   alias ZcashExplorer.Blocks.Reward
   alias ZcashExplorer.Format
-  alias ZcashExplorer.Transactions.{Kind, Summary}
+  alias ZcashExplorer.Transactions.{Fee, Kind, Summary}
   alias ZcashExplorerWeb.{CacheControl, Flow, SearchController}
 
   # zebra can reorg the last 99 blocks: a transaction is final at 100
@@ -66,7 +66,7 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   @doc "The public amount the lead names, or nil for a kind that has none."
   def amount(tx, kind) when kind in [:deshielding, :transparent],
-    do: Enum.sum(for out <- tx["vout"] || [], do: out["valueZat"])
+    do: Enum.sum(for out <- Kind.outputs(tx), do: out["valueZat"])
 
   def amount(tx, kind) when kind in [:shielding, :migration],
     do: Enum.sum(for {_pool, zat} <- pool_changes(tx), zat > 0, do: zat)
@@ -141,7 +141,9 @@ defmodule ZcashExplorerWeb.TransactionView do
     used =
       [
         if(Kind.of(tx) != :coinbase and tx["vin"] not in [nil, []], do: "vin"),
-        if(tx["vout"] not in [nil, []], do: "vout")
+        if(tx["pqvin"] not in [nil, []], do: "pqvin"),
+        if(tx["vout"] not in [nil, []], do: "vout"),
+        if(tx["pqvout"] not in [nil, []], do: "pqvout")
         | for(pool <- Kind.pools(tx), do: String.capitalize(pool) <> " valueBalance")
       ]
       |> Enum.reject(&is_nil/1)
@@ -225,7 +227,7 @@ defmodule ZcashExplorerWeb.TransactionView do
 
   @doc ~S|The legend's name for the transparent boxes drawn: "output", "inputs and outputs".|
   def io_words(g) do
-    count = fn nodes -> Enum.count(nodes, &(&1.kind in [:address, :more])) end
+    count = fn nodes -> Enum.count(nodes, &(&1.kind in [:address, :pq, :more])) end
 
     case {count.(g.from), count.(g.to)} do
       {0, 0} -> nil
@@ -392,7 +394,7 @@ defmodule ZcashExplorerWeb.TransactionView do
   # An address in the drawings: linked when it is a transparent address.
   defp svg_party(assigns) do
     ~H"""
-    <%= cond do %><% is_nil(@n.label) -> %><text class="fl-mono fl-m" x={@x} y={@y}>Not available</text><% SearchController.classify(@n.label) == :transparent -> %><a href={"/address/#{@n.label}"}><text class="fl-mono fl-a" x={@x} y={@y}><%= Format.short(@n.label) %></text></a><% true -> %><text class="fl-mono" x={@x} y={@y}><%= Format.short(@n.label) %></text><% end %>
+    <%= cond do %><% is_nil(@n.label) -> %><text class="fl-mono fl-m" x={@x} y={@y}>Not available</text><% @n.kind == :pq -> %><text class="fl-b" x={@x} y={@y}><%= @n.label %></text><% SearchController.classify(@n.label) == :transparent -> %><a href={"/address/#{@n.label}"}><text class="fl-mono fl-a" x={@x} y={@y}><%= Format.short(@n.label) %></text></a><% true -> %><text class="fl-mono" x={@x} y={@y}><%= Format.short(@n.label) %></text><% end %>
     """
   end
 
@@ -401,8 +403,8 @@ defmodule ZcashExplorerWeb.TransactionView do
     ~H"""
     <rect class="fl-feebox" x={@n.x + 0.5} y={@n.y + 0.5} width={@n.w - 1} height={@n.h - 1}></rect>
     <text class="fl-b" x={@n.x + 20} y={@n.y + 24}>Fee</text>
-    <rect class="fl-tagbox" x={@n.x + 54.5} y={@n.y + 11.5} width="68" height="17" rx="2"></rect>
-    <text class="fl-tag" x={@n.x + 61} y={@n.y + 24}>derived</text>
+    <%= if @n.derived do %><rect class="fl-tagbox" x={@n.x + 54.5} y={@n.y + 11.5} width="68" height="17" rx="2"></rect>
+    <text class="fl-tag" x={@n.x + 61} y={@n.y + 24}>derived</text><% end %>
     <text class="fl-b num" x={@n.x + 20} y={@n.y + 50}><.svg_zec zat={@n.value} unit={@unit} /></text>
     """
   end

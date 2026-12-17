@@ -142,8 +142,8 @@
     </div>
 
     <section class="card tx-fee" aria-labelledby="fee-h">
-      <%!-- DERIVED only on a fee worked out here: "No fee" and "Not available" derive nothing. --%>
-      <div class="card-h"><h3 id="fee-h">Fee</h3><%= if kind != :coinbase and @fee do %><.key_tip id="kt-fee" key={derived_key()}><.derived /></.key_tip><% end %></div>
+      <%!-- DERIVED only on a fee worked out here: "No fee", "Not available" and a v7 transaction's stated fee derive nothing. --%>
+      <div class="card-h"><h3 id="fee-h">Fee</h3><%= if kind != :coinbase and is_integer(@fee) and is_nil(Fee.stated(@tx)) do %><.key_tip id="kt-fee" key={derived_key()}><.derived /></.key_tip><% end %></div>
       <%= cond do %>
       <% kind == :coinbase -> %>
       <p class="figure fee-v">No fee</p>
@@ -167,7 +167,7 @@
               <%= if kind == :coinbase do %><li><span class="sw coin" aria-hidden="true"></span>New coins and fees</li><% end %>
               <%= if s = Enum.find(g.strands, &(&1.class != "fl-fee")) do %><li><span class={"lg-strand #{s.class}"} aria-hidden="true"></span><%= case kind do %><% k when k in [:deshielding, :fully, :migration] -> %>Public value leaving the pool<% :shielding -> %>Public value entering the pool<% _ -> %>Public value<% end %> · width to scale</li><% end %>
               <%= if (io = io_words(g)) do %><li><span class="sw p-transparent" aria-hidden="true"></span>Transparent <%= io %> · public</li><% end %>
-              <%= if kind != :coinbase do %><li><svg class="lg-fee" viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20"></path></svg>Fee · derived</li><% end %>
+              <%= if kind != :coinbase do %><li><svg class="lg-fee" viewBox="0 0 20 8" aria-hidden="true"><path d="M0 4h20"></path></svg>Fee<%= if is_nil(Fee.stated(@tx)) do %> · derived<% end %></li><% end %>
             </ul>
           </figcaption>
           <div class="flow-wide" tabindex="0" role="region" aria-label="Flow diagram, scrolls sideways">
@@ -209,8 +209,8 @@
               <%= if f = gt.fee do %>
               <rect class="fl-feebox" x=".5" y={f.y + 0.5} width="357" height="63"></rect>
               <text class="fl-b" x="16" y={f.y + 24}>Fee</text>
-              <rect class="fl-tagbox" x="48.5" y={f.y + 11.5} width="68" height="17" rx="2"></rect>
-              <text class="fl-tag" x="55" y={f.y + 24}>derived</text>
+              <%= if f.derived do %><rect class="fl-tagbox" x="48.5" y={f.y + 11.5} width="68" height="17" rx="2"></rect>
+              <text class="fl-tag" x="55" y={f.y + 24}>derived</text><% end %>
               <text class="fl-b num" x="16" y={f.y + 50}><.svg_zec zat={f.value} unit={unit} /></text>
               <% end %>
               <text class="fl-m"><%= for {line, i} <- Enum.with_index(tall_notes(gt, unit)) do %><tspan x="0" y={gt.notes + 18 * i}><%= line %></tspan><% end %></text>
@@ -304,7 +304,7 @@
       <%= if kind != :coinbase do %>
       <div>
         <dt>How the fee is computed</dt>
-        <dd><span>Transparent inputs − transparent outputs + the pools' value balances.<%= if split do %> Since NU7, 40% goes to the miner and 60% is removed from supply (ZIP 235).<% end %></span></dd>
+        <dd><span><%= if Fee.stated(@tx), do: "The transaction states its fee (ZIP 2002).", else: "Transparent inputs − transparent outputs + the pools' value balances." %><%= if split do %> Since NU7, 40% goes to the miner and 60% is removed from supply (ZIP 235).<% end %></span></dd>
       </div>
       <% end %>
     </dl>

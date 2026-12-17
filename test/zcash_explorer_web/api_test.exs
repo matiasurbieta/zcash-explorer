@@ -91,5 +91,32 @@ defmodule ZcashExplorerWeb.ApiTest do
       assert in_zat - Enum.sum(Enum.map(json.vout, & &1.value)) == 20_700
       refute Map.has_key?(json.status, :confirmations)
     end
+
+    test "NU8: a v7 coinbase still has its coinbase input" do
+      cb = "v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df"
+      raw = Path.join(@fixtures, "#{cb}.json") |> File.read!() |> Jason.decode!()
+
+      assert [%{is_coinbase: true, prevout: nil}] = ApiController.esplora_tx(raw).vin
+    end
+
+    test "NU8: a post-quantum output is listed without an address, and the amounts add up" do
+      # #3,685,001: 1 transparent input, 2 transparent outputs, 1 post-quantum one
+      name = "v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29"
+      raw = Path.join(@fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()
+
+      outputs = fn funding ->
+        (Path.join(@fixtures, "funding_#{funding}.json")
+         |> File.read!()
+         |> Jason.decode!())["vout"]
+      end
+
+      tx = Prevouts.enrich(raw, outputs)
+      json = ApiController.esplora_tx(Map.put(tx, "fee_zat", Fee.zat(tx)))
+
+      assert json.fee == 5_000
+      assert [_, _, %{scriptpubkey_address: nil, value: 1_000_000}] = json.vout
+      assert [%{prevout: %{value: in_zat}}] = json.vin
+      assert in_zat - Enum.sum(Enum.map(json.vout, & &1.value)) == 5_000
+    end
   end
 end

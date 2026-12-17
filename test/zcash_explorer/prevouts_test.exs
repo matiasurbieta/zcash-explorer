@@ -30,6 +30,20 @@ defmodule ZcashExplorer.Transactions.PrevoutsTest do
     assert Prevouts.enrich(tx, &outputs/1) == tx
   end
 
+  test "resolves post-quantum inputs (pqvin) from the post-quantum outputs they spend" do
+    # #3,685,005's 309b61c5… spends 2b0b16f3…'s pqvout 0 and 8c28b3a8…'s pqvout 1;
+    # a pqvout's n continues its transaction's vout numbering.
+    fixture = fn name ->
+      Path.expand("../fixtures/tx/v7_#{name}.json", __DIR__) |> File.read!() |> Jason.decode!()
+    end
+
+    outputs = fn txid -> fixture.(txid)["vout"] ++ fixture.(txid)["pqvout"] end
+    tx = fixture.("309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45")
+
+    assert [%{"valueSat" => 100_000, "address" => nil}, %{"valueSat" => 90_000}] =
+             Prevouts.enrich(tx, outputs)["pqvin"]
+  end
+
   test "leaves a coinbase input alone" do
     tx = %{"vin" => [%{"coinbase" => "0332243300"}]}
     assert Prevouts.enrich(tx, &outputs/1) == tx

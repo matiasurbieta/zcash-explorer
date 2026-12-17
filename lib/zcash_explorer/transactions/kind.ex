@@ -32,7 +32,7 @@ defmodule ZcashExplorer.Transactions.Kind do
   def of(%{"coinbase" => %{}}), do: :coinbase
 
   def of(tx) do
-    case {pools(tx), tx["vin"] not in [nil, []], tx["vout"] not in [nil, []]} do
+    case {pools(tx), inputs(tx) != [], outputs(tx) != []} do
       {[], _in, _out} -> :transparent
       {_pools, true, true} -> :mixed
       {_pools, true, false} -> :shielding
@@ -41,6 +41,16 @@ defmodule ZcashExplorer.Transactions.Kind do
       {_several, false, false} -> :migration
     end
   end
+
+  @doc """
+  The transparent inputs of `tx`: since NU8 (v7) also the post-quantum ones
+  (`pqvin`, ZIP 273), which spend outputs that carry a commitment instead of
+  an address.
+  """
+  def inputs(tx), do: (tx["vin"] || []) ++ (tx["pqvin"] || [])
+
+  @doc "The transparent outputs of `tx`, the post-quantum ones (`pqvout`) last, as zebra numbers them."
+  def outputs(tx), do: (tx["vout"] || []) ++ (tx["pqvout"] || [])
 
   @doc ~S|The pools `tx` touched, as valuePools ids in spec 4.2's order: `["ironwood"]`.|
   def pools(tx) do
