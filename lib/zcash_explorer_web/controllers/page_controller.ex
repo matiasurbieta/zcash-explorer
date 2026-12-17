@@ -25,156 +25,163 @@ defmodule ZcashExplorerWeb.PageController do
     end
   end
 
-  # Today's policy inside the shell, without a session (Phase 6 rewrites the
-  # copy). 15s, so a deploy's change shows at once.
+  # Without a session, so reading it sets no cookie. 15s, so a deploy's
+  # change shows at once.
   def privacy(conn, _params) do
     conn
     |> ZcashExplorerWeb.CacheControl.recent()
-    |> render("privacy.html", page_title: "Zcash Explorer - Privacy Policy")
+    |> render("privacy.html", v21: true, page_title: "Privacy · Zcash Explorer")
   end
 
   # The router sets :to for each route that moved.
   def moved(conn, _params),
     do: conn |> put_status(:moved_permanently) |> redirect(to: conn.assigns.to)
 
-  def broadcast(conn, _params) do
-    render(conn, "broadcast.html",
-      csrf_token: get_csrf_token(),
-      page_title: "Broadcast raw Zcash transaction"
-    )
-  end
+  def broadcast(conn, _params), do: render_broadcast(conn, nil, "")
 
+  # The node's answer, {:ok, txid} or {:error, message}, goes to the page,
+  # and the hex back into the textarea, as Pages2 draws it.
   def do_broadcast(conn, params) do
     # A paste often brings a newline or spaces, which the node rejects.
     tx_hex = if is_binary(params["tx-hex"]), do: String.trim(params["tx-hex"]), else: ""
-
-    case Zcashex.sendrawtransaction(tx_hex) do
-      {:ok, resp} ->
-        conn
-        |> put_flash(:info, resp)
-        |> render("broadcast.html",
-          csrf_token: get_csrf_token(),
-          page_title: "Broadcast raw Zcash transaction"
-        )
-
-      {:error, reason} ->
-        conn
-        |> put_flash(:error, reason)
-        |> render("broadcast.html",
-          csrf_token: get_csrf_token(),
-          page_title: "Broadcast raw Zcash Transaction"
-        )
-    end
+    render_broadcast(conn, Zcashex.sendrawtransaction(tx_hex), tx_hex)
   end
 
-  def disclosure(conn, _params) do
-    render(conn, "disclosure.html",
+  defp render_broadcast(conn, result, tx_hex) do
+    render(conn, "broadcast.html",
+      v21: true,
       csrf_token: get_csrf_token(),
-      disclosed_data: nil,
-      disclosure_hex: nil,
-      page_title: "Zcash Payment Disclosure"
+      result: result,
+      tx_hex: tx_hex,
+      page_title: "Broadcast transaction · Zcash Explorer"
     )
   end
 
-  def do_disclosure(conn, params) do
-    disclosure_hex = String.trim(params["disclosure-hex"])
-
-    case Zcashex.z_validatepaymentdisclosure(disclosure_hex) do
-      {:ok, resp} ->
-        conn
-        |> put_flash(:info, resp)
-        |> render("disclosure.html",
-          csrf_token: get_csrf_token(),
-          disclosed_data: resp,
-          disclosure_hex: disclosure_hex,
-          page_title: "Zcash Payment Disclosure"
-        )
-
-      {:error, reason} ->
-        conn
-        |> put_flash(:error, reason)
-        |> render("disclosure.html",
-          csrf_token: get_csrf_token(),
-          disclosed_data: nil,
-          disclosure_hex: disclosure_hex,
-          page_title: "Zcash Payment Disclosure"
-        )
-    end
+  # zebra has no z_validatepaymentdisclosure (a zcashd method), so the page
+  # says so and draws its form disabled: no form, so no session or cookie.
+  def disclosure(conn, _params) do
+    conn
+    |> ZcashExplorerWeb.CacheControl.recent()
+    |> render("disclosure.html", v21: true, page_title: "Payment disclosure · Zcash Explorer")
   end
 
   def mempool(conn, _params) do
     render(conn, "mempool.html", live: true, page_title: "Zcash Mempool")
   end
 
+  # Counts from the warmers' getpeerinfo, never the peers' addresses, and
+  # the node's own getinfo and getblockchaininfo. The warmers refresh them
+  # every 15 to 60 s.
   def nodes(conn, _params) do
-    render(conn, "nodes.html", page_title: "Zcash Nodes")
-  end
-
-  def vk(conn, _params) do
-    height =
-      case ZcashExplorer.Cache.fetch("metrics") do
-        {:ok, info} ->
-          info["blocks"] - 10000
-
-        {:error, _reason} ->
-          # hardcoded to canopy
-          1_046_400
-      end
-
-    render(conn, "vk.html",
-      csrf_token: get_csrf_token(),
-      height: height,
-      page_title: "Zcash Viewing Key"
+    conn
+    |> ZcashExplorerWeb.CacheControl.recent()
+    |> render("nodes.html",
+      v21: true,
+      page_title: "Node status · Zcash Explorer",
+      peers: ZcashExplorerWeb.PageView.peers(ZcashExplorer.Cache.get("zcash_nodes")),
+      info: ZcashExplorer.Cache.get("info", %{}),
+      metrics: ZcashExplorer.Cache.get("metrics", %{})
     )
   end
 
+  def vk(conn, _params), do: render_vk(conn, 200, default_height(), nil)
+
+  defp default_height do
+    case ZcashExplorer.Cache.fetch("metrics") do
+      {:ok, info} ->
+        info["blocks"] - 10000
+
+      {:error, _reason} ->
+        # hardcoded to canopy
+        1_046_400
+    end
+  end
+
+  # One container per key: --rm deletes it, and the key on its command line,
+  # when it stops, and VkLive stops it when the scan page goes. At most 10
+  # run at once, counted by docker itself, so a scan whose page never
+  # connected (no JavaScript, curl) counts too. What a POST answers names
+  # a key's scan or refusal, so nothing keeps it.
   def do_import_vk(conn, params) do
-    height = params["scan-height"]
-    vkey = params["vkey"]
-    cur_jobs = Cachex.get!(:app_cache, "nbjobs") || 1
+    conn = ZcashExplorerWeb.CacheControl.no_store(conn)
+    vkey = if is_binary(params["vkey"]), do: String.trim(params["vkey"]), else: ""
+    height = if is_binary(params["scan-height"]), do: String.trim(params["scan-height"]), else: ""
+    conf = Application.get_env(:zcash_explorer, Zcashex)
 
-    with true <- String.starts_with?(vkey, "zxview"),
-         true <- is_integer(String.to_integer(height)),
-         true <- String.to_integer(height) >= 0,
-         true <- cur_jobs <= 10 do
-      cmd =
-        System.cmd("docker", [
-          "create",
-          "-t",
-          "-i",
-          "--rm",
-          "--ulimit",
-          "nofile=90000:90000",
-          "--cpus",
-          Application.get_env(:zcash_explorer, Zcashex)[:vk_cpus],
-          "-m",
-          Application.get_env(:zcash_explorer, Zcashex)[:vk_mem],
-          Application.get_env(:zcash_explorer, Zcashex)[:vk_runnner_image],
-          "zecwallet-cli",
-          "import",
-          vkey,
-          height
-        ])
-
-      container_id = elem(cmd, 0) |> String.trim_trailing("\n") |> String.slice(0, 12)
+    with :ok <- check(vkey, height),
+         true <- scans(conf[:vk_runnner_image]) < 10 || {:error, 503, :busy},
+         {out, 0} <-
+           System.cmd("docker", [
+             "create",
+             "-t",
+             "-i",
+             "--rm",
+             "--ulimit",
+             "nofile=90000:90000",
+             "--cpus",
+             conf[:vk_cpus],
+             "-m",
+             conf[:vk_mem],
+             conf[:vk_runnner_image],
+             "zecwallet-cli",
+             "import",
+             vkey,
+             height
+           ]) do
+      container_id = out |> String.trim() |> String.slice(0, 12)
       Task.start(fn -> System.cmd("docker", ["start", "-a", "-i", container_id]) end)
 
       render(conn, "vk_txs.html",
-        csrf_token: get_csrf_token(),
-        height: height,
+        v21: true,
+        height: String.to_integer(height),
         container_id: container_id,
-        page_title: "Zcash Viewing Key"
+        page_title: "Viewing key · Zcash Explorer"
       )
     else
-      false ->
-        conn
-        |> put_flash(:error, "Invalid Input")
-        |> render("vk.html",
-          csrf_token: get_csrf_token(),
-          height: height,
-          page_title: "Zcash Viewing Key"
-        )
+      {:error, status, error} -> render_vk(conn, status, echo(height), error)
+      {_out, _status} -> render_vk(conn, 503, echo(height), :not_started)
     end
+  end
+
+  # A spending key, pasted into either field, is named by its prefix so the
+  # page can say not to share it.
+  defp check(vkey, height) do
+    cond do
+      spending = spending_key(vkey) || spending_key(height) -> {:error, 422, spending}
+      not (vkey =~ ~r/^zxview[0-9a-z]+$/) -> {:error, 422, :not_vk}
+      not (height =~ ~r/^\d{1,10}$/) -> {:error, 422, :height}
+      true -> :ok
+    end
+  end
+
+  # Only a height goes back into the field: whatever else was typed there
+  # (a key, by mistake) does not.
+  defp echo(height), do: if(height =~ ~r/^\d{1,10}$/, do: height, else: default_height())
+
+  defp spending_key(text) do
+    case ZcashExplorerWeb.SearchController.key(text) do
+      {:spending, _prefix, _name} = key -> key
+      _ -> nil
+    end
+  end
+
+  # The scans running now: this image's running containers.
+  defp scans(image) do
+    {out, _status} = System.cmd("docker", ["ps", "-q", "--filter", "ancestor=" <> image])
+    out |> String.split("\n", trim: true) |> length()
+  end
+
+  # The key never goes back into the page; a valid height does.
+  defp render_vk(conn, status, height, error) do
+    conn
+    |> put_status(status)
+    |> render("vk.html",
+      v21: true,
+      csrf_token: get_csrf_token(),
+      height: height,
+      error: error,
+      page_title: "Viewing key · Zcash Explorer"
+    )
   end
 
   # Anyone could post a tx list into any viewing-key session. Now only a

@@ -6,6 +6,8 @@ defmodule ZcashExplorerWeb.PagesTest do
   """
   use ZcashExplorerWeb.ConnCase, async: false
 
+  alias ZcashExplorerWeb.PageView
+
   @metrics %{
     "chain" => "main",
     "blocks" => 3_674_520,
@@ -646,7 +648,7 @@ defmodule ZcashExplorerWeb.PagesTest do
   describe "broadcast" do
     test "starts with an empty textarea", %{conn: conn} do
       assert html_response(get(conn, "/broadcast"), 200) =~
-               ~r{<textarea id="broadcast"[^>]*></textarea>}
+               ~r{<textarea class="in" id="bc-hex"[^>]*></textarea>}
     end
 
     test "sends the pasted hex without its surrounding whitespace", %{conn: conn} do
@@ -668,8 +670,10 @@ defmodule ZcashExplorerWeb.PagesTest do
       :ok
     end
 
-    # getblock(h, 1) for #3,674,500 to the tip, #3,674,520, but `missing`
-    defp chain(missing \\ nil) do
+    # getblock(h, 1) for #3,674,500 to the tip, #3,674,520, but `missing`;
+    # `tip` is the node's tip for the confirmations (past #3,674,520, those
+    # blocks are older than the tip served).
+    defp chain(missing \\ nil, tip \\ 3_674_520) do
       for h <- 3_674_500..3_674_520, h != missing do
         %{
           "height" => h,
@@ -677,7 +681,7 @@ defmodule ZcashExplorerWeb.PagesTest do
           "time" => 1_797_215_869 - (3_674_520 - h) * 75,
           "size" => 1_000,
           "difficulty" => 1.0,
-          "confirmations" => 3_674_521 - h,
+          "confirmations" => tip + 1 - h,
           "tx" => ["ab"]
         }
       end
@@ -695,10 +699,108 @@ defmodule ZcashExplorerWeb.PagesTest do
       ZcashExplorerWeb.StubNode.serve([], chain())
 
       html = html_response(get(build_conn(), "/blocks"), 200)
-      for h <- 3_674_500..3_674_520, do: assert(html =~ ~s(href="/blocks/#{h}"))
+      for h <- 3_674_501..3_674_520, do: assert(html =~ ~s(href="/blocks/#{h}"))
+      refute html =~ ~s(href="/blocks/3674500")
 
       %{"blocks" => blocks} = json_response(get(build_conn(), "/api/v1/blocks"), 200)
       assert Enum.map(blocks, & &1["height"]) == Enum.to_list(3_674_520..3_674_501//-1)
+    end
+
+    test "the first page: 20 confirming blocks, cached 15 s, without a session" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+      conn = get(build_conn(), "/blocks")
+      html = html_response(conn, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert get_resp_header(conn, "set-cookie") == []
+      assert html =~ ~s(<body class="zx">)
+      refute html =~ "legacy.css"
+      refute html =~ "csrf"
+      assert html =~ "<title>Blocks · Zcash Explorer</title>"
+      assert html =~ "<h1>Blocks</h1>"
+      # the list is the answer: no lead, no heading restating it
+      refute html =~ "standfirst"
+      refute html =~ "<h2"
+
+      assert html =~
+               ~r{<th scope="row"><a href="/blocks/3674520">#3,674,520</a></th>\s*<td><time datetime="2026-12-14T02:37:49Z">Dec 14, 2026, 02:37:49</time></td>\s*<td class="r">1<span class="ph"> tx</span></td>\s*<td class="r">1,000<span class="ph"> B</span></td>}
+
+      for n <- 1..20, do: assert(html =~ "Confirmed #{n} of 100</span>")
+
+      assert html =~
+               ~s(<span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i>)
+
+      refute html =~ ">Final<"
+      # the status's Key on the mark, and the finality line under the last
+      # row, with no note: the stamps say it (rule 10)
+      assert html =~ ~s(<span class="tt mt" tabindex="0" aria-describedby="kt-s19">)
+      assert [_, last] = String.split(html, ~s(<tr class="fin">))
+      refute last =~ "<tr"
+      refute html =~ "Finality line"
+      refute html =~ "reorg window"
+      refute html =~ "Final up to"
+
+      # the source under the list (rule 11)
+      assert html =~
+               ~r{</table>\s*</div>\s*<div class="bl-foot">\s*<p class="prov num">getblock · 20 per page · newest first</p>}
+
+      assert html =~ ~s(<a class="btn btn-secondary" role="link" aria-disabled="true">)
+      assert html =~ ~s(<a class="btn btn-secondary" href="/blocks?block=3674500">Older)
+      assert html =~ ~s|Time (<span data-tz>UTC</span>)|
+    end
+
+    test "an older page that is final is cached for a day and shows no counts" do
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "blocks", 3_674_700))
+      ZcashExplorerWeb.StubNode.serve([], chain(nil, 3_674_700))
+
+      conn = get(build_conn(), "/blocks?block=3674520")
+      html = html_response(conn, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+      assert get_resp_header(conn, "set-cookie") == []
+      assert length(String.split(html, ">Final</span>")) == 21
+      refute html =~ "Confirmed"
+      refute html =~ "of 100"
+      refute html =~ "fin-note"
+      refute html =~ "data-age"
+      refute html =~ "data-clock"
+      assert html =~ "Mainnet · older blocks"
+      assert html =~ ~s(<a class="btn btn-secondary" href="/blocks?block=3674540">)
+      assert html =~ ~s(<a class="btn btn-secondary" href="/blocks?block=3674500">Older)
+    end
+
+    test "an older page inside the reorg window is cached 15 s; its newer page is the first" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+
+      conn = get(build_conn(), "/blocks?block=3674519")
+      html = html_response(conn, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert html =~ "Confirmed 2 of 100"
+      refute html =~ "Confirmed 1 of 100"
+      assert html =~ ~s(<a class="btn btn-secondary" href="/blocks">)
+    end
+
+    test "a block parameter that is not a height lists from the tip, as the first page" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+
+      for q <- ["block=abc", "block=-5", "block[]=1&limit[]=2"] do
+        conn = get(build_conn(), "/blocks?" <> q)
+        html = html_response(conn, 200)
+        assert get_resp_header(conn, "cache-control") == ["public, max-age=15"], q
+        assert html =~ "Mainnet · latest", q
+        refute html =~ "older blocks", q
+        assert html =~ ~s(<a class="btn btn-secondary" role="link" aria-disabled="true">), q
+        assert html =~ "Confirmed 20 of 100", q
+      end
+    end
+
+    test "heights the chain has not reached are a 404 that nothing caches" do
+      ZcashExplorerWeb.StubNode.serve([], chain())
+
+      conn = get(build_conn(), "/blocks?block=3674600&limit=3")
+      assert html_response(conn, 404) =~ "Not found"
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
     end
 
     test "a block the node does not give, asked twice, is a 503 that nothing caches" do
@@ -708,7 +810,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html_response(conn, 503) =~ "<h1>Not available</h1>"
       assert get_resp_header(conn, "cache-control") == ["no-store"]
       assert rpc_count("getblock", ["3674510", 1]) == 2
-      assert Cachex.get(:app_cache, "block_headers:3674500:3674520") == {:ok, nil}
+      assert Cachex.get(:app_cache, "block_headers:3674501:3674520") == {:ok, nil}
 
       conn = get(build_conn(), "/api/v1/blocks")
       assert %{"error" => "unavailable"} = json_response(conn, 503)
@@ -750,6 +852,144 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert json_response(get(build_conn(), "/api/v1/blocks"), 503)
       assert rpc_count("getblock", ["3674510", 1]) == 1
+    end
+  end
+
+  describe "GET /nodes" do
+    @peers [
+      %{"addr" => "203.0.113.7:8233", "inbound" => true, "pingtime" => 0.121},
+      %{"addr" => "198.51.100.23:8233", "inbound" => false, "pingtime" => 0.043},
+      %{"addr" => "[2001:db8::1]:8233", "inbound" => false, "pingtime" => 0.087},
+      %{"addr" => "192.0.2.41:8233", "inbound" => false}
+    ]
+
+    test "counts the peers and describes the node, with no address, no session, 15 s", %{
+      conn: conn
+    } do
+      Cachex.put(:app_cache, "zcash_nodes", @peers)
+      Cachex.put(:app_cache, "info", %{"build" => "v8.0.0", "subversion" => "/Zebra:8.0.0/"})
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "estimatedheight", 3_674_530))
+
+      conn = get(conn, "/nodes")
+      html = html_response(conn, 200)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert get_resp_header(conn, "set-cookie") == []
+      assert html =~ ~s(<body class="zx">)
+      refute html =~ "data-phx"
+      refute html =~ "phoenix_live_view"
+      assert html =~ "<title>Node status · Zcash Explorer</title>"
+
+      for ip <- ["203.0.113.7", "198.51.100.23", "2001:db8", "192.0.2.41", ":8233"],
+          do: refute(html =~ ip)
+
+      # the peer count is this page's (the strip leaves it out here); the
+      # strip's stale warning gives the tip's age, so there is no Sync (rule 10)
+      assert html =~ ~s(<p class="fig-v live-value">4<span class="fig-u">connected</span></p>)
+      assert File.read!("priv/static/css/app.css") =~ "body:has(.nd) .st-peers{display:none}"
+      refute html =~ "Sync"
+      assert html =~ ~s(<p class="eyebrow">Inbound</p>\n        <p class="fig-v live-value">1</p>)
+      assert html =~ ~s(<p class="fig-v live-value">3</p>)
+      # the median of 43, 87 and 121 ms
+      assert html =~ ~s(<p class="fig-v live-value">87<span class="fig-u">ms</span></p>)
+
+      assert html =~
+               ~s(<p class="eyebrow fig-tag">Outbound<span class="tt mt" tabindex="0" aria-describedby="kt-out"><span class="tag tag-derived">derived</span>)
+
+      assert html =~ "Zebra 8.0.0"
+      assert html =~ "Mainnet"
+      assert html =~ ~s(<span class="num">284.7</span><span class="fig-u">GB</span>)
+
+      # the sources under the figures they back (rule 11)
+      assert html =~
+               ~r{</div>\s*</div>\s*<p class="prov">getpeerinfo · counts only</p>}
+
+      assert html =~ ~r{</div>\s*</div>\s*<p class="prov">getinfo · getblockchaininfo</p>}
+    end
+
+    test "on a cold cache every figure is Not available", %{conn: conn} do
+      html = html_response(get(conn, "/nodes"), 200)
+      assert length(String.split(html, "Not available")) == 8
+    end
+
+    test "the median ping is the middle one, or the mean of the two middle ones" do
+      assert PageView.peers([%{"pingtime" => 0.12}, %{"pingtime" => 0.04}]).ping_ms == 80
+
+      assert PageView.peers([%{"inbound" => true}]) == %{
+               peers: 1,
+               inbound: 1,
+               outbound: 0,
+               ping_ms: nil
+             }
+
+      assert PageView.peers(nil) == nil
+    end
+
+    test "names the software from the user agent only" do
+      assert PageView.software(%{"subversion" => "/Zebra:8.0.0/"}) == "Zebra 8.0.0"
+      assert PageView.software(%{"subversion" => "/replay/"}) == nil
+      assert PageView.software(%{"build" => "v8.0.0"}) == nil
+    end
+  end
+
+  describe "GET /privacy.html" do
+    test "states what the explorer does, in the shell, without a session", %{conn: conn} do
+      conn = get(conn, "/privacy.html")
+      html = html_response(conn, 200)
+
+      assert get_resp_header(conn, "set-cookie") == []
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert html =~ ~s(<body class="zx">)
+      assert html =~ "<title>Privacy · Zcash Explorer</title>"
+      assert html =~ "<h1>Privacy</h1>"
+
+      # the headers it prints are the ones every response carries
+      csp = get_resp_header(conn, "content-security-policy") |> hd()
+
+      for directive <- String.split(csp, "; ") do
+        [name | _] = String.split(directive)
+        assert html =~ "\n  " <> name
+      end
+
+      assert html =~ ~s(<span class="s">&#39;self&#39;</span>)
+      assert html =~ ~s(<span class="k">referrer-policy:</span> same-origin)
+
+      assert html =~
+               ~s(data-copy="content-security-policy: #{Phoenix.HTML.html_escape(csp) |> Phoenix.HTML.safe_to_string()})
+
+      assert html =~ "_zcash_explorer_key"
+      # the board's icon before the words
+      assert html =~ ~s(aria-label="Copy the response headers"><svg class="ic i-copy")
+      refute html =~ "Request logging is off"
+
+      assert html =~
+               "The operator’s web server, in front of the explorer, may keep its own access logs."
+
+      assert html =~ "One cookie, set only by the pages listed here"
+      assert html =~ "A key is recognized by its prefix and is never sent to the node."
+      assert html =~ "the key is sent to this server, which scans the chain with it"
+
+      # the 2021 text claimed things the code does not do
+      for gone <- ["Twitter", "cloud provider", "Children", "preferences you have specified"],
+          do: refute(html =~ gone)
+    end
+
+    test "the cookie it names is set only by the pages it lists", %{conn: conn} do
+      cookie? = fn path ->
+        get(conn, path)
+        |> get_resp_header("set-cookie")
+        |> Enum.any?(&(&1 =~ "_zcash_explorer_key="))
+      end
+
+      for path <- ~w(/ /mempool /broadcast /vk), do: assert(cookie?.(path), path)
+
+      for path <- ~w(/blocks /nodes /privacy.html /upgrades /payment-disclosure),
+          do: refute(cookie?.(path), path)
+    end
+
+    test "request logging is off in production, as it says" do
+      prod = File.read!(Path.expand("../../config/prod.exs", __DIR__))
+      assert prod =~ ~r/^config :phoenix, :logger, false$/m
     end
   end
 

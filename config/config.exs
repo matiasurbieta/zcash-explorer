@@ -29,6 +29,10 @@ config :logger, :console,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# A request log that is on (dev, or prod if someone turns it back on) prints
+# "[FILTERED]" for a key posted to /vk.
+config :phoenix, :filter_parameters, ["password", "vkey", "scan-height"]
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{Mix.env()}.exs"

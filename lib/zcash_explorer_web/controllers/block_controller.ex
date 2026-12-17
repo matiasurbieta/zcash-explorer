@@ -203,38 +203,59 @@ defmodule ZcashExplorerWeb.BlockController do
       is_binary(reason) and
         reason =~ ~r/not found|not in best chain|negative height|parse error/i
 
+  # `block` is the newest height listed; without it the list starts at the tip.
   def index(conn, params) do
-    limit = min(parse_int(params["limit"]) || @default_limit, @max_limit)
+    limit = (parse_int(params["limit"]) || @default_limit) |> max(1) |> min(@max_limit)
 
-    case parse_int(params["block"]) || tip_height() do
+    block = parse_int(params["block"])
+
+    case block || tip_height() do
       # no tip: the node is down and the cache cold, as the API says too
       nil ->
         unavailable(conn)
 
-      from_block ->
-        render_index(conn, from_block, limit, is_nil(params["block"]))
+      from ->
+        render_index(conn, from, limit, block != nil)
     end
   end
 
-  defp render_index(conn, from_block, limit, disable_previous) do
-    to_block = max(from_block - limit, 0)
+  defp render_index(conn, from, limit, older?) do
+    to = max(from - limit + 1, 0)
 
-    case Headers.range(to_block, from_block) do
-      {:ok, blocks_data} ->
+    case Headers.range(to, from) do
+      {:ok, [newest | _] = blocks} ->
+        # The first page follows the tip. An older page whose newest block is
+        # final reads the same all day, as /api/v1/blocks; Headers.range never
+        # gives a list with a hole in it.
+        conn =
+          if older?,
+            do: CacheControl.for_confirmations(conn, newest["confirmations"]),
+            else: CacheControl.recent(conn)
+
         render(conn, "blocks.html",
-          blocks_data: blocks_data,
-          disable_next: from_block == 0,
-          disable_previous: disable_previous,
-          date: "",
-          previous: from_block + limit,
-          next: to_block,
-          page_title: "Zcash latest blocks"
+          v21: true,
+          page_title: "Blocks · Zcash Explorer",
+          blocks: blocks,
+          first_page: not older?,
+          limit: limit,
+          newer: older? && newer_path(from + @default_limit),
+          older: if(to > 0, do: "/blocks?block=#{to - 1}")
         )
+
+      # Only heights above the tip: no block there yet.
+      {:ok, []} ->
+        conn |> CacheControl.no_store() |> not_found()
 
       # A block the node did not give twice: no list with a hole in it.
       :error ->
         unavailable(conn)
     end
+  end
+
+  # A page that would reach the tip is the first page, which follows it.
+  defp newer_path(from) do
+    tip = Headers.tip()
+    if is_integer(tip) and from >= tip, do: "/blocks", else: "/blocks?block=#{from}"
   end
 
   defp unavailable(conn) do
@@ -259,14 +280,15 @@ defmodule ZcashExplorerWeb.BlockController do
 
   defp cached_tip, do: Headers.tip()
 
-  defp parse_int(nil), do: nil
-
-  defp parse_int(value) do
+  defp parse_int(value) when is_binary(value) do
     case Integer.parse(value) do
       {n, ""} when n >= 0 -> n
       _ -> nil
     end
   end
+
+  # nil, or a list or map (?block[]=1)
+  defp parse_int(_not_text), do: nil
 
   defp not_found(conn) do
     conn

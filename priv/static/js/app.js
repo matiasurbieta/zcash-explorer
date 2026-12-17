@@ -58,6 +58,10 @@
       el.textContent =
         format === "local" ? local : format === "unix" && !day ? String(Math.floor(d / 1000)) : el.dataset.utc;
     });
+    // A column's "Time (UTC)" says which one it shows.
+    document.querySelectorAll("[data-tz]").forEach(function (el) {
+      el.textContent = format === "local" ? "local" : format === "unix" ? "Unix" : "UTC";
+    });
   }
   function applyAdvanced(on) {
     document.querySelectorAll("details[data-advanced]").forEach(function (d) {

@@ -7,8 +7,7 @@ defmodule ZcashExplorerWeb.BlockView do
   alias ZcashExplorerWeb.{Treemap, TransactionView}
 
   # The block page (the Block board while confirming, BlockFinal2 once
-  # final). The helpers after it serve the block list and Home's warmer
-  # until those pages move (Phases 6 and 9).
+  # final) and the block list (Pages2).
 
   # The kinds that touched a shielded pool: under the map's bracket.
   @shielded [:fully, :migration, :shielding, :deshielding, :mixed]
@@ -21,6 +20,20 @@ defmodule ZcashExplorerWeb.BlockView do
     case TransactionView.status(block) do
       :pending -> :replaced
       status -> status
+    end
+  end
+
+  @doc """
+  The block list's rows as `{block, stamp}` (newest first), and the index of
+  the row the dashed finality line goes under: the last one inside the reorg
+  window, nil when every row is final.
+  """
+  def list_rows(blocks) do
+    rows = for b <- blocks, do: {b, TransactionView.stamp(status(b))}
+
+    case Enum.count(rows, &match?({_, {:confirmed, _}}, &1)) do
+      0 -> {rows, nil}
+      n -> {rows, n - 1}
     end
   end
 
@@ -329,10 +342,6 @@ defmodule ZcashExplorerWeb.BlockView do
     """
   end
 
-  # Legacy helpers: the block list (blocks.html.heex), RawMempoolLive and VkLive
-  # still read these.
-
-  def mined_time_without_rel(timestamp), do: Format.datetime(timestamp)
-
+  # Legacy helper: RawMempoolLive still reads it.
   def mined_time_rel(timestamp), do: Format.age(System.os_time(:second) - timestamp) <> " ago"
 end

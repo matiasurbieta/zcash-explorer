@@ -4,24 +4,25 @@ defmodule ZcashExplorer.Format do
   and bytes. Stdlib only (it replaced Timex and Sizeable).
   """
 
-  @doc "Unix seconds as `2026-12-14 02:11:33`, in UTC."
+  @doc "Unix seconds as `Dec 14, 2026, 02:11:33`, in UTC: a column headed UTC."
   def datetime(unix) when is_integer(unix),
-    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%Y-%m-%d %H:%M:%S")
+    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y, %H:%M:%S")
 
   @doc "Unix seconds as the UTC date `Jun 26, 2018`."
   def date(unix) when is_integer(unix),
     do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y")
 
   @doc "Unix seconds as `Dec 14, 2026, 02:11:33 UTC`."
-  def utc(unix) when is_integer(unix),
-    do: unix |> DateTime.from_unix!() |> Calendar.strftime("%b %-d, %Y, %H:%M:%S UTC")
+  def utc(unix) when is_integer(unix), do: datetime(unix) <> " UTC"
 
   @doc "Unix seconds as the UTC clock time `02:38:25 UTC`."
   def clock(unix) when is_integer(unix),
     do: unix |> DateTime.from_unix!() |> Calendar.strftime("%H:%M:%S UTC")
 
-  @doc "A hash in the 4-character chunks pages print it in."
-  def chunks(hash) when is_binary(hash), do: for(<<chunk::binary-4 <- hash>>, do: chunk)
+  @doc "A hash or an address in the 4-character chunks pages print it in; the last may be shorter."
+  def chunks(<<chunk::binary-4, rest::binary>>) when rest != "", do: [chunk | chunks(rest)]
+  def chunks(""), do: []
+  def chunks(tail) when is_binary(tail), do: [tail]
 
   @doc "A hash cut in the middle, as lists print it: `dfed 0591 … 1973`."
   def short_hash(hash) when is_binary(hash) do

@@ -1,72 +1,42 @@
-<main class="py-4">
-<div class="grid gap-4 grid-cols-1 mx-8">
-
- <h3 class="text-lg leading-6 font-medium text-gray-500 py-3">
-        Zcash blocks mined on <%= @date %>
-        </h3>
-<div class="shadow overflow-hidden border-b border-gray-200 rounded-lg overflow-x-auto">
-        <table class="min-w-full  dark:text-gray-400">
-            <thead class="bg-white-500 dark:bg-gray-700 dark:text-gray-400">
-            <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-midnight-500 uppercase tracking-wider">Height</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-midnight-500 uppercase tracking-wider">Hash</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-midnight-500 uppercase tracking-wider">Time ( UTC )</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-midnight-500 uppercase tracking-wider">Confirmations</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-midnight-500 uppercase tracking-wider">Difficulty</th>
-            </tr>
-            </thead>
-            <tbody class="bg-white-500 divide-y divide-gray-200">
-      <%= for block <- @blocks_data do %>
-            <tr class="hover:bg-indigo-50 dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
-            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-white dark:hover:text-white">
-
-            <a href={"/blocks/#{block["height"]}"}>
-
-                <%= block["height"] %>
-            </a>
-            </td>
-            
-            <td class="px-4 py-4 whitespace-nowrap">
-                    <a href={"/blocks/#{block["hash"] }"}>
-                    <%= block["hash"] %>
-                    </a>
-              </td>
-                <td class="px-4 py-4 whitespace-nowrap">
-                <%= mined_time_without_rel(block["time"]) %>
-              </td> 
-              <td class="px-4 py-4 whitespace-nowrap">  
-              	<%= block["confirmations"] %>
-              </td>
-
-              <td class="px-4 py-4 whitespace-nowrap">  
-              	<%= block["difficulty"] %>
-              </td>
-
-              
-          </tr>
-          <% end %>
-          </tbody>
-        </table>
-</div>
-
-
-
-
-<div class="flex-1 flex justify-between sm:justify-end">
-
-<%= if !@disable_previous do %>
-    <a href={"/blocks?block=#{@previous}"} class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
-      Previous
-    </a>
-<% end %>
-    
-<%= if !@disable_next do %>
-    <a href={"/blocks?block=#{@next}"} class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
-      Next
-    </a>
-<% end %>
-
-</div>
-
-</div>
+<%!-- Pages2, frames 1 and 2: the confirming first page and a final older one.
+     The list is the answer, so no lead and no section heading restate it
+     (spec rules 10 and 11); the strip has the tip and "Final up to". The
+     dashed rule under the last block not final yet has no note: the status
+     stamps say the same. The source goes under the list. --%>
+<% {rows, fin} = list_rows(@blocks) %>
+<main class="wrap bl">
+  <div class="masthead">
+    <p class="eyebrow"><%= String.capitalize(@zcash_network || "") %> · <%= if @first_page, do: "latest", else: "older blocks" %></p>
+    <h1>Blocks</h1>
+  </div>
+  <div class="bl-bar">
+    <div class="times-in">
+      <span class="eyebrow" id="tf-label">Times in</span>
+      <div class="seg" role="radiogroup" aria-labelledby="tf-label"><label><input class="sr" type="radio" name="time-in" value="local">Local</label><label><input class="sr" type="radio" name="time-in" value="utc" checked>UTC</label><label><input class="sr" type="radio" name="time-in" value="unix">Unix</label></div>
+    </div>
+  </div>
+  <div class="scroll-x bl-t">
+    <table class="t dense">
+      <caption class="sr">Blocks, newest first</caption>
+      <thead><tr><th scope="col">Height</th><th scope="col">Time (<span data-tz>UTC</span>)</th><th scope="col" class="r">Transactions</th><th scope="col" class="r">Size (B)</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <%= for {{b, stamp}, i} <- Enum.with_index(rows) do %>
+        <tr class={i == fin && "fin"}>
+          <th scope="row"><a href={"/blocks/#{b["height"]}"}>#<%= Format.int(b["height"]) %></a></th>
+          <td><time datetime={iso(b["time"])}><%= Format.datetime(b["time"]) %></time></td>
+          <td class="r"><%= Format.int(b["tx_count"]) %><span class="ph"> tx</span></td>
+          <td class="r"><%= Format.int(b["size"]) %><span class="ph"> B</span></td>
+          <td><.key_tip id={"kt-s#{i}"} key={status_key(stamp)}><.status_stamp status={stamp} /></.key_tip></td>
+        </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <div class="bl-foot">
+    <p class="prov num">getblock · <%= @limit %> per page · newest first</p>
+    <nav class="bl-nav" aria-label="Block pages">
+      <%= if @newer do %><a class="btn btn-secondary" href={@newer}><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Newer</a><% else %><a class="btn btn-secondary" role="link" aria-disabled="true"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Newer</a><% end %>
+      <%= if @older do %><a class="btn btn-secondary" href={@older}>Older<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% else %><a class="btn btn-secondary" role="link" aria-disabled="true">Older<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% end %>
+    </nav>
+  </div>
 </main>

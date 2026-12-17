@@ -1,8 +1,48 @@
-<main class="py-4">
-<div class="grid grid-cols-1 mx-8">
- <h3 class="text-lg leading-6 font-medium text-gray-500 py-2">
-        Network nodes connected to Zcash Block Explorer:
- </h3>
-    <%= live_render(@conn, ZcashExplorerWeb.NodesLive) %>
-</div>
+<%!-- Pages2, "/nodes counts only, no IP addresses". The figures are the
+     answer, so no lead and no heading restates them, and the sources go
+     under them (spec rules 10 and 11). The peer count is this page's, so
+     the strip leaves it out here (.nd in app.css); the board's Sync figure
+     is left out, as the strip's stale warning already says the tip's age. --%>
+<main class="wrap">
+  <div class="masthead">
+    <p class="eyebrow">Tools</p>
+    <h1>Node status</h1>
+  </div>
+
+  <section class="nd" aria-labelledby="nd-peers-h">
+    <.section_head eyebrow="Peers" id="nd-peers-h" title="Connections to the network" />
+    <div class="figs">
+      <div class="fig">
+        <p class="eyebrow">Peers</p>
+        <p class="fig-v live-value"><%= if @peers do %><%= Format.int(@peers.peers) %><span class="fig-u">connected</span><% else %><span class="na">Not available</span><% end %></p>
+        <p class="fig-c">Addresses are not listed</p>
+      </div>
+      <div class="fig">
+        <p class="eyebrow">Inbound</p>
+        <p class="fig-v live-value"><%= if @peers do %><%= Format.int(@peers.inbound) %><% else %><span class="na">Not available</span><% end %></p>
+        <p class="fig-c">Opened by the peer</p>
+      </div>
+      <div class="fig dv">
+        <p class="eyebrow fig-tag">Outbound<.key_tip id="kt-out" key={derived_key()}><.derived /></.key_tip></p>
+        <p class="fig-v live-value"><%= if @peers do %><%= Format.int(@peers.outbound) %><% else %><span class="na">Not available</span><% end %></p>
+        <p class="fig-c">Peers − inbound</p>
+      </div>
+      <div class="fig dv">
+        <p class="eyebrow fig-tag">Median ping<.key_tip id="kt-ping" key={derived_key()}><.derived /></.key_tip></p>
+        <p class="fig-v live-value"><%= if @peers && @peers.ping_ms do %><%= Format.int(@peers.ping_ms) %><span class="fig-u">ms</span><% else %><span class="na">Not available</span><% end %></p>
+        <p class="fig-c">Of the peers that report a ping time</p>
+      </div>
+    </div>
+    <p class="prov">getpeerinfo · counts only</p>
+  </section>
+
+  <section class="sec" aria-labelledby="nd-node-h">
+    <.section_head eyebrow="This node" id="nd-node-h" title="The node behind every page" />
+    <div class="figs">
+      <.figure label="Node software"><%= if s = software(@info) do %><%= s %><% else %><span class="na">Not available</span><% end %></.figure>
+      <.figure label="Network"><%= if c = chain_name(@metrics) do %><%= c %><% else %><span class="na">Not available</span><% end %></.figure>
+      <.figure label="Chain size on disk"><%= if is_integer(@metrics["size_on_disk"]) do %><% [v, u] = String.split(Format.gb(@metrics["size_on_disk"])) %><span class="num"><%= v %></span><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
+    </div>
+    <p class="prov">getinfo · getblockchaininfo</p>
+  </section>
 </main>

@@ -654,8 +654,9 @@ details[open]>.dd>.ic{transform:rotate(180deg)}
 .tx-page .facts>.wide{grid-column:1/-1}
 .tx-page .facts dd{margin-top:4px;font:600 16px/24px var(--sans)}
 .tx-page .facts .day{display:block;font:400 13px/18px var(--sans);color:var(--muted)}
-.tx-page .times-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}
-html:not(.js) .tx-page :is(.times-in,[data-print]){display:none}
+.times-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.tx-page .times-in{margin-top:16px}
+html:not(.js) :is(.times-in,.tx-page [data-print]){display:none}
 /* status: the stepper, then its caption */
 .tx-page .tx-steps{padding-top:48px}
 .tx-page .stepper .sub{margin-top:4px;font:400 13px/18px var(--sans);color:var(--muted)}
@@ -1140,6 +1141,148 @@ html:not(.js) .kinds-key .mt>.tt-box{position:static;max-width:100%;margin-top:8
 .fig-2{margin-left:20px}
 .fig-tag{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
 
+/* page: block list (Pages2, frames 1 and 2). The table is 720 px, as drawn;
+   narrower, a row stacks so its status shows without scrolling sideways:
+   height and status, then time, transactions and size (with their units). */
+.bl-bar{display:flex;justify-content:flex-end;margin-top:32px}
+.bl-t{margin-top:12px}
+.bl-t>.t{min-width:720px}
+.bl-t th:nth-child(1){width:18%}
+.bl-t th:nth-child(2){width:30%}
+.bl-t th:nth-child(3),.bl-t th:nth-child(4){width:14%}
+.bl-t .ph{display:none}
+.bl-t time{white-space:nowrap}
+.bl-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-top:24px}
+.bl-nav{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+@media (max-width:767px){
+  .bl-t>.t,.bl-t tbody{display:block;min-width:0}
+  .bl-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bl-t tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;padding-block:10px;border-bottom:1px solid var(--rule)}
+  .zx .bl-t tr.fin{border-bottom:1px dashed var(--ink-2)}
+  .bl-t tr:last-child{border-bottom:0}
+  .zx .bl-t .t tbody tr>*{display:block;padding:0;border:0;background:none}
+  /* the height grows to push the status right; the line break, then the rest */
+  .bl-t th{flex:1 0 auto}
+  .bl-t tr::after{content:"";flex-basis:100%;order:1}
+  .bl-t td:not(:last-child){order:2}
+  .zx .bl-t td.r{color:var(--ink-2)}
+  .bl-t .ph{display:inline}
+}
+
+/* page: node status (Pages2, frame 6): figure rows of up to 4 (2 below
+   900 px); a DERIVED figure gets a dotted rule */
+.nd{padding-top:48px}
+/* the peer count is /nodes' own figure, so the strip leaves it out there */
+body:has(.nd) .st-peers{display:none}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 24px;margin-top:24px}
+@media (min-width:900px){.figs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.figs+.prov,.vk-scan>.prov,.ad-rx>.prov,.pd-form>.prov{margin-top:16px}
+.fig.dv{border-top:1px dotted var(--edge)}
+/* every label 20 px tall, so a row's values line up with a DERIVED tag's */
+.figs .fig>.eyebrow{display:flex;align-items:center;min-height:20px}
+.zx .figs .fig-tag{gap:4px 6px}
+
+/* page: privacy statement (Pages2, frame 10) */
+.ps{max-width:845px}
+.ps-sec{padding-top:40px}
+.ps-p,.tool-p{max-width:68ch;margin-top:12px;font:400 16px/26px var(--sans);color:var(--ink-2);text-wrap:pretty}
+.zx .ps-code{max-width:560px;margin-top:20px}
+.zx .ps-code>figcaption{flex-wrap:wrap;justify-content:flex-start;gap:0 12px;padding:4px 4px 4px 16px}
+.zx .ps-code .eyebrow{white-space:nowrap}
+.ps-cap{font:500 12px/16px var(--sans);color:var(--muted)}
+.ps-code .btn{margin-left:auto}
+
+/* page: the tools (Pages2, frames 3 to 5). Fields 845 px wide at most;
+   Broadcast's result beside its form (the board's 133 px gap) when both
+   fit, under it when not. Disabled is dashed, never faded. Phones get 16 px
+   fields, which iOS does not zoom into. */
+.zx .in{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:0 12px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);color:var(--ink);font:400 14px/20px var(--sans);-webkit-appearance:none;appearance:none}
+.zx .in.mono{font:400 13px/20px var(--mono)}
+.zx textarea.in{min-height:136px;padding:10px 12px;font:400 13px/20px var(--mono);font-variant-ligatures:none;resize:vertical}
+.zx .in:disabled{border-style:dashed;background:transparent;cursor:not-allowed;resize:none}
+@media (max-width:899px){.zx .in.in{font-size:16px}}
+.tool{display:flex;flex-wrap:wrap;gap:48px 133px;margin-top:40px}
+.tool-form{flex:999 1 560px;min-width:0;max-width:845px}
+.tool-res{flex:1 1 302px;min-width:0}
+.tool-act{margin-top:16px}
+/* phones: the node's answer above the refilled form */
+@media (max-width:899px){.tool-res{order:-1}}
+.res{padding:20px 24px;border:1px dashed var(--edge);border-radius:6px}
+.res-err{border:1px solid var(--rule);background:var(--surface)}
+.res-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font:600 15px/22px var(--sans)}
+.res-err .res-h{flex-wrap:nowrap;align-items:flex-start;gap:10px}
+.res-err .res-h>.ic{margin-top:3px}
+.zx .res .small{margin-top:8px}
+.zx .res-l{margin-top:20px}
+/* a txid or an address, with copy beside it (at 13 px an address's
+   8-chunk line and copy fit 360 px; narrower, copy wraps under) */
+:is(.res-id,.ad-id){display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;margin-top:12px}
+:is(.res-id,.ad-id)>.hash{font:400 clamp(13px,3.6vw,16px)/24px var(--mono);color:var(--ink)}
+:is(.res-id,.ad-id) .hl{display:block;white-space:nowrap}
+:is(.res-id,.ad-id) .hl>.chunk:last-child{margin-right:0}
+.zx :is(.res-id,.ad-id)>.btn{margin-top:-10px}
+.zx .res>.btn{margin-top:16px}
+.res-raw{margin-top:8px}
+.res-raw>.mono{font-size:13px;line-height:20px;color:var(--ink-2);overflow-wrap:anywhere}
+.note{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px dashed var(--edge);border-radius:6px;color:var(--ink)}
+.note>.ic{margin-top:2px}
+.note-h{font:600 14px/20px var(--sans)}
+.zx .note .small{margin-top:2px}
+.pd-note,.pd-form,.vk{max-width:845px}
+.pd-note{margin-top:40px}
+.pd-form{margin-top:32px}
+.vk{margin-top:28px}
+.vk>.note,.vk>.nf-alert{margin-top:24px}
+.vk-form{margin-top:32px}
+.vk-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-top:24px}
+.zx .vk-h{width:12rem}
+.zx .vk-form>.small{margin-top:8px}
+html:not(.js) .vk-form,html.js .vk-nojs{display:none}
+.vk-scan{padding-top:48px}
+.zx .vk-log{margin-top:24px}
+.vk-log pre{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.vk-t{margin-top:24px}
+.vk-t :is(th,td):not(.vk-memo){white-space:nowrap}
+.zx .vk-t th[scope="row"]{font-weight:400}
+.vk-memo{min-width:16ch;overflow-wrap:anywhere}
+/* phones: a row stacks, as /blocks does, so the amount shows without
+   scrolling sideways: the transaction and its amount, then time, address
+   and memo */
+@media (max-width:767px){
+  .vk-t>.t,.vk-t tbody{display:block}
+  .vk-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .vk-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding-block:10px;border-bottom:1px solid var(--rule)}
+  .vk-t tr:last-child{border-bottom:0}
+  .zx .vk-t .t tbody tr>*{display:block;padding:0;border:0;background:none}
+  .vk-t td.r{grid-area:1/2}
+  .vk-t td:not(.r){grid-column:1/-1;color:var(--ink-2)}
+}
+.vk-act{margin-top:24px}
+
+/* page: shielded and unified addresses (Pages2, frames 8 and 9): the
+   address and what can be seen of it, then the QR rail (under them on
+   phones). The QR stays dark on white in both themes, for scanners. */
+.ad{display:flex;flex-wrap:wrap;gap:48px 133px;padding-top:clamp(32px,4.4vw,64px)}
+.ad-main{flex:1 1 560px;min-width:0}
+.ad-side{flex:0 1 302px;min-width:0}
+.ad-main>.standfirst{margin-top:16px}
+.qr{display:block;max-width:100%;height:auto;margin-top:12px;outline:1px solid var(--rule)}
+.qr>rect{fill:#FFF}
+.qr>path{fill:none;stroke:#1F1419;stroke-width:1}
+.zx .ad-side>.small{margin-top:12px}
+.zx .ad-side>.btn{margin-top:16px}
+.ad-dl{margin-top:24px;font:400 14px/20px var(--sans)}
+.ad-dl>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 0;border-top:1px solid var(--rule)}
+.ad-dl>div:last-child{border-bottom:1px solid var(--rule)}
+.ad-dl dt{color:var(--muted)}
+.ad-dl dd{margin:0;font-weight:600}
+.ad-pool{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.ad-rx{padding-top:48px}
+.ad-rx>.t{margin-top:24px}
+.ad-rx th[scope="col"]:first-child{width:32%}
+.ad-rx th[scope="row"] .ad-pool{flex-direction:column;align-items:flex-start}
+.ad-rx td>.mono{font-size:13px;overflow-wrap:anywhere}
+
 /* 3. Motion, only where the reader allows it: the live dot pulses over 2 s
    on LiveView pages, a new lane block slides in over 320 ms. Preferences'
    Reduce motion (html.reduce) turns it off too. */
@@ -1149,12 +1292,12 @@ html:not(.js) .kinds-key .mt>.tt-box{position:static;max-width:100%;margin-top:8
 html:not(.reduce) [data-live] .live-dot{animation:zx-pulse 2s ease-in-out infinite}
 html:not(.reduce) .lane-blk.new{animation:zx-in 320ms cubic-bezier(.2,.7,.2,1)}
 }
-@media (forced-colors:active){.seal,.hatch,.dots,.hollow{border:1px solid CanvasText}.sw,.seal,.pbar>*,.minibar>i,.tile,.live-dot,.tl-dot,.meter>i{forced-color-adjust:none}}
+@media (forced-colors:active){.seal,.hatch,.dots,.hollow{border:1px solid CanvasText}.qr,.sw,.seal,.pbar>*,.minibar>i,.tile,.live-dot,.tl-dot,.meter>i{forced-color-adjust:none}}
 
 /* print: the page on light paper, without the band (header, strip, menus,
    footer) or buttons. The dark set comes back light: paper has no dark mode. */
 @media print{
-header.band,footer.band,.strip.band,.lane-sec,.zx .btn,.tabbar,.tx-tabs,.tx-page .times-in,:is(.tx-tools,.blk-tools)>details:not([open]),.adv:not([open]),.rep{display:none}
+header.band,footer.band,.strip.band,.lane-sec,.zx .btn,.tabbar,.tx-tabs,.times-in,:is(.tx-tools,.blk-tools)>details:not([open]),.adv:not([open]),.rep{display:none}
 body:has(.tabbar){padding-bottom:0}
 .flow-wide>.flow{min-width:0}
 html.dark .zx,html:not(.light) .zx{--bg:#F3F1EF;--surface:#FBFAF8;--sunk:#EAE6E1;--hover:#EAE6E1;--rule:#E3DED7;--rule-2:#D2CBC3;--edge:#8A7F84;--ink:#1F1419;--ink-2:#4A3F44;--muted:#5F5B5C;--link:#4338CA;--coin-edge:#8C6100;--final-bg:#271219;--final-ink:#F3F1EF;--final-mark:#F3B724;--warn-bg:#FBE7CB;--warn-ink:#8A4B00;--danger-bg:#F8E4E1;--danger-ink:#A3261F;--p-ironwood:#6B2046;--p-sapling:#1E6E67;--p-orchard:#7E8C33;--p-sprout:#DDE4C8;--p-lockbox:#B3A385;--p-fdldf:#9AA5BD;--k-fully:#2B1520;--k-migration:#A8622C;--k-shielding:#245A9E;--k-deshielding:#9A7AC9;--k-mixed:#CFAE6C;color-scheme:light}

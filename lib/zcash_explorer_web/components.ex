@@ -61,7 +61,7 @@ defmodule ZcashExplorerWeb.Components do
             <span class="si">Shielded <b><%= @strip.shielded %></b></span>
           <% end %>
           <%= if @strip.peers do %>
-            <span class="si"><%= Format.int(@strip.peers) %> <%= if @strip.peers == 1, do: "peer", else: "peers" %></span>
+            <span class="si st-peers"><%= Format.int(@strip.peers) %> <%= if @strip.peers == 1, do: "peer", else: "peers" %></span>
           <% end %>
           <span class="st-end"><i class="live-dot" aria-hidden="true"></i><span class="live">Live</span> <span>own zebra node · as of <.as_of strip={@strip} /></span></span>
         </span>
@@ -307,6 +307,30 @@ defmodule ZcashExplorerWeb.Components do
   def seal(assigns) do
     ~H"""
     <span class="seal hatch"><span class="sr">Hidden by design</span></span>
+    """
+  end
+
+  @doc """
+  The QR code of `text`, inline as Pages2 draws it: one path along each run
+  of dark modules, on white with a 4-module quiet zone. Each module is a
+  whole number of pixels (about 196 px in all), so it stays sharp. `label`
+  is its accessible name.
+  """
+  def qr(assigns) do
+    %EQRCode.Matrix{matrix: rows} = EQRCode.encode(assigns.text)
+    n = tuple_size(rows) + 8
+
+    path =
+      for {row, y} <- rows |> Tuple.to_list() |> Enum.with_index(),
+          [{1, x} | _] = run <-
+            row |> Tuple.to_list() |> Enum.with_index() |> Enum.chunk_by(&elem(&1, 0)),
+          into: "",
+          do: "M#{x} #{y}.5h#{length(run)}"
+
+    assigns = assign(assigns, n: n, px: n * max(div(196, n), 2), path: path)
+
+    ~H"""
+    <svg class="qr" width={@px} height={@px} viewBox={"-4 -4 #{@n} #{@n}"} role="img" aria-label={@label} shape-rendering="crispEdges"><rect x="-4" y="-4" width={@n} height={@n}></rect><path d={@path}></path></svg>
     """
   end
 

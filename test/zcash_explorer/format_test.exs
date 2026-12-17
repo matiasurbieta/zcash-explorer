@@ -3,8 +3,10 @@ defmodule ZcashExplorer.FormatTest do
 
   alias ZcashExplorer.Format
 
+  @zs "zs1das2v8wedfwnkugaufv7zfzlnmmjwl4dq0grhx5whuy2l2efz4janalwpkrwv9kxfy9yjxdfgfy"
+
   test "datetime/1 prints UTC" do
-    assert Format.datetime(1_797_215_493) == "2026-12-14 02:31:33"
+    assert Format.datetime(1_797_215_493) == "Dec 14, 2026, 02:31:33"
   end
 
   test "age/1" do
@@ -68,6 +70,9 @@ defmodule ZcashExplorer.FormatTest do
     assert Format.chunks(txid) |> length() == 16
     assert Format.chunks(txid) |> Enum.take(2) == ["dfed", "0591"]
     assert Enum.join(Format.chunks(txid)) == txid
+    # An address's last chunk may be shorter, and is kept.
+    assert "zs1d as2v" <> _ = zs = Enum.join(Format.chunks(@zs), " ")
+    assert String.ends_with?(zs, " xdfg fy")
     assert Format.short("t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9") == "t1SWupg…tyvG9"
     assert Format.short("Coinbase") == "Coinbase"
   end

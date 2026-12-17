@@ -6,6 +6,73 @@ defmodule ZcashExplorerWeb.PageView do
   # price/0 lived here reading a :price_cache that is never started, so it
   # raised on every call. Nothing referenced it.
 
+  @doc """
+  getpeerinfo as /nodes counts it: `%{peers, inbound, outbound, ping_ms}`,
+  nil on a cold cache. Never the addresses: publishing them told anyone
+  where this node's peers are. zebra gives addr, inbound and, once
+  measured, pingtime (seconds); `ping_ms` is the median of those, or nil.
+  """
+  def peers(nodes) when is_list(nodes) do
+    inbound = Enum.count(nodes, &(&1["inbound"] == true))
+    pings = nodes |> Enum.map(& &1["pingtime"]) |> Enum.filter(&is_number/1) |> Enum.sort()
+
+    %{
+      peers: length(nodes),
+      inbound: inbound,
+      outbound: length(nodes) - inbound,
+      ping_ms: median_ms(pings)
+    }
+  end
+
+  def peers(_cold), do: nil
+
+  defp median_ms([]), do: nil
+
+  defp median_ms(sorted) do
+    n = length(sorted)
+    mid = Enum.at(sorted, div(n, 2))
+    median = if rem(n, 2) == 1, do: mid, else: (Enum.at(sorted, div(n, 2) - 1) + mid) / 2
+    round(median * 1000)
+  end
+
+  @doc ~S|The node's software from getinfo's subversion: "/Zebra:8.0.0/" is "Zebra 8.0.0"; nil otherwise.|
+  def software(%{"subversion" => sub}) when is_binary(sub) do
+    case Regex.run(~r{^/([^:/]+):([^/(]+)}, sub) do
+      [_, name, version] -> "#{name} #{version}"
+      nil -> nil
+    end
+  end
+
+  def software(_info), do: nil
+
+  @doc ~S|getblockchaininfo's chain by name: "main" is "Mainnet"; another id as zebra gives it.|
+  def chain_name(%{"chain" => "main"}), do: "Mainnet"
+  def chain_name(%{"chain" => "test"}), do: "Testnet"
+  def chain_name(%{"chain" => "regtest"}), do: "Regtest"
+  def chain_name(%{"chain" => chain}) when is_binary(chain), do: chain
+  def chain_name(_metrics), do: nil
+
+  @doc "The CSP every response carries, as `[{directive, [value]}]`, and the referrer policy."
+  def policy do
+    headers = ZcashExplorerWeb.Plugs.SecurityHeaders.headers()
+
+    csp =
+      for d <- String.split(headers["content-security-policy"], ";", trim: true) do
+        [name | values] = String.split(d)
+        {name, values}
+      end
+
+    {csp, headers["referrer-policy"]}
+  end
+
+  @doc "The same two headers as one would read them in the browser's network panel."
+  def policy_text do
+    headers = ZcashExplorerWeb.Plugs.SecurityHeaders.headers()
+
+    "content-security-policy: #{headers["content-security-policy"]}\n" <>
+      "referrer-policy: #{headers["referrer-policy"]}"
+  end
+
   defp active(rows), do: Enum.filter(rows, &(&1.status == :active))
 
   @doc "Whether the NU7 before → after card shows: while NU7 is active."
@@ -186,5 +253,57 @@ defmodule ZcashExplorerWeb.PageView do
       <% name -> %><a href="https://zips.z.cash/">See the ZIP index<span class="sr"> for <%= name %></span></a>
     <% end %>
     """
+  end
+
+  @doc """
+  A failed broadcast in plain words. `message` is the node's, or the RPC
+  client's (an atom's name such as "econnrefused", or "Unknown error.")
+  when the node never answered. zebra's own phrases come from its mempool
+  errors (zebrad/src/components/mempool/error.rs and storage.rs); "already"
+  alone also appears in a refusal ("…has already spent some of its inputs").
+  """
+  def broadcast_error(message) do
+    cond do
+      message =~ ~r/^[a-z_]+$/ or message == "Unknown error." ->
+        "The node did not answer. Try again in a minute: sending the same transaction twice does no harm."
+
+      message =~ ~r/already exists in mempool|already queued for download/i ->
+        "The node already has this transaction."
+
+      message =~ ~r/committed to the best chain/i ->
+        "This transaction is already in a block."
+
+      message =~
+          ~r/already spent some of its inputs|inputs were spent, or nullifiers were revealed/i ->
+        "The node refused the transaction: another transaction already spends the same funds."
+
+      message =~ ~r/hex|digit|character|string length|decode|deserializ|parse|io error|buffer/i ->
+        "The node could not read this as a transaction. Check that the whole raw transaction was pasted, in hex."
+
+      true ->
+        "The node refused the transaction, so it was not sent."
+    end
+  end
+
+  @doc "Why /vk did not start a scan, in plain words (a spending key has its own alert)."
+  def vk_error(:not_vk), do: "This is not a Sapling viewing key: one starts with zxviews."
+
+  def vk_error(:height),
+    do: "The birthday height is a block height: a whole number, like 2000000."
+
+  def vk_error(:busy), do: "Ten scans are running already. Try again in a few minutes."
+  def vk_error(:not_started), do: "The scan could not start. Try again in a few minutes."
+
+  @doc ~S|The scan container's limits from the config, in words: `{"0.2", "2,048 MB"}`. Docker's k, m and g are kB, MB and GB.|
+  def vk_limits do
+    conf = Application.get_env(:zcash_explorer, Zcashex)
+
+    mem =
+      case Regex.run(~r/^(\d+)([kmg])b?$/i, conf[:vk_mem] || "") do
+        [_, n, unit] -> "#{Format.int(String.to_integer(n))} #{String.upcase(unit)}B"
+        _ -> conf[:vk_mem]
+      end
+
+    {conf[:vk_cpus], mem}
   end
 end

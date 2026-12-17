@@ -13,9 +13,10 @@ defmodule ZcashExplorerWeb.Router do
     plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
   end
 
-  # nginx and Cloudflare skip any response that sets a cookie, so the block and
-  # transaction pages run without a session. They need none: no forms, no
-  # flash, no LiveViews. Their cache headers come from CacheControl.
+  # nginx and Cloudflare skip any response that sets a cookie, so the block,
+  # transaction and other read-only pages run without a session. They need
+  # none: no forms, no flash, no LiveViews. Their cache headers come from
+  # CacheControl.
   pipeline :public_cacheable do
     plug :accepts, ["html"]
     plug :put_root_layout, {ZcashExplorerWeb.LayoutView, :root}
@@ -29,11 +30,14 @@ defmodule ZcashExplorerWeb.Router do
 
   scope "/", ZcashExplorerWeb do
     pipe_through :public_cacheable
+    get "/blocks", BlockController, :index
     get "/blocks/:hash", BlockController, :get_block
     get "/transactions/:txid", TransactionController, :get_transaction
     get "/strip", PageController, :strip
     get "/privacy.html", PageController, :privacy
     get "/upgrades", PageController, :upgrades
+    get "/nodes", PageController, :nodes
+    get "/payment-disclosure", PageController, :disclosure
   end
 
   # Sessionless too, but outside :public_cacheable: a calendar app may ask
@@ -53,13 +57,9 @@ defmodule ZcashExplorerWeb.Router do
     live "/", HomeLive
     get "/broadcast", PageController, :broadcast
     post "/broadcast", PageController, :do_broadcast
-    get "/payment-disclosure", PageController, :disclosure
-    post "/payment-disclosure", PageController, :do_disclosure
     get "/address/:address", AddressController, :get_address
     get "/search", SearchController, :search
-    get "/blocks", BlockController, :index
     get "/mempool", PageController, :mempool
-    get "/nodes", PageController, :nodes
     get "/vk", PageController, :vk
     post "/vk", PageController, :do_import_vk
     get "/ua/:address", AddressController, :get_ua

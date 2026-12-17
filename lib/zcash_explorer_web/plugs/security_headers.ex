@@ -20,6 +20,9 @@ defmodule ZcashExplorerWeb.Plugs.SecurityHeaders do
 
   def put(conn), do: Phoenix.Controller.put_secure_browser_headers(conn, @headers)
 
+  @doc "The two headers, as the privacy statement prints them."
+  def headers, do: @headers
+
   defmacro __before_compile__(_env) do
     quote do
       defoverridable call: 2

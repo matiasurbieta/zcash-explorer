@@ -1,6 +1,9 @@
 defmodule ZcashExplorerWeb.AddressController do
   use ZcashExplorerWeb, :controller
 
+  alias ZcashExplorer.Format
+  alias ZcashExplorerWeb.{AddressView, SearchController}
+
   @tx_page_size 20
   # `s` and `e` come from the query string and every transaction in the range is
   # fetched, so an unbounded range let one request make thousands of RPC calls.
@@ -12,8 +15,8 @@ defmodule ZcashExplorerWeb.AddressController do
   plug :refuse_keys when action in [:get_address, :get_ua]
 
   defp refuse_keys(%{params: %{"address" => address}} = conn, _opts) do
-    if ZcashExplorerWeb.SearchController.key(address),
-      do: conn |> ZcashExplorerWeb.SearchController.refuse_key(address) |> halt(),
+    if SearchController.key(address),
+      do: conn |> SearchController.refuse_key(address) |> halt(),
       else: conn
   end
 
@@ -46,18 +49,16 @@ defmodule ZcashExplorerWeb.AddressController do
 
   def get_ua(conn, %{"address" => "u" <> _ = ua}) do
     case Zcashex.z_listunifiedreceivers(ua) do
-      {:ok, details} ->
+      {:ok, details} when is_map(details) ->
         render(conn, "u_address.html",
+          v21: true,
           address: ua,
-          qr: qr(ua),
-          page_title: "Zcash Unified Address",
-          orchard_present: Map.has_key?(details, "orchard"),
-          transparent_present: Map.has_key?(details, "p2pkh"),
-          sapling_present: Map.has_key?(details, "sapling"),
-          details: details
+          receivers: AddressView.receivers(details),
+          nu8: nu8(),
+          page_title: "Unified address #{Format.short(ua)} · Zcash Explorer"
         )
 
-      {:error, _reason} ->
+      _rejected ->
         invalid_address(conn)
     end
   end
@@ -88,13 +89,29 @@ defmodule ZcashExplorerWeb.AddressController do
     end
   end
 
+  # The pool and network come from the prefix, so the address must have the
+  # shape search takes for a shielded one (a checksum is not checked).
   defp render_z_address(conn, address) do
-    render(conn, "z_address.html",
-      address: address,
-      qr: qr(address),
-      page_title: "Zcash Shielded Address"
-    )
+    if SearchController.classify(address) == :shielded do
+      render(conn, "z_address.html",
+        v21: true,
+        address: address,
+        pool:
+          if(String.starts_with?(address, ["zs1", "ztestsapling1"]),
+            do: "sapling",
+            else: "sprout"
+          ),
+        network: if(String.starts_with?(address, ["zs1", "zc"]), do: "Mainnet", else: "Testnet"),
+        nu8: nu8(),
+        page_title: "Shielded address #{Format.short(address)} · Zcash Explorer"
+      )
+    else
+      invalid_address(conn)
+    end
   end
+
+  # Sapling's tag follows NU8 (Components.pool_status/2).
+  defp nu8, do: ZcashExplorer.Upgrades.nu8(ZcashExplorer.Cache.get("metrics"))
 
   # The template reads delta["satoshis"] and feeds it to zatoshi_to_zec/1, so
   # the sum has to come from "valueZat", not the ZEC-denominated "value".
