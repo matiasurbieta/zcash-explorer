@@ -1,0 +1,25 @@
+{
+ "_comment": "getblocksubsidy 3684999 from the production mainnet node (zebra 8.0.0), captured Dec 16 2026 before NU8 activated; zebra answers future heights.",
+ "fundingstreams": [
+  {
+   "recipient": "Zcash Community Grants NU6",
+   "specification": "https://zips.z.cash/zip-1015",
+   "value": 0.04166666,
+   "valueZat": 4166666,
+   "address": "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG"
+  }
+ ],
+ "lockboxstreams": [
+  {
+   "recipient": "Lockbox NU6",
+   "specification": "https://zips.z.cash/zip-1015",
+   "value": 0.06249999,
+   "valueZat": 6249999
+  }
+ ],
+ "miner": 0.41666668,
+ "founders": 0.0,
+ "fundingstreamstotal": 0.04166666,
+ "lockboxtotal": 0.06249999,
+ "totalblocksubsidy": 0.52083333
+}

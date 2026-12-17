@@ -107,7 +107,9 @@ defmodule ZcashExplorerWeb.BlockController do
       fees: fees,
       reward: reward,
       prev: prev,
-      next: next
+      next: next,
+      # Sapling's tag in "This block moved" (Components.pool_status/2).
+      nu8: ZcashExplorer.Upgrades.nu8(ZcashExplorer.Cache.get("metrics"))
     )
   end
 

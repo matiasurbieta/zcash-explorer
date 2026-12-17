@@ -15,8 +15,11 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT).
   @reorg_window 99
-  # Display order (spec 4.2); an id zebra adds later comes last.
-  @pools ~w(ironwood sapling orchard sprout transparent lockbox)
+  # Display order (spec 4.2), NU8's lockbox after the Lockbox; an id zebra
+  # adds later comes last.
+  @pools ~w(ironwood sapling orchard sprout transparent lockbox fdldf)
+  # Not circulating: drawn dotted after the transparent segment.
+  @not_circulating ~w(lockbox fdldf)
   @shielded ~w(ironwood sapling orchard sprout)
 
   @impl true
@@ -191,7 +194,7 @@ defmodule ZcashExplorerWeb.HomeLive do
           pools: pools,
           inside: inside,
           transparent: zat.("transparent"),
-          lockbox: zat.("lockbox")
+          aside: for({id, z} <- pools, id in @not_circulating, do: {id, z})
         )
       else
         assigns
@@ -228,11 +231,11 @@ defmodule ZcashExplorerWeb.HomeLive do
       <div class="supply">
         <h3 class="sr">Supply by pool</h3>
         <p class="cap-l">Shielded</p>
-        <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{w(@privacy.shielded, @privacy)}"}></i><i style={"--w:#{w(@transparent, @privacy)}"}></i><i class="lb" style={"--w:#{w(@lockbox, @privacy)}"}></i></div>
+        <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{w(@privacy.shielded, @privacy)}"}></i><i style={"--w:#{w(@transparent, @privacy)}"}></i><%= for {id, z} <- @aside do %><i class={"lb-#{id}"} style={"--w:#{w(z, @privacy)}"}></i><% end %></div>
         <div class="pbar" role="img" aria-label={"Supply by pool: " <> Enum.map_join(@pools, ", ", fn {id, z} -> "#{pool_name(id)} #{Format.percent(z, @privacy.supply)}#{aside(id)}" end)}>
           <span class="pbar-g" style={"--w:#{w(@privacy.shielded, @privacy)}"}><%= for {id, z} <- @inside do %><span class={swatch(id)} style={"--w:#{w(z, @privacy)}"}></span><% end %></span>
           <span class="hollow" style={"--w:#{w(@transparent, @privacy)}"}><span>Transparent</span></span>
-          <span class="p-lockbox dots" style={"--w:#{w(@lockbox, @privacy)}"}></span>
+          <%= for {id, z} <- @aside do %><span class={swatch(id)} style={"--w:#{w(z, @privacy)}"}></span><% end %>
         </div>
         <div class="ruler" aria-hidden="true"><%= for x <- [0, 25, 50, 75, 100] do %><span class="num" style={"--x:#{x}"}><%= x %>%</span><% end %></div>
         <%= if @privacy.shielded > 0 do %>
@@ -247,10 +250,10 @@ defmodule ZcashExplorerWeb.HomeLive do
         <ul class="pools" role="list">
           <%= for {id, z} <- @pools do %>
           <li>
-            <.pool id={id} />
+            <%= if not_circulating?(id) do %><.key_tip id={"kt-p-#{id}"} key={pool_key(id)}><.pool id={id} /></.key_tip><% else %><.pool id={id} /><% end %>
             <p class="num"><.zec zat={z} group={true} /><span class="unit"><%= @unit %></span></p>
             <p class="num"><%= Format.percent(z, @privacy.supply) %></p>
-            <%= case pool_status(id) do %><% {tag, class} -> %><p class="pool-st"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
+            <%= case pool_status(id, @nu8) do %><% {tag, class} -> %><p class="pool-st"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
           </li>
           <% end %>
         </ul>
@@ -262,8 +265,10 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   defp aside("orchard"), do: " spend-only"
   defp aside("sprout"), do: " frozen"
-  defp aside("lockbox"), do: " not circulating"
+  defp aside(id) when id in @not_circulating, do: " not circulating"
   defp aside(_id), do: ""
+
+  defp not_circulating?(id), do: id in @not_circulating
 
   # A pool's share of the supply, for a style's data.
   defp w(zat, %{supply: supply}), do: BlockView.pct(zat, supply)
@@ -394,7 +399,7 @@ defmodule ZcashExplorerWeb.HomeLive do
         </div>
         <ul class="split-key" role="list">
           <%= for {row, i} <- Enum.with_index(c.rows) do %>
-          <li><%= if row.to == :lockbox do %><.key_tip id={"kt-c#{i}"} key={pool_key("lockbox")}><.split_name row={row} /></.key_tip><% else %><.split_name row={row} /><% end %><span class="num"><.zec zat={row.zat} /><span class="unit"><%= @unit %></span> · <%= Format.percent(row.zat, c.total, 0) %></span></li>
+          <li><%= if row.to == :lockbox do %><.key_tip id={"kt-c#{i}"} key={pool_key(row[:pool] || "lockbox")}><.split_name row={row} /></.key_tip><% else %><.split_name row={row} /><% end %><span class="num"><.zec zat={row.zat} /><span class="unit"><%= @unit %></span> · <%= Format.percent(row.zat, c.total, 0) %></span></li>
           <% end %>
         </ul>
         <% else %>
@@ -431,16 +436,16 @@ defmodule ZcashExplorerWeb.HomeLive do
         <.figure label="Difficulty"><%= if is_number(@f.difficulty) do %><span class="num"><%= tenths(@f.difficulty) %></span><% else %><span class="na">Not available</span><% end %></.figure>
         <.figure label="Chain on disk"><%= if is_integer(@f.size_on_disk) do %><% [v, u] = String.split(Format.gb(@f.size_on_disk)) %><span class="num"><%= v %></span><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
         <.figure label="Block interval" caption={if @f.interval, do: "Last #{@f.mix.blocks} blocks"}><%= if i = @f.interval do %><span class="num"><%= one(i.mean) %></span><span class="fig-u">s mean</span><span class="num fig-2"><%= one(i.median) %></span><span class="fig-u">s median</span><% else %><span class="na">Not available</span><% end %></.figure>
-        <.figure label="Next upgrade" caption={upgrade_caption(@f.next_upgrade)}><%= if u = @f.next_upgrade do %><span class="fig-tag"><%= u.name %><%= unless u.height do %><span class="tag tag-planned">Height TBD</span><% end %></span><% else %><span class="na">Not available</span><% end %></.figure>
+        <.figure label="Next upgrade" caption={upgrade_caption(@f.next_upgrade)}><%= case @f.next_upgrade do %><% nil -> %><span class="na">Not available</span><% :none -> %>None scheduled<% u -> %><span class="fig-tag"><%= u.name %><%= unless u.height do %><span class="tag tag-planned">Height TBD</span><% end %></span><% end %></.figure>
       </div>
       <p class="prov glance-prov">networksolps · size_on_disk · getblock</p>
     </section>
     """
   end
 
-  defp upgrade_caption(nil), do: nil
+  defp upgrade_caption(u) when u in [nil, :none], do: nil
 
-  # What NU8 closes is on the Sapling card ("Deposits close in NU8").
+  # What NU8 closes is on the Sapling card ("Deposits close in NU8") until it is active.
   defp upgrade_caption(%{height: h}), do: h && "At ##{Format.int(h)}"
 
   # Equihash solutions per second, scaled: 36,935,868,762 is {"36.94", "Gsol/s"}.

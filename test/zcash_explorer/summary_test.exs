@@ -46,7 +46,10 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
       "Mixed: 2 transparent inputs and 1 output plus a shielded part in Ironwood.",
     "synthetic_sprout" =>
       "Pool migration: 0.10000000 ZEC moved from Sprout to Sapling. " <>
-        "The amount crossing is public; the owner stays private."
+        "The amount crossing is public; the owner stays private.",
+    # A v7 coinbase (NU8): no inputs; its total is its outputs, as before.
+    "v7_coinbase_bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e" =>
+      "Coinbase: 0.26041666 ZEC paid out at #4,747,972."
   }
 
   setup do
@@ -277,5 +280,32 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
     }
 
     refute Summary.text(coinbase, reward) =~ "removed"
+  end
+
+  test "after NU8 the coinbase pays the miner only; each lockbox's share is named" do
+    {total, rows} = Reward.split(fixture("block/getblocksubsidy_3685000.json"))
+
+    reward = %{
+      rows: rows,
+      subsidy: total,
+      coinbase: 41_671_668,
+      fees: 12_500,
+      miner_fees: 5_000,
+      removed: 7_500
+    }
+
+    coinbase = %{
+      "height" => 3_685_000,
+      "vin" => [%{"coinbase" => "00"}],
+      "vout" => [%{"n" => 0, "valueZat" => 41_671_668}]
+    }
+
+    assert Summary.text(coinbase, reward) ==
+             "Coinbase: 0.41671668 ZEC paid out at #3,685,000: 0.41671668 to the miner " <>
+               "(incl. 0.00005000 fees). 0.06249999 ZEC went to the Lockbox. " <>
+               "0.04166666 ZEC went to the Future Dev and Legal Defense Fund. " <>
+               "0.00007500 ZEC of the 0.00012500 ZEC in fees was removed from supply."
+
+    refute Summary.text(coinbase, reward) =~ "Grants"
   end
 end

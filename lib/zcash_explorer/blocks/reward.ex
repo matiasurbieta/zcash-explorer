@@ -1,7 +1,7 @@
 defmodule ZcashExplorer.Blocks.Reward do
   @moduledoc """
   Who received a block's reward: zebra's getblocksubsidy split (miner, funding
-  streams, Lockbox) and the block's fees.
+  streams, lockboxes) and the block's fees.
 
   The fees come from the coinbase identity, so no input is fetched. The
   coinbase pays out the subsidy (Lockbox aside) and the miner's share of the
@@ -33,7 +33,7 @@ defmodule ZcashExplorer.Blocks.Reward do
         subsidy: zat, coinbase: zat, fees: zat | nil, miner_fees: zat,
         removed: zat | nil, adds_up: boolean | nil}
 
-  `rows` are getblocksubsidy's (a stream also has its `address`).
+  `rows` are `split/1`'s.
   `coinbase` is what the coinbase paid out; `fees` is nil when getblock lists
   no valuePools; `removed` (ZIP 235) is nil below NU7 and off mainnet.
   `adds_up` says whether the coinbase paid exactly the miner's subsidy, the
@@ -89,18 +89,29 @@ defmodule ZcashExplorer.Blocks.Reward do
   @doc """
   getblocksubsidy's answer as `{total, rows}` in zats: the miner, each
   funding stream (with its `address`), the founders' reward when there is one,
-  then the Lockbox. Home's "New coins per block" reads it at the tip.
+  then each lockbox (with its valuePools id, `pool`). A stream or lockbox
+  row also has the `zip` that fixes its share, when zebra names it. Home's
+  "New coins per block" reads it at the tip.
   """
   def split(subsidy) do
     streams =
       for s <- subsidy["fundingstreams"] || [],
-          do: %{to: :stream, name: name(s), zat: s["valueZat"], address: s["address"]}
+          do: %{
+            to: :stream,
+            name: name(s),
+            zat: s["valueZat"],
+            address: s["address"],
+            zip: zip(s)
+          }
 
-    # "Lockbox NU6" is the Lockbox; from NU8 a second one, "Future Dev and
-    # Legal Defense Fund Lockbox" (ZIP 1018), takes the ZCG stream's share.
+    # From NU8 (#3,685,000) the ZCG stream ends and a second lockbox, ZIP
+    # 1018's, takes its share; zebra 8.0 lists its pool as "fdldf".
     lockbox =
-      for s <- subsidy["lockboxstreams"] || [],
-          do: %{to: :lockbox, name: name(s), zat: s["valueZat"]}
+      for s <- subsidy["lockboxstreams"] || [] do
+        name = name(s)
+        pool = if name == "Future Dev and Legal Defense Fund", do: "fdldf", else: "lockbox"
+        %{to: :lockbox, name: name, zat: s["valueZat"], pool: pool, zip: zip(s)}
+      end
 
     # zebra answers 0 here (it errors on founders' reward heights instead).
     founders =
@@ -146,8 +157,23 @@ defmodule ZcashExplorer.Blocks.Reward do
 
   defp fees(_block, _paid), do: nil
 
-  # "Zcash Community Grants NU6" and "Lockbox NU6" are the fixed names without the era.
-  defp name(stream), do: String.replace(stream["recipient"], ~r/ NU\d[\d.]*$/, "")
+  # zebra's recipients by the names the site gives them; any other keeps zebra's.
+  @names %{
+    "Zcash Community Grants NU6" => "Zcash Community Grants",
+    "Lockbox NU6" => "Lockbox",
+    "Future Dev and Legal Defense Fund Lockbox" => "Future Dev and Legal Defense Fund"
+  }
+  defp name(%{"recipient" => r}), do: Map.get(@names, r, r)
+
+  # "https://zips.z.cash/zip-1015" is 1015.
+  defp zip(%{"specification" => "https://zips.z.cash/zip-" <> n}) do
+    case Integer.parse(n) do
+      {zip, ""} -> zip
+      _other -> nil
+    end
+  end
+
+  defp zip(_stream), do: nil
 
   # getblocksubsidy gives the miner's share and the totals in ZEC only.
   defp zat(zec) when is_number(zec), do: round(zec * 100_000_000)

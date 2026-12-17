@@ -33,6 +33,12 @@ defmodule ZcashExplorer.Upgrades do
     if Enum.any?(rows, &(&1.name == "NU8")), do: rows, else: rows ++ [@nu8]
   end
 
+  @doc "NU8's status as `list/1` gives it, or nil without zebra's upgrades."
+  def nu8(%{"upgrades" => %{}} = metrics),
+    do: Enum.find(list(metrics), &(&1.name == "NU8")).status
+
+  def nu8(_metrics), do: nil
+
   @doc """
   The time (unix seconds) of block `height`, or nil when the node can't answer
   or the block is above `tip`. zebra takes the height as a string. Kept with

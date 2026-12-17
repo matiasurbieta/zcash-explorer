@@ -86,6 +86,7 @@ defmodule ZcashExplorer.Home do
       new_coins: new_coins(Cache.get("subsidy")),
       next_halving: next_halving(Cache.get("next_halving"), metrics["blocks"]),
       next_upgrade: next_upgrade(metrics),
+      nu8: Upgrades.nu8(metrics),
       hashrate: Cache.get("networksolps"),
       difficulty: metrics["difficulty"],
       size_on_disk: metrics["size_on_disk"]
@@ -216,7 +217,7 @@ defmodule ZcashExplorer.Home do
   @doc """
   New coins per block at the tip, from the cached `{height,
   getblocksubsidy}`: `%{height, total, rows}` with `Reward.split/1`'s rows
-  (miner, Zcash Community Grants, Lockbox). nil when not cached.
+  (the miner, then the streams and lockboxes zebra lists). nil when not cached.
   """
   def new_coins({height, %{} = subsidy}) do
     {total, rows} = Reward.split(subsidy)
@@ -231,9 +232,9 @@ defmodule ZcashExplorer.Home do
 
   def next_halving(_halving, _tip), do: nil
 
-  @doc "The first upgrade not active yet (NU8 until it activates), or nil."
+  @doc "The first upgrade not active yet, `:none` when zebra lists none, or nil without the upgrades."
   def next_upgrade(%{"upgrades" => %{}} = metrics),
-    do: Enum.find(Upgrades.list(metrics), &(&1.status != :active))
+    do: Enum.find(Upgrades.list(metrics), :none, &(&1.status != :active))
 
   def next_upgrade(_metrics), do: nil
 

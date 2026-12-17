@@ -51,8 +51,17 @@ defmodule ZcashExplorer.Transactions.FeeTest do
     assert block_txs |> Enum.map(fn {txid, _, _} -> fee(txid) end) |> Enum.sum() == 121_900
   end
 
-  test "a coinbase pays no fee" do
+  test "a coinbase pays no fee, a v7 one (NU8) too" do
     assert fee("2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789") == nil
+    # no inputs at all: the rule would read its outputs as a negative fee
+    assert fee("v7_coinbase_bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e") ==
+             nil
+  end
+
+  test "a v7 transaction's fee is unknown, never a guess" do
+    # v7 can spend post-quantum inputs outside vin: this would read -90,000.
+    v7 = %{"version" => 7, "vin" => [], "pqvin" => [%{"valueZat" => 100_000}]}
+    assert Fee.zat(Map.put(v7, "vout", [%{"valueZat" => 90_000}])) == nil
   end
 
   test "an input whose funding output cannot be found leaves the fee unknown" do

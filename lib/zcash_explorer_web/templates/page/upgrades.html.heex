@@ -49,6 +49,16 @@
     </div>
     <% end %>
   </section>
+  <% else %>
+  <section class="nu" aria-labelledby="nu-h">
+    <div class="nu-top">
+      <div class="nu-main">
+        <p class="eyebrow">Next upgrade</p>
+        <h2 class="display" id="nu-h">None scheduled</h2>
+        <p>zebra lists no upgrade after <%= List.last(@rows).name %> on <%= @zcash_network %>.</p>
+      </div>
+    </div>
+  </section>
   <% end %>
 
   <section class="sec" aria-labelledby="tl-h">

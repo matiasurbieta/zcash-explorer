@@ -23,7 +23,7 @@
       <% {:confirmed, _c, at, wait} -> %>
       <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small num">Final when the tip reaches <.height h={at} /><%= if target do %>, ≈ <%= wait %> at 25 s per block<% end %>.</p></div></aside>
       <% :final -> %>
-      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small">Zebra never reorganizes more than 99 blocks deep, so this block can no longer be replaced.</p></div></aside>
+      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small">Final after 100 confirmations: the network can no longer replace this block.</p></div></aside>
       <% :replaced -> %>
     <% end %>
   </section>
@@ -127,17 +127,16 @@
 
   <section class="sec rw" aria-labelledby="reward-h">
     <%= if r do %>
-    <% zip = split_zip(r) %>
     <.section_head id="reward-h" eyebrow="Reward" title="The block reward" prov={"getblocksubsidy(#{h})#{if r.fees, do: " · fees from getblock #{h} 1 · exact"}"} />
     <div class="rw-figs num">
       <%= for {row, i} <- Enum.with_index(r.rows) do %>
-      <div><p class="rw-v"><%= if i > 0 do %><span class="op" aria-hidden="true">+</span><% end %><.zec zat={row.zat} /></p><p class="rw-l"><span class={["sw", row_mark(row)]} aria-hidden="true"></span><%= row.name %></p></div>
+      <div><p class="rw-v"><%= if i > 0 do %><span class="op" aria-hidden="true">+</span><% end %><.zec zat={row.zat} /></p><p class="rw-l"><%= if row.to == :lockbox do %><.key_tip id={"kt-r#{i}"} key={pool_key(row[:pool] || "lockbox")}><span class="sw-name"><span class={["sw", row_mark(row)]} aria-hidden="true"></span><%= row.name %></span></.key_tip><% else %><span class={["sw", row_mark(row)]} aria-hidden="true"></span><%= row.name %><% end %></p></div>
       <% end %>
       <div class="rw-total"><p class="rw-v"><span class="op" aria-hidden="true">=</span><.zec zat={r.subsidy} /><span class="unit"><%= unit %></span></p><p class="rw-l">Block subsidy</p></div>
     </div>
 
     <div class="rw-split">
-      <div class="rw-cap"><p class="eyebrow">Subsidy split</p><%= if zip do %><p class="small">Shares fixed by ZIP <%= zip %></p><% end %></div>
+      <div class="rw-cap"><p class="eyebrow">Subsidy split</p><%= if zips = split_zips(r) do %><p class="small">Shares fixed by ZIP <%= zips %></p><% end %></div>
       <div class="rw-bar" role="img" aria-label={"Block subsidy split: " <> Enum.map_join(r.rows, "; ", &"#{&1.name} #{share(&1.zat, r.subsidy)}%, #{Format.zec_plain(&1.zat)} #{unit}")}>
         <%= for row <- r.rows do %><span class={row_mark(row)} style={"--w:#{pct(row.zat, r.subsidy)}"}></span><% end %>
       </div>
@@ -176,7 +175,7 @@
       <%= if is_boolean(r.adds_up) do %>
       <div class="rw-check">
         <div class="rw-ch"><h3><%= if r.adds_up, do: "The coinbase adds up", else: "The coinbase" %></h3><.key_tip id="kt-cb" key={derived_key()}><.derived /></.key_tip></div>
-        <p class="num">The coinbase pays outputs <%= Format.zec_plain(r.coinbase) %><%= if r.adds_up, do: ": #{coinbase_parts(r)}." , else: "." %><%= if Enum.any?(r.rows, &(&1.to == :lockbox)) do %> The lockbox's share is not an output.<% end %><%= unless r.adds_up do %><%= if r.removed, do: " The miner's share differs from the 40% of fees ZIP 235 sets.", else: " The miner's share differs from the block's fees." %><% end %></p>
+        <p class="num">The coinbase pays outputs <%= Format.zec_plain(r.coinbase) %><%= if r.adds_up, do: ": #{coinbase_parts(r)}." , else: "." %><%= case Enum.count(r.rows, &(&1.to == :lockbox)) do %><% 0 -> %><% 1 -> %> The lockbox's share is not an output.<% _ -> %> The lockboxes' shares are not outputs.<% end %><%= unless r.adds_up do %><%= if r.removed, do: " The miner's share differs from the 40% of fees ZIP 235 sets.", else: " The miner's share differs from the block's fees." %><% end %></p>
       </div>
       <% end %>
     </div>
@@ -190,7 +189,7 @@
   <% {changes, scale} = moved(@block) %>
   <%= if changes != [] do %>
   <section class="sec moved" aria-labelledby="moved-h">
-    <.section_head id="moved-h" eyebrow="Pools" title="This block moved" prov={"Net change per pool (valueDelta, getblock #{h} 1) · " <> if(length(changes) == 1, do: "one pool", else: "one scale for #{count_word(length(changes))}, to ±#{scale_label(scale)} #{unit}")} />
+    <.section_head id="moved-h" eyebrow="Pools" title="This block moved" prov={"Net change per pool (valueDelta, getblock #{h} 1) · " <> if(length(changes) == 1, do: "one pool", else: "one scale for #{count_word(length(changes))}")} />
     <div class="eq moved-g">
       <%= for {id, zat} <- changes do %>
       <div class="mv">
@@ -200,7 +199,7 @@
           <span><%= if zat < 0 do %><i class={swatch(id)} style={"--w:#{pct(-zat, scale)}"}></i><% end %></span><span><%= if zat > 0 do %><i class={swatch(id)} style={"--w:#{pct(zat, scale)}"}></i><% end %></span>
         </div>
         <p class="mv-x num" aria-hidden="true"><span>out</span><span>0</span><span>in</span></p>
-        <%= case pool_status(id) do %><% {tag, class} -> %><p class="mv-t"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
+        <%= case pool_status(id, @nu8) do %><% {tag, class} -> %><p class="mv-t"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
       </div>
       <% end %>
     </div>

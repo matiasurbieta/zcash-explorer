@@ -10,6 +10,8 @@ defmodule ZcashExplorer.Transactions.KindTest do
   alias ZcashExplorer.Transactions.Kind
 
   @fixtures Path.expand("../fixtures/tx", __DIR__)
+  # testnet #4,747,972's coinbase, a v7 one (NU8, ZIP 248), as zebra answers it
+  @v7 "v7_coinbase_bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e"
 
   @golden %{
     "2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789" => {:coinbase, []},
@@ -28,7 +30,8 @@ defmodule ZcashExplorer.Transactions.KindTest do
     "0a8aee4d7c13761a21cb00675869454614d30a559b58984ccdcb8e3342d4b99e" =>
       {:shielding, ["ironwood"]},
     "synthetic_mixed" => {:mixed, ["ironwood"]},
-    "synthetic_sprout" => {:migration, ["sapling", "sprout"]}
+    "synthetic_sprout" => {:migration, ["sapling", "sprout"]},
+    @v7 => {:coinbase, []}
   }
 
   defp tx(name), do: Path.join(@fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()
@@ -69,23 +72,9 @@ defmodule ZcashExplorer.Transactions.KindTest do
   end
 
   test "a v7 coinbase (NU8, ZIP 248) has no inputs and is still a coinbase" do
-    # The fields of testnet #4,747,972's coinbase (bc3054af…), as zebra answers it.
-    v7 = %{
-      "version" => 7,
-      "vin" => [],
-      "vout" => [%{"n" => 0, "valueZat" => 26_041_666}],
-      "orchard" => %{"actions" => [], "valueBalanceZat" => 0},
-      "valuePoolDeltas" => [
-        %{"bundleType" => 0, "bundleVariant" => 0, "valueZat" => -26_041_666},
-        %{"bundleType" => 1, "bundleVariant" => 0, "valueZat" => 26_041_666}
-      ],
-      "coinbase" => %{
-        "blockHeight" => 4_747_972,
-        "blockSubsidyZat" => 26_041_666,
-        "lockboxDeposits" => []
-      }
-    }
+    v7 = tx(@v7)
 
+    assert v7["vin"] == [] and v7["version"] == 7
     assert Kind.of(v7) == :coinbase
     refute Kind.of(Map.delete(v7, "coinbase")) == :coinbase
   end

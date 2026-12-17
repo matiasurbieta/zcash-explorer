@@ -65,6 +65,25 @@ defmodule ZcashExplorerWeb.ShellTest do
              }
     end
 
+    test "the Future Dev and Legal Defense Fund is part of the supply, not of the shielded value" do
+      warm(@tip_time)
+      # 100,000 ZEC in NU8's lockbox, in chainSupply too: counted as shielded
+      # it would read 29.27%.
+      Cachex.put(
+        :app_cache,
+        "metrics",
+        Cachex.get!(:app_cache, "metrics")
+        |> Map.put("chainSupply", %{"chainValueZat" => 1_719_444_599_826_601})
+        |> Map.update!(
+          "valuePools",
+          &(&1 ++
+              [%{"id" => "fdldf", "chainValueZat" => 10_000_000_000_000, "monitored" => false}])
+        )
+      )
+
+      assert %{shielded: "28.68%"} = Strip.current(@tip_time + 36)
+    end
+
     test "is stale once the tip is more than 10 minutes old" do
       warm(@tip_time)
       refute Strip.current(@tip_time + 600).stale

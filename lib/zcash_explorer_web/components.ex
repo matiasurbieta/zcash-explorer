@@ -241,10 +241,11 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  # The valuePools ids spec 4.2 names.
-  @pools ~w(ironwood sapling orchard sprout transparent lockbox)
+  # The valuePools ids spec 4.2 names, and NU8's lockbox (ZIP 1018).
+  @pools ~w(ironwood sapling orchard sprout transparent lockbox fdldf)
 
-  @doc ~S|A pool's name: spec 4.2's for the ids it names, else zebra's raw id ("fdldf"), never a guess.|
+  @doc ~S|A pool's name: spec 4.2's for the ids it names, NU8's lockbox's, else zebra's raw id, never a guess.|
+  def pool_name("fdldf"), do: "Future Dev and Legal Defense Fund"
   def pool_name(id) when id in @pools, do: String.capitalize(id)
   def pool_name(id), do: id
 
@@ -260,10 +261,11 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
-  @doc "A pool's mark classes: its fill and, for Orchard, Sprout and Lockbox, its pattern."
+  @doc "A pool's mark classes: its fill and, for Orchard, Sprout and the lockboxes, its pattern."
   def swatch("orchard"), do: "p-orchard hatch"
   def swatch("sprout"), do: "p-sprout dots"
   def swatch("lockbox"), do: "p-lockbox dots"
+  def swatch("fdldf"), do: "p-fdldf dots"
   def swatch(id), do: "p-#{id}"
 
   @doc "A block height as the boards print it outside headings: \"#3,674,455\" with the sign muted."
@@ -338,7 +340,8 @@ defmodule ZcashExplorerWeb.Components do
     {"orchard", "Spend-only since NU6.3", nil},
     {"sprout", "Frozen since NU7", nil},
     {"transparent", "Public", nil},
-    {"lockbox", "Not circulating", nil}
+    {"lockbox", "Not circulating", nil},
+    {"fdldf", "Not circulating", nil}
   ]
   # What each kind reveals (spec 4.3), in plain words.
   @key_kinds [
@@ -359,12 +362,23 @@ defmodule ZcashExplorerWeb.Components do
     end
   end
 
+  @doc """
+  The status tag a page prints, given NU8's status (`Upgrades.nu8/1`):
+  Sapling's "Deposits close in NU8" only while NU8 is pending. Once NU8 is
+  active, or its status unknown, zebra can't say whether ZIP 219 shipped, so
+  Sapling has no tag.
+  """
+  def pool_status("sapling", nu8) when nu8 not in [:scheduled, :not_scheduled], do: nil
+  def pool_status(id, _nu8), do: pool_status(id)
+
   @doc "A kind's Key text for key_tip/1: what it reveals."
   def kind_key(kind), do: {"Reveals", Keyword.fetch!(@key_kinds, kind)}
 
-  @doc "A pool's Key text for key_tip/1: its status tag, and what the Lockbox is for. Only for the pools the Key names."
+  @doc "A pool's Key text for key_tip/1: its status tag, and what a lockbox is for. Only for the pools the Key names."
   def pool_key("lockbox"),
     do: {"Not circulating:", "set aside by the protocol to fund future development."}
+
+  def pool_key("fdldf"), do: {"Not circulating:", "set aside by the protocol under ZIP 1018."}
 
   def pool_key(id), do: {elem(pool_status(id), 0), nil}
 

@@ -16,17 +16,20 @@ defmodule ZcashExplorerWeb.StubNode do
   (a getblocksubsidy answer) at any height from the first halving. The
   highest block served is the tip (getblockcount, getbestblockhash), and
   getblockheader reads a negative height from it as zebra does (-1 is the
-  tip). `missing_tx` is zebra's answer for any other txid: the wording before
-  8.0 unless a test gives 8.0's.
+  tip); any other getblockheader answers a served block. `missing_tx` is
+  zebra's answer for any other txid: the wording before 8.0 unless a test
+  gives 8.0's. `chain_info` is the getblockchaininfo answer.
   """
   def serve(
         txs,
         blocks \\ [],
         subsidy \\ nil,
-        missing_tx \\ "No such mempool or main chain transaction"
+        missing_tx \\ "No such mempool or main chain transaction",
+        chain_info \\ nil
       ) do
     opts = %{
       subsidy: subsidy,
+      chain_info: chain_info,
       missing_tx: missing_tx,
       txs: Map.new(txs, &{&1["txid"], &1}),
       blocks:
@@ -95,6 +98,12 @@ defmodule ZcashExplorerWeb.StubNode do
             h ->
               %{"result" => %{"height" => h}, "error" => nil}
           end
+
+        {"getblockheader", [id | _]} when is_map_key(blocks, id) ->
+          %{"result" => blocks[id], "error" => nil}
+
+        {"getblockchaininfo", []} when is_map(opts.chain_info) ->
+          %{"result" => opts.chain_info, "error" => nil}
 
         {"getblock", _params} ->
           %{"result" => nil, "error" => %{"code" => -8, "message" => "Block not found"}}

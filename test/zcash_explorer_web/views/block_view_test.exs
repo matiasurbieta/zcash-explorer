@@ -99,7 +99,7 @@ defmodule ZcashExplorerWeb.BlockViewTest do
                "3,t2,Transparent,0.03034541,207,\r\n"
   end
 
-  test "This block moved leaves out zebra 8.0's empty, unmonitored fdldf, and names an unknown pool by its id in mono" do
+  test "This block moved leaves out the lockboxes, and names an unknown pool by its id in mono" do
     pool = fn id, delta, extra ->
       Map.merge(%{"id" => id, "valueDeltaZat" => delta, "chainValueZat" => 0}, extra)
     end
@@ -117,6 +117,11 @@ defmodule ZcashExplorerWeb.BlockViewTest do
 
     assert {[{"ironwood", _}, {"transparent", _}], 16_045_841_334} = BlockView.moved(block)
 
+    # From NU8 the fdldf pool takes in ZIP 1018's share each block, which
+    # Reward shows, as it shows the Lockbox's.
+    nu8 = update_in(block["valuePools"], &List.replace_at(&1, 4, pool.("fdldf", 4_166_666, %{})))
+    assert {[{"ironwood", _}, {"transparent", _}], _} = BlockView.moved(nu8)
+
     block = update_in(block["valuePools"], &(&1 ++ [pool.("newpool", 5, %{})]))
     assert {[_, _, {"newpool", 5}], _} = BlockView.moved(block)
 
@@ -125,7 +130,28 @@ defmodule ZcashExplorerWeb.BlockViewTest do
     assert html.("newpool") =~ ~s(<span class="mono">newpool</span>)
     assert html.("ironwood") =~ ~s(aria-hidden="true"></span>Ironwood</span>)
     assert ZcashExplorerWeb.Components.pool_name("lockbox") == "Lockbox"
-    assert ZcashExplorerWeb.Components.pool_name("fdldf") == "fdldf"
+
+    # NU8's lockbox: its name, dotted like the Lockbox
+    assert html.("fdldf") ==
+             ~s(<span class="pool"><span class="sw p-fdldf dots" aria-hidden="true"></span>Future Dev and Legal Defense Fund</span>)
+
+    assert ZcashExplorerWeb.Components.pool_status("fdldf") == {"Not circulating", nil}
+  end
+
+  test "a reward row's mark is its pool's, and the ZIPs that fix the shares are getblocksubsidy's" do
+    row = &%{to: :lockbox, name: &1, zat: 1, pool: &2, zip: &3}
+    lockbox = row.("Lockbox", "lockbox", 1015)
+    fdldf = row.("Future Dev and Legal Defense Fund", "fdldf", 1018)
+    miner = %{to: :miner, name: "Miner", zat: 1}
+
+    assert BlockView.row_mark(miner) == "coin"
+    assert BlockView.row_mark(lockbox) == "p-lockbox dots"
+    assert BlockView.row_mark(fdldf) == "p-fdldf dots"
+    assert BlockView.row_mark(%{to: :stream, name: "Zcash Community Grants", zat: 1}) == "hollow"
+
+    assert BlockView.split_zips(%{rows: [miner, lockbox, fdldf]}) == "1015 and 1018"
+    assert BlockView.split_zips(%{rows: [miner, lockbox]}) == "1015"
+    assert BlockView.split_zips(%{rows: [miner]}) == nil
   end
 
   test "the pools that moved share one scale: both, or all of them" do

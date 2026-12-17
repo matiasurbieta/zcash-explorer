@@ -142,7 +142,8 @@
     </div>
 
     <section class="card tx-fee" aria-labelledby="fee-h">
-      <div class="card-h"><h3 id="fee-h">Fee</h3><.key_tip id="kt-fee" key={derived_key()}><.derived /></.key_tip></div>
+      <%!-- DERIVED only on a fee worked out here: "No fee" and "Not available" derive nothing. --%>
+      <div class="card-h"><h3 id="fee-h">Fee</h3><%= if kind != :coinbase and @fee do %><.key_tip id="kt-fee" key={derived_key()}><.derived /></.key_tip><% end %></div>
       <%= cond do %>
       <% kind == :coinbase -> %>
       <p class="figure fee-v">No fee</p>

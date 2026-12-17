@@ -115,18 +115,17 @@ defmodule ZcashExplorerWeb.BlockView do
   def pct(_part, _whole), do: "0"
   def pct(x), do: :erlang.float_to_binary(x / 1, decimals: 2)
 
-  @doc "Where the subsidy shares come from: ZIP 1015 with a lockbox (NU6), ZIP 214 before."
-  def split_zip(%{rows: rows}) do
-    cond do
-      Enum.any?(rows, &(&1.to == :lockbox)) -> 1015
-      Enum.any?(rows, &(&1.to == :stream)) -> 214
-      true -> nil
+  @doc ~S|The ZIPs that fix the subsidy's shares, as getblocksubsidy names them: "1015", "1015 and 1018"; nil for none.|
+  def split_zips(%{rows: rows}) do
+    case rows |> Enum.map(& &1[:zip]) |> Enum.reject(&is_nil/1) |> Enum.uniq() do
+      [] -> nil
+      zips -> and_list(Enum.map(zips, &Integer.to_string/1))
     end
   end
 
-  @doc "A reward row's mark: the miner's new coins gold, the Lockbox dotted, the rest open."
+  @doc "A reward row's mark: the miner's new coins gold, a lockbox its pool's dots, the rest open."
   def row_mark(%{to: :miner}), do: "coin"
-  def row_mark(%{to: :lockbox}), do: "p-lockbox dots"
+  def row_mark(%{to: :lockbox} = row), do: swatch(row[:pool] || "lockbox")
   def row_mark(_row), do: "hollow"
 
   @doc """
@@ -148,19 +147,18 @@ defmodule ZcashExplorerWeb.BlockView do
 
   @doc """
   The pools whose value changed, as `{changes, scale}`: every valuePools
-  entry but the Lockbox (Reward shows it) and the unchanged ones, and the
-  largest change, which sets the one scale they share.
+  entry but the lockboxes (Reward shows what they took in) and the unchanged
+  ones, and the largest change, which sets the one scale they share.
   """
   def moved(block) do
-    changes = for {id, zat} <- Facts.pool_changes(block), id != "lockbox", zat != 0, do: {id, zat}
+    changes =
+      for {id, zat} <- Facts.pool_changes(block),
+          id not in ~w(lockbox fdldf),
+          zat != 0,
+          do: {id, zat}
+
     {changes, changes |> Enum.map(&abs(elem(&1, 1))) |> Enum.max(fn -> 0 end)}
   end
-
-  @doc "The scale's end, in ZEC: `32.8`, or `0.02015` under 1 ZEC."
-  def scale_label(zat) when zat >= 100_000_000,
-    do: :erlang.float_to_binary(zat / 100_000_000, decimals: 1)
-
-  def scale_label(zat), do: Format.zec_short(zat)
 
   @doc "How many share the scale, for \"one scale for all four\"."
   def count_word(2), do: "both"

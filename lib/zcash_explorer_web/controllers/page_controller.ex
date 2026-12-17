@@ -374,7 +374,7 @@ defmodule ZcashExplorerWeb.PageController do
 
   - If no query params: returns valuePools array as JSON.
   - If `q=totalSupply`: returns the total chain supply as plain text.
-  - If `q=circulatingSupply`: returns circulating supply (total minus lockbox) as plain text.
+  - If `q=circulatingSupply`: returns circulating supply (total minus the lockboxes) as plain text.
   - If invalid query, returns 404.
 
   ### Example Usage
@@ -399,13 +399,16 @@ defmodule ZcashExplorerWeb.PageController do
     do: json(conn, pools)
 
   # Integer zats, so the text never carries float noise; a chain with no
-  # lockbox pool subtracts nothing.
+  # lockbox pool subtracts nothing. NU8's lockbox (fdldf, ZIP 1018) is not
+  # circulating either.
   defp supply_response(conn, %{"q" => "totalSupply"}, info, _pools),
     do: send_resp(conn, 200, ZcashExplorer.Format.zec_plain(zat(info["chainSupply"])))
 
   defp supply_response(conn, %{"q" => "circulatingSupply"}, info, pools) do
-    lockbox = Enum.find_value(pools, 0, &(&1["id"] == "lockbox" && zat(&1)))
-    send_resp(conn, 200, ZcashExplorer.Format.zec_plain(zat(info["chainSupply"]) - lockbox))
+    lockboxes =
+      Enum.sum(for %{"id" => id} = pool <- pools, id in ~w(lockbox fdldf), do: zat(pool))
+
+    send_resp(conn, 200, ZcashExplorer.Format.zec_plain(zat(info["chainSupply"]) - lockboxes))
   end
 
   defp supply_response(conn, _params, _info, _pools),

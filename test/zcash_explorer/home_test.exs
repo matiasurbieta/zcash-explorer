@@ -216,7 +216,7 @@ defmodule ZcashExplorer.HomeTest do
     end
   end
 
-  test "new_coins/1 splits getblocksubsidy at the tip" do
+  test "new_coins/1 splits getblocksubsidy at the tip, on both sides of NU8" do
     subsidy = fixture("block/getblocksubsidy_3674502.json")
 
     assert %{height: @tip, total: 52_083_333, rows: rows} = Home.new_coins({@tip, subsidy})
@@ -225,6 +225,19 @@ defmodule ZcashExplorer.HomeTest do
              {"Miner", 41_666_668},
              {"Zcash Community Grants", 4_166_666},
              {"Lockbox", 6_249_999}
+           ]
+
+    # zebra 8.0.0 on mainnet: the last block before NU8, then NU8's first
+    before = fixture("block/getblocksubsidy_3684999.json")
+    assert %{rows: ^rows} = Home.new_coins({3_684_999, before})
+
+    assert %{total: 52_083_333, rows: rows} =
+             Home.new_coins({3_685_000, fixture("block/getblocksubsidy_3685000.json")})
+
+    assert for(r <- rows, do: {r.name, r.zat, r[:pool]}) == [
+             {"Miner", 41_666_668, nil},
+             {"Lockbox", 6_249_999, "lockbox"},
+             {"Future Dev and Legal Defense Fund", 4_166_666, "fdldf"}
            ]
 
     assert Home.new_coins(nil) == nil
@@ -237,9 +250,12 @@ defmodule ZcashExplorer.HomeTest do
     assert Home.next_halving(nil, @tip) == nil
   end
 
-  test "next_upgrade/1 is NU8 while zebra lists no height for it" do
+  test "next_upgrade/1 is NU8 while zebra lists no height for it, then none once it is active" do
     assert Home.next_upgrade(@metrics) == %{name: "NU8", height: nil, status: :not_scheduled}
     assert Home.next_upgrade(%{}) == nil
+
+    nu8 = %{"name" => "NU8", "activationheight" => 3_685_000, "status" => "active"}
+    assert Home.next_upgrade(put_in(@metrics, ["upgrades", "42e13092"], nu8)) == :none
   end
 
   describe "the warmer" do

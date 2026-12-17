@@ -15,6 +15,10 @@ defmodule ZcashExplorer.Transactions.Fee do
   def zat(%{"vin" => [%{"coinbase" => _} | _]}), do: nil
   # NU8 (ZIP 248): a v7 coinbase has an empty vin and a top-level `coinbase` object.
   def zat(%{"coinbase" => %{}}), do: nil
+  # ponytail: v7 adds post-quantum inputs (pqvin) this rule does not count, so
+  # the fee stays unknown rather than wrong, and a block holding one is never
+  # "whole" (cached 15 s, not a day). Read v7's explicit fee once one is captured.
+  def zat(%{"version" => version}) when is_integer(version) and version >= 7, do: nil
 
   def zat(%{} = tx) do
     inputs = Enum.map(tx["vin"] || [], & &1["valueSat"])

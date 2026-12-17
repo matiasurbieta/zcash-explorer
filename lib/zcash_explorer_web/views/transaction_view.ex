@@ -323,7 +323,40 @@ defmodule ZcashExplorerWeb.TransactionView do
     end
   end
 
+  # A v7 coinbase (NU8) carries its height in a field of its own, and its
+  # data is not a script: its readable runs of 4 bytes or more, as `strings`
+  # prints them, once the miner's counters are cut out.
+  def coinbase_text(%{"coinbase" => %{"coinbaseData" => hex}}) when is_binary(hex) do
+    with {:ok, data} <- Base.decode16(hex, case: :mixed),
+         data = cut_counters(data),
+         [_ | _] = texts <-
+           for(
+             valid <- String.chunk(data, :valid),
+             String.valid?(valid),
+             run <- String.chunk(valid, :printable),
+             text = String.trim(run),
+             byte_size(text) >= 4 and String.printable?(text),
+             do: text
+           ) do
+      Enum.join(texts, " ")
+    else
+      _none -> nil
+    end
+  end
+
   def coinbase_text(_tx), do: nil
+
+  # A miner's counter: a length byte under 9 (tab, the first whitespace, is 9)
+  # and that many bytes that are not text. Cut to a separator, so none of its
+  # bytes sticks to the text after it ("🌸 04 70a5ed35 Foundry" read "5Foundry").
+  defp cut_counters(<<n, data::binary-size(n), rest::binary>>) when n in 1..8 do
+    if String.printable?(data),
+      do: <<n, cut_counters(data <> rest)::binary>>,
+      else: <<0, cut_counters(rest)::binary>>
+  end
+
+  defp cut_counters(<<byte, rest::binary>>), do: <<byte, cut_counters(rest)::binary>>
+  defp cut_counters(<<>>), do: <<>>
 
   # A script's data pushes, in order, up to the first byte that pushes nothing.
   defp pushes(<<n, data::binary-size(n), rest::binary>>, acc) when n in 1..75,

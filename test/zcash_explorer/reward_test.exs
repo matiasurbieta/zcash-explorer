@@ -25,8 +25,9 @@ defmodule ZcashExplorer.Blocks.RewardTest do
 
   # A block of another era, built in zebra's shapes: its coinbase pays the
   # miner its subsidy plus `fees` and each funding stream; its circulating
-  # pools grow by the subsidy paid out (fees burned only from NU7 on).
-  defp node(height, subsidy, fees) do
+  # pools grow by the subsidy paid out, less the fees ZIP 235 `removed` from
+  # supply (from NU7 on).
+  defp node(height, subsidy, fees, removed \\ 0) do
     streams = subsidy["fundingstreams"] || []
     lockbox = Enum.sum(for s <- subsidy["lockboxstreams"] || [], do: s["valueZat"])
     miner = round(subsidy["miner"] * 100_000_000)
@@ -49,7 +50,7 @@ defmodule ZcashExplorer.Blocks.RewardTest do
       "confirmations" => 1_000_000,
       "tx" => ["cb"],
       "valuePools" => [
-        %{"id" => "transparent", "valueDeltaZat" => paid - fees - 3_000},
+        %{"id" => "transparent", "valueDeltaZat" => paid - fees - removed - 3_000},
         %{"id" => "sapling", "valueDeltaZat" => 3_000},
         %{"id" => "lockbox", "valueDeltaZat" => lockbox}
       ]
@@ -70,9 +71,10 @@ defmodule ZcashExplorer.Blocks.RewardTest do
                  to: :stream,
                  name: "Zcash Community Grants",
                  zat: 4_166_666,
-                 address: "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG"
+                 address: "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG",
+                 zip: 1015
                },
-               %{to: :lockbox, name: "Lockbox", zat: 6_249_999}
+               %{to: :lockbox, name: "Lockbox", zat: 6_249_999, pool: "lockbox", zip: 1015}
              ],
              subsidy: 52_083_333,
              coinbase: 45_882_094,
@@ -251,29 +253,29 @@ defmodule ZcashExplorer.Blocks.RewardTest do
              reward
   end
 
-  test "NU8 era: the second lockbox is named, and its pool (fdldf) is not counted as circulating" do
-    # zebra 8.0.0's getblocksubsidy 3685000 on mainnet (Dec 16, 2026): at NU8
-    # the ZCG stream ends and ZIP 1018's lockbox takes its share.
-    subsidy = %{
-      "fundingstreams" => [],
-      "lockboxstreams" => [
-        %{"recipient" => "Lockbox NU6", "value" => 0.06249999, "valueZat" => 6_249_999},
-        %{
-          "recipient" => "Future Dev and Legal Defense Fund Lockbox",
-          "value" => 0.04166666,
-          "valueZat" => 4_166_666
-        }
-      ],
-      "miner" => 0.41666668,
-      "founders" => 0.0,
-      "fundingstreamstotal" => 0.0,
-      "lockboxtotal" => 0.10416665,
-      "totalblocksubsidy" => 0.52083333
-    }
+  test "the last block before NU8 (#3,684,999): Miner, Zcash Community Grants, Lockbox" do
+    # zebra 8.0.0's answer on mainnet, captured before NU8 activated.
+    subsidy = fixture("block/getblocksubsidy_3684999.json")
+    reward = Reward.at(3_684_999, node(3_684_999, subsidy, 5_000, 7_500))
 
-    nu8 = node(3_685_000, subsidy, 5_000)
+    assert Enum.map(reward.rows, &{&1.to, &1.name, &1.zat, &1[:pool]}) == [
+             {:miner, "Miner", 41_666_668, nil},
+             {:stream, "Zcash Community Grants", 4_166_666, nil},
+             {:lockbox, "Lockbox", 6_249_999, "lockbox"}
+           ]
 
-    # each lockbox grows its own pool
+    # 40% of 12,500 zats of fees to the miner, the rest removed (ZIP 235)
+    assert %{subsidy: 52_083_333, fees: 12_500, miner_fees: 5_000, removed: 7_500} = reward
+    # 41,666,668 + 5,000 to the miner and 4,166,666 to ZCG
+    assert %{coinbase: 45_838_334, adds_up: true} = reward
+  end
+
+  test "NU8 (#3,685,000): the ZCG stream ends; Future Dev and Legal Defense Fund takes its share" do
+    # zebra 8.0.0's answer on mainnet: no funding stream, two lockboxes.
+    subsidy = fixture("block/getblocksubsidy_3685000.json")
+    nu8 = node(3_685_000, subsidy, 5_000, 7_500)
+
+    # each lockbox grows its own pool; zebra lists ZIP 1018's as "fdldf"
     rpc = fn
       :getblock, args ->
         {:ok, block} = nu8.(:getblock, args)
@@ -292,13 +294,27 @@ defmodule ZcashExplorer.Blocks.RewardTest do
 
     reward = Reward.at(3_685_000, rpc)
 
-    assert Enum.map(reward.rows, &{&1.to, &1.name, &1.zat}) == [
-             {:miner, "Miner", 41_666_668},
-             {:lockbox, "Lockbox", 6_249_999},
-             {:lockbox, "Future Dev and Legal Defense Fund Lockbox", 4_166_666}
+    assert Enum.map(reward.rows, &{&1.to, &1.name, &1.zat, &1[:pool], &1[:zip]}) == [
+             {:miner, "Miner", 41_666_668, nil, nil},
+             {:lockbox, "Lockbox", 6_249_999, "lockbox", 1015},
+             {:lockbox, "Future Dev and Legal Defense Fund", 4_166_666, "fdldf", 1018}
            ]
 
-    assert %{subsidy: 52_083_333, coinbase: 41_671_668, fees: 5_000} = reward
+    # The coinbase pays only the miner: its subsidy and 40% of the fees. The
+    # fdldf pool's growth is not circulating value, so the fees still add up.
+    assert %{subsidy: 52_083_333, coinbase: 41_671_668, fees: 12_500} = reward
+    assert %{miner_fees: 5_000, removed: 7_500, adds_up: true} = reward
+  end
+
+  test "a recipient this site does not name keeps zebra's name" do
+    subsidy = %{
+      "miner" => 1.0,
+      "totalblocksubsidy" => 1.5,
+      "lockboxstreams" => [%{"recipient" => "Lockbox NU9", "valueZat" => 50_000_000}]
+    }
+
+    assert {150_000_000, [_miner, %{name: "Lockbox NU9", pool: "lockbox", zip: nil}]} =
+             Reward.split(subsidy)
   end
 
   test "a final block's reward is kept with no expiry; a recent one is asked again" do

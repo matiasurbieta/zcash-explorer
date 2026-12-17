@@ -211,22 +211,91 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert at.(~s(id="recent-h")) < at.(~s(id="glance-h"))
     end
 
-    test "leaves out a pool that is empty and not monitored, names an unknown one by its id",
+    test "the Future Dev and Legal Defense Fund: hidden while empty, then drawn like the Lockbox",
          %{conn: conn} do
       warm()
+      # zebra 8.0.0 before NU8: the pool is listed, empty and not monitored.
       fdldf = %{"id" => "fdldf", "chainValue" => 0.0, "chainValueZat" => 0, "monitored" => false}
       Cachex.put(:app_cache, "metrics", Map.update!(@metrics, "valuePools", &(&1 ++ [fdldf])))
       html = html_response(get(conn, "/"), 200)
-      refute html =~ ~r/fdldf/i
+      refute html =~ ~r/fdldf|Legal Defense/i
 
-      holding = %{fdldf | "chainValue" => 1.0, "chainValueZat" => 100_000_000}
+      # From NU8 it takes 0.04166666 ZEC a block: 100 blocks in.
+      holding = %{fdldf | "chainValue" => 4.166666, "chainValueZat" => 416_666_600}
       Cachex.put(:app_cache, "metrics", Map.update!(@metrics, "valuePools", &(&1 ++ [holding])))
       html = html_response(get(conn, "/"), 200)
 
+      # Its card, after the Lockbox's: dotted, its one name (as New coins and
+      # the bar's text give it), not circulating.
       assert html =~
-               ~s(<span class="pool"><span class="sw p-fdldf" aria-hidden="true"></span><span class="mono">fdldf</span></span>)
+               ~s(aria-describedby="kt-p-fdldf"><span class="pool"><span class="sw p-fdldf dots" aria-hidden="true"></span>Future Dev and Legal Defense Fund</span>)
 
+      assert html =~
+               ~s(id="kt-p-fdldf" role="tooltip" aria-hidden="true"><b>Not circulating:</b> <span class="l">set aside by the protocol under ZIP 1018.</span>)
+
+      [card] = Regex.run(~r{kt-p-fdldf.*?</li>}s, html)
+      assert tx_text(card) =~ "4.16666600 ZEC 0.00% Not circulating"
+
+      # The supply bar: a dotted segment after the Lockbox's, named in the bar's text.
+      assert html =~
+               ~s(<span class="p-lockbox dots" style="--w:0.48"></span><span class="p-fdldf dots" style="--w:0.00"></span>)
+
+      assert html =~
+               "Lockbox 0.48% not circulating, Future Dev and Legal Defense Fund 0.00% not circulating"
+
+      assert html =~ ~s(<i class="lb-fdldf" style="--w:0.00"></i>)
+
+      # Not shielded value (home_test checks the strip's share).
+      assert html =~ "4,931,964"
       refute html =~ "Fdldf"
+    end
+
+    test "after NU8, new coins go to the miner and two lockboxes", %{conn: conn} do
+      warm()
+      nu8 = Path.expand("../fixtures/block/getblocksubsidy_3685000.json", __DIR__)
+      Cachex.put(:app_cache, "subsidy", {3_685_000, nu8 |> File.read!() |> Jason.decode!()})
+      html = html_response(get(conn, "/"), 200)
+      [issue] = Regex.run(~r{<section class="issue".*?</section>}s, html)
+
+      assert tx_text(issue) =~
+               "Miner 0.41666668 ZEC · 80% Lockbox 0.06249999 ZEC · 12% " <>
+                 "Future Dev and Legal Defense Fund 0.04166666 ZEC · 8%"
+
+      refute issue =~ "Grants"
+
+      # three segments, the lockboxes dotted, each in its pool's colour
+      assert issue =~
+               ~s(<span class="coin" style="--w:80.00"></span><span class="p-lockbox dots" style="--w:12.00"></span><span class="p-fdldf dots" style="--w:8.00"></span>)
+
+      # the tooltip opens with the tag, not the name it sits on
+      assert issue =~
+               ~s(<b>Not circulating:</b> <span class="l">set aside by the protocol under ZIP 1018.</span>)
+
+      # zebra lists no upgrade after NU8: none is invented.
+      nu8 = %{"name" => "NU8", "activationheight" => 3_685_000, "status" => "active"}
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "upgrades", %{"42e13092" => nu8}))
+      [glance] = Regex.run(~r{id="glance-h".*?</section>}s, html_response(get(conn, "/"), 200))
+      assert tx_text(glance) =~ "Next upgrade None scheduled"
+      refute glance =~ "NU9"
+    end
+
+    test "Sapling's \"Deposits close in NU8\" stands only while NU8 is pending", %{conn: conn} do
+      warm()
+
+      pools = fn status ->
+        nu8 = %{"name" => "NU8", "activationheight" => 3_685_000, "status" => status}
+        Cachex.put(:app_cache, "metrics", Map.put(@metrics, "upgrades", %{"42e13092" => nu8}))
+        hd(Regex.run(~r{<ul class="pools".*?</ul>}s, html_response(get(conn, "/"), 200)))
+      end
+
+      assert pools.("pending") =~ ~s(<span class="tag tag-planned">Deposits close in NU8</span>)
+      # Active: zebra can't say whether ZIP 219 shipped, so Sapling has no tag.
+      refute pools.("active") =~ "Deposits close"
+      # Without zebra's upgrades nothing is claimed either.
+      warm()
+
+      refute hd(Regex.run(~r{<ul class="pools".*?</ul>}s, html_response(get(conn, "/"), 200))) =~
+               "Deposits close"
     end
 
     test "a reload on a warm cache asks the node nothing", %{conn: conn} do
@@ -461,20 +530,53 @@ defmodule ZcashExplorerWeb.PagesTest do
       refute html =~ "Axis break"
     end
 
-    test "NU8 active", %{conn: conn} do
-      warm_upgrades(%{
-        "replay-NU8" => %{@nu8 | "activationheight" => 3_600_000, "status" => "active"}
-      })
+    test "NU8 active: 12 upgrades, and no next upgrade invented", %{conn: conn} do
+      # zebra's getblockchaininfo once NU8 is active, read by the metrics
+      # warmer as in production; NU8's block gives its date.
+      tip = %{"height" => 3_685_120, "hash" => String.duplicate("e", 64), "time" => 1_797_454_200}
 
-      Cachex.put(:app_cache, "upgrade_time:3600000", 1_795_800_000)
+      nu8_block = %{
+        "height" => 3_685_000,
+        "hash" => String.duplicate("8", 64),
+        "time" => 1_797_451_200
+      }
+
+      nu8 = %{@nu8 | "activationheight" => 3_685_000, "status" => "active"}
+
+      info =
+        @metrics
+        |> Map.put("blocks", 3_685_120)
+        |> Map.put("upgrades", Map.put(@upgrades, "42e13092", nu8))
+
+      ZcashExplorerWeb.StubNode.serve([], [nu8_block, tip], nil, "", info)
+      {:ok, [{"metrics", metrics}]} = ZcashExplorer.Metrics.MetricsWarmer.execute(nil)
+      warm_upgrades()
+      Cachex.put(:app_cache, "metrics", metrics)
+      Cachex.put(:app_cache, "recent_blocks", [tip])
+
       html = html_response(get(conn, "/upgrades"), 200)
 
-      assert text(html) =~ "Network upgrades Timeline Activations by height"
-      refute html =~ "Next upgrade"
+      assert text(html) =~
+               "Network upgrades Next upgrade None scheduled zebra lists no upgrade after NU8 on mainnet. Timeline"
+
       refute html =~ "NU8 has"
       refute html =~ "NU8 proposes"
-      assert row(html, "NU8") =~ "#3,600,000 Nov 27, 2026 See the ZIP index for NU8"
+      refute html =~ "Height TBD"
+      refute html =~ "Blocks left"
+      refute html =~ "next.ics"
+
+      assert row(html, "NU8") =~
+               "#3,685,000 Dec 16, 2026 Future Dev and Legal Defense Fund in place of the ZCG stream, v7 transactions"
+
+      assert html =~ ~s(<a href="/blocks/3685000">#3,685,000</a>)
+      assert_received {:rpc, "getblockheader", ["3685000"]}
       assert text(html) =~ "getblockchaininfo.upgrades · 12 active"
+
+      assert html =~
+               ~s(id="kt-fdldf" role="tooltip" aria-hidden="true"><b>Not circulating:</b> <span class="l">set aside by the protocol under ZIP 1018.</span>)
+
+      # Nothing is scheduled, so no calendar file either.
+      assert response(get(build_conn(), "/upgrades/next.ics"), 404)
     end
 
     test "labels testnet amounts TAZ, and leaves out mainnet's halving note", %{conn: conn} do
@@ -702,6 +804,9 @@ defmodule ZcashExplorerWeb.PagesTest do
   @dfed "dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973"
   @coinbase "2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789"
   @transparent "709cdd3a36924a7f0639682329c17c5dc467f6ce3baa5cb1447e89335702a95d"
+  # testnet #4,747,972's coinbase, a v7 one (NU8, ZIP 248)
+  @v7_txid "bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e"
+  @v7 "v7_coinbase_" <> @v7_txid
 
   defp tx(name), do: Path.join(@fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()
 
@@ -1045,7 +1150,7 @@ defmodule ZcashExplorerWeb.PagesTest do
                "Flow Inputs and outputs From ZEC New coins and fees 0.45882094 " <>
                  "To ZEC t1PEp2GJLSdhDfCKqc2J211WKDUS1NfoQNy 0.41715428 " <>
                  "t1MkHnkxVjNpNbCrSs3AJ8J7ZSp6NTYiUcG 0.04166666 " <>
-                 "Fee derived No fee " <>
+                 "Fee No fee " <>
                  "Show as diagram getrawtransaction · vout"
 
       refute text =~ "Hidden by design"
@@ -1090,6 +1195,63 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       for fact <- ["0.00048760", "0.06249999", "0.00073140", "0.00121900"],
           do: assert(count(main_text(html), fact) == 1, "#{fact} is not on the page once")
+    end
+
+    test "a coinbase from NU8 pays the miner only; each lockbox's share is named", %{conn: conn} do
+      serve_nu8_block(19)
+      {_conn, html} = tx_page(conn, @coinbase, 200)
+      text = tx_text(html)
+
+      assert text =~
+               "From ZEC New coins and fees 0.41715428 To ZEC t1PEp2GJLSdhDfCKqc2J211WKDUS1NfoQNy Miner 0.41715428 Fee No fee"
+
+      # its one output, in both drawings, is the miner's
+      assert Regex.scan(~r{<text class="fl-m fl-r"[^>]*>([^<]*)</text>}, html,
+               capture: :all_but_first
+             ) ==
+               [["Miner"], ["Miner"]]
+
+      refute html =~ "Grants"
+
+      assert text =~
+               "Block reward The miner's output includes 0.00048760 ZEC of fees. " <>
+                 "0.06249999 ZEC went to the Lockbox. 0.04166666 ZEC went to the Future Dev and Legal Defense Fund. " <>
+                 "0.00073140 ZEC of the 0.00121900 ZEC in fees was removed from supply."
+
+      assert html =~
+               ~s|<meta name="description" content="Coinbase: 0.41715428 ZEC paid out at #3,674,502: 0.41715428 to the miner (incl. 0.00048760 fees).|
+    end
+
+    test "a v7 coinbase (NU8): Coinbase, its outputs, its text, and no fee", %{conn: conn} do
+      config = Application.get_env(:zcash_explorer, Zcashex)
+      on_exit(fn -> Application.put_env(:zcash_explorer, Zcashex, config) end)
+
+      Application.put_env(
+        :zcash_explorer,
+        Zcashex,
+        Keyword.put(config, :zcash_network, "testnet")
+      )
+
+      # testnet #4,747,972's coinbase as zebra answers it, once final
+      ZcashExplorerWeb.StubNode.serve([tx(@v7) |> Map.put("confirmations", 120)])
+      {conn, html} = tx_page(conn, @v7_txid, 200)
+      text = tx_text(html)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+      assert html =~ ~s(<span class="stamp stamp-final">)
+      assert html =~ ~s(<a class="num" href="/blocks/4747972">)
+
+      assert text =~
+               "From TAZ New coins and fees 0.26041666 To TAZ tmTwLU5Y855hfBZ25ZaWuTvcrqjrCMFAZR9 0.26041666 Fee No fee"
+
+      refute html =~ ~s(aria-describedby="kt-fee")
+      assert text =~ "Coinbase text self-declared 🌸 Foundry Zcash Pool #PrivacyMatters"
+      assert html =~ ~s(<dd><span class="b num">7</span></dd>)
+      # the node gave no subsidy: the reward is not guessed
+      refute text =~ "Block reward"
+
+      assert html =~
+               ~s(<meta name="description" content="Coinbase: 0.26041666 TAZ paid out at #4,747,972.">)
     end
 
     test "fully shielded: the pool's amount on both sides is sealed; the fee is the Fee card's",
@@ -1177,7 +1339,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       # served: its value is not known)
       assert text =~
                "From ZEC Sapling Sender hidden by design Hidden by design Not available Not available " <>
-                 "To ZEC t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F 0.03034541 Fee derived Not available"
+                 "To ZEC t1YNVd3RDPyhKPpnAkEgff3LHYw9rmPH82F 0.03034541 Fee Not available"
 
       assert html =~ ">1 spend and 1 output</text>"
       # Nothing left for What this means to say about a mixed transaction.
@@ -1271,7 +1433,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       {conn, html} = tx_page(conn, @transparent, 200)
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
-      assert tx_text(html) =~ "Fee derived Not available"
+      assert tx_text(html) =~ "Fee Not available"
     end
 
     test "a test network's coin is TAZ in every sentence, and ZIP 235 is not assumed", %{
@@ -1384,6 +1546,51 @@ defmodule ZcashExplorerWeb.PagesTest do
   defp block_page(conn, id, status) do
     conn = get(conn, "/blocks/#{id}")
     {conn, html_response(conn, status)}
+  end
+
+  # Block #3,674,502 as NU8 (#3,685,000) would have mined it: its coinbase
+  # pays only the miner, and the ZCG share goes into the fdldf pool (ZIP
+  # 1018's lockbox) instead of the transparent pool.
+  @zcg 4_166_666
+
+  defp nu8_block(confirmations) do
+    Map.update!(block(confirmations), "valuePools", fn pools ->
+      for(
+        %{"id" => id} = pool <- pools,
+        do:
+          if(id == "transparent",
+            do: Map.update!(pool, "valueDeltaZat", &(&1 - @zcg)),
+            else: pool
+          )
+      ) ++
+        [
+          %{
+            "id" => "fdldf",
+            "chainValueZat" => @zcg,
+            "valueDeltaZat" => @zcg,
+            "monitored" => false
+          }
+        ]
+    end)
+  end
+
+  defp serve_nu8_block(confirmations) do
+    txs =
+      for(id <- block_fixture("getblock_3674502")["tx"], do: tx(id)) ++
+        [
+          tx("funding_ed1a7cb9c3b031df4e33db15f903d2ec77bf8cc4b681a417d35bd4a1699af654"),
+          tx("funding_eabaf621a01376497f5bef022982cea95f2e43efebed8f81ba57c1b44667238f")
+        ]
+
+    txs =
+      for tx <- txs,
+          do:
+            if(tx["txid"] == @coinbase, do: Map.update!(tx, "vout", &Enum.take(&1, 1)), else: tx)
+
+    serve_block(nu8_block(confirmations),
+      txs: txs,
+      subsidy: block_fixture("getblocksubsidy_3685000")
+    )
   end
 
   # The page's own text, without the shell (the strip states the target too).
@@ -1525,14 +1732,19 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ ~s(href="/blocks/#{@block_hash}/map.svg" download)
       assert text =~ "Download the transactions as CSV Download the map as SVG Data & definitions"
 
-      # This block moved, after the reward: the four pools that changed, on one scale given once.
+      # This block moved, after the reward: the four pools that changed, on
+      # one scale. Its end is the largest change, which Ironwood's figure gives.
       assert text =~
                "Pools This block moved Net change per pool (valueDelta, getblock 3674502 1) · " <>
-                 "one scale for all four, to ±32.8 ZEC Ironwood +32.80866050 ZEC out 0 in"
+                 "one scale for all four Ironwood +32.80866050 ZEC out 0 in"
+
+      refute text =~ "±"
 
       assert text =~ "Transparent −28.99719512 ZEC"
       refute text =~ "Sprout +"
-      refute html =~ ~s(<span class="sw p-lockbox dots" aria-hidden="true"></span>Lockbox</span>)
+
+      refute html =~
+               ~s(<span class="pool"><span class="sw p-lockbox dots" aria-hidden="true"></span>Lockbox</span>)
 
       # Capacity and coinbase.
       assert text =~
@@ -1623,8 +1835,12 @@ defmodule ZcashExplorerWeb.PagesTest do
                ~s(id="kt-st" role="tooltip" aria-hidden="true"><b>In a block,</b> <span class="l">but the network)
 
       assert html =~ ~s(aria-describedby="kt-cb"><span class="tag tag-derived">derived</span>)
-      # the stamp, DERIVED, and each row's kind (its summary no longer says it)
-      assert count(html, ~s(class="tt mt")) == 12
+      # the stamp, DERIVED, the Lockbox's share, and each row's kind (its
+      # summary no longer says it)
+      assert count(html, ~s(class="tt mt")) == 13
+
+      assert html =~
+               ~s(aria-describedby="kt-r2"><span class="sw-name"><span class="sw p-lockbox dots" aria-hidden="true"></span>Lockbox</span>)
     end
 
     test "final: the gold Final stamp and UTC only, cached for a day", %{conn: conn} do
@@ -1637,8 +1853,10 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       # The head stamp says Final; the rail says only why.
       assert text =~
-               "Finality Zebra never reorganizes more than 99 blocks deep, so this block can no longer be replaced. " <>
+               "Finality Final after 100 confirmations: the network can no longer replace this block. " <>
                  "What's inside"
+
+      refute text =~ "Zebra never"
 
       assert count(html, ~s(class="stamp stamp-final")) == 1
       # the rail says what Final means, so the stamp has no tooltip
@@ -1657,6 +1875,91 @@ defmodule ZcashExplorerWeb.PagesTest do
             "below the tip"
           ],
           do: refute(html =~ changing, "a final page says #{changing}")
+    end
+
+    test "the last block before NU8: Miner, Zcash Community Grants and Lockbox", %{conn: conn} do
+      # zebra 8.0.0's getblocksubsidy at #3,684,999, on #3,674,502's block
+      serve_block(block(19), subsidy: block_fixture("getblocksubsidy_3684999"))
+      text = tx_text(elem(block_page(conn, 3_674_502, 200), 1))
+
+      assert text =~
+               "0.41666668 Miner + 0.04166666 Zcash Community Grants + 0.06249999 Lockbox = 0.52083333 ZEC Block subsidy " <>
+                 "Subsidy split Shares fixed by ZIP 1015 80% 8% t1MkHnk… 12% Not circulating"
+
+      assert text =~
+               "the miner's subsidy and share of fees, plus the share of ZCG. The lockbox's share is not an output."
+    end
+
+    test "from NU8: Miner, Lockbox and the Future Dev and Legal Defense Fund", %{conn: conn} do
+      serve_nu8_block(19)
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+      text = tx_text(html)
+
+      assert text =~
+               "0.41666668 Miner + 0.06249999 Lockbox + 0.04166666 Future Dev and Legal Defense Fund " <>
+                 "= 0.52083333 ZEC Block subsidy " <>
+                 "Subsidy split Shares fixed by ZIP 1015 and 1018 80% 12% Not circulating 8% Not circulating"
+
+      # three segments, each lockbox in its pool's dots
+      assert html =~
+               ~s(<span class="coin" style="--w:80.00"></span><span class="p-lockbox dots" style="--w:12.00"></span><span class="p-fdldf dots" style="--w:8.00"></span>)
+
+      assert html =~
+               ~s(id="kt-r2" role="tooltip" aria-hidden="true"><b>Not circulating:</b> <span class="l">set aside by the protocol under ZIP 1018.</span>)
+
+      # The coinbase pays only the miner, and still adds up: no ZCG output expected.
+      assert text =~
+               "The coinbase adds up derived The coinbase pays outputs 0.41715428: " <>
+                 "the miner's subsidy and share of fees. The lockboxes' shares are not outputs."
+
+      refute text =~ "Grants"
+      refute text =~ "ZCG"
+      # fees from the coinbase identity, fdldf aside, as before NU8
+      assert text =~ "Plus fees · own scale 0.00121900 ZEC"
+
+      # This block moved: the circulating pools only; Reward shows each lockbox's share.
+      [moved] = Regex.run(~r{id="moved-h".*?</section>}s, html)
+      refute moved =~ ~r/fdldf|Legal Defense/
+      assert tx_text(moved) =~ "Transparent −29.03886178 ZEC"
+      # no zebra upgrades cached: Sapling's planned tag is not claimed
+      refute moved =~ "Deposits close"
+    end
+
+    test "This block moved tags Sapling \"Deposits close in NU8\" only while NU8 is pending" do
+      serve_block(block(19))
+
+      moved = fn status ->
+        nu8 = %{"name" => "NU8", "activationheight" => 3_685_000, "status" => status}
+        Cachex.put(:app_cache, "metrics", %{"upgrades" => %{"42e13092" => nu8}})
+        {_conn, html} = block_page(build_conn(), 3_674_502, 200)
+        hd(Regex.run(~r{id="moved-h".*?</section>}s, html))
+      end
+
+      assert tx_text(moved.("pending")) =~
+               "Sapling −3.33371344 ZEC out 0 in Deposits close in NU8"
+
+      refute moved.("active") =~ "Deposits close"
+    end
+
+    test "a v7 coinbase (NU8): no inputs, its data's text, no fee", %{conn: conn} do
+      v7 = tx(@v7)
+
+      block =
+        block(120)
+        |> Map.merge(%{"height" => v7["height"], "hash" => v7["blockhash"], "tx" => [v7["txid"]]})
+        |> Map.drop(~w(previousblockhash nextblockhash valuePools))
+
+      serve_block(block, txs: [v7], subsidy: nil, neighbours: 0)
+      {_conn, html} = block_page(conn, v7["blockhash"], 200)
+      text = tx_text(html)
+
+      assert text =~ "1 Coinbase bc30 54af … e22e Pays the block reward No fee 141 B"
+      assert html =~ ~s(<span class="mono cb-src">coinbase.coinbaseData</span>)
+      assert text =~ "🌸 Foundry Zcash Pool #PrivacyMatters"
+      refute text =~ "height push"
+      refute text =~ "no readable text"
+      # no subsidy from this node: said so, nothing made up
+      assert text =~ "The block reward Not available"
     end
 
     test "a block of one transaction: its row, no chips and no map", %{conn: conn} do
@@ -1932,6 +2235,13 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       Cachex.put(:app_cache, "metrics", metrics)
       assert response(get(conn, "/api/v1/supply?q=circulatingSupply"), 200) == "17094445.99826601"
+    end
+
+    test "subtracts NU8's lockbox (fdldf) too: it is not circulating", %{conn: conn} do
+      fdldf = %{"id" => "fdldf", "chainValueZat" => 416_666_600, "monitored" => false}
+      Cachex.put(:app_cache, "metrics", Map.update!(@metrics, "valuePools", &(&1 ++ [fdldf])))
+      # 17,011,812.81207717 before it, less 4.16666600
+      assert response(get(conn, "/api/v1/supply?q=circulatingSupply"), 200) == "17011808.64541117"
     end
   end
 end

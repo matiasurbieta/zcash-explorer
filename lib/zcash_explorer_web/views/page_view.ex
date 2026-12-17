@@ -163,7 +163,7 @@ defmodule ZcashExplorerWeb.PageView do
 
   # What each upgrade changed, in the board's words. NU7 points at its
   # before → after card while it shows; any other upgrade without words here
-  # (NU6.1, NU6.2, NU8, a name zebra adds later) at the ZIP index.
+  # (NU6.1, NU6.2, a name zebra adds later) at the ZIP index.
   defp what_changed(%{name: "NU7", nu7_card: true} = assigns) do
     ~H"""
     <.sw id="sprout" />Sprout frozen · <a href="#nu7-h">before → after below</a>
@@ -182,6 +182,7 @@ defmodule ZcashExplorerWeb.PageView do
       <% "NU6" -> %><.key_tip id="kt-lockbox" key={pool_key("lockbox")}><span><.sw id="lockbox" />Lockbox</span></.key_tip> and Zcash Community Grants (ZCG) streams, second halving
       <% "NU6.3" -> %><.sw id="ironwood" />Ironwood pool; <.sw id="orchard" />Orchard spend-only
       <% "NU7" -> %>25 s blocks, Network Sustainability Mechanism (NSM), <.sw id="sprout" />Sprout frozen
+      <% "NU8" -> %><.key_tip id="kt-fdldf" key={pool_key("fdldf")}><span><.sw id="fdldf" />Future Dev and Legal Defense Fund</span></.key_tip> in place of the ZCG stream, v7 transactions
       <% name -> %><a href="https://zips.z.cash/">See the ZIP index<span class="sr"> for <%= name %></span></a>
     <% end %>
     """
