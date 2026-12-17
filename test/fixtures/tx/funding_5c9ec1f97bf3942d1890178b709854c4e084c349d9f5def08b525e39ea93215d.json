@@ -1,0 +1,31 @@
+{
+ "height": 3685000,
+ "note": "Funding transaction of v7_5ac45d17\u2026's input: getrawtransaction 1 from the production node (zebra 8.0.0), Dec 17 2026, outputs only.",
+ "txid": "5c9ec1f97bf3942d1890178b709854c4e084c349d9f5def08b525e39ea93215d",
+ "vout": [
+  {
+   "value": 0.0,
+   "valueZat": 0,
+   "n": 0,
+   "scriptPubKey": {
+    "asm": "OP_RETURN 4e5538206973206c6976652e20547261636b205a6361736820706f73742d7175616e74756d206d6967726174696f6e3a207a65632e6b6169726f737265736561722e63682f7071",
+    "hex": "6a474e5538206973206c6976652e20547261636b205a6361736820706f73742d7175616e74756d206d6967726174696f6e3a207a65632e6b6169726f737265736561722e63682f7071",
+    "type": "nulldata"
+   }
+  },
+  {
+   "value": 0.15169507,
+   "valueZat": 15169507,
+   "n": 1,
+   "scriptPubKey": {
+    "asm": "OP_DUP OP_HASH160 1f77f9fe46d25ea95d016f868d650f87b482a473 OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a9141f77f9fe46d25ea95d016f868d650f87b482a47388ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash",
+    "addresses": [
+     "t1LjzgQ3nxWj4E7RS2Vufccm5G8EraGC1Ze"
+    ]
+   }
+  }
+ ]
+}

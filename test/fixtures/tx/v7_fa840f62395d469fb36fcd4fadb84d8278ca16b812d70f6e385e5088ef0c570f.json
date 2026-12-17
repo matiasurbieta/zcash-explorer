@@ -1,0 +1,76 @@
+{
+ "_comment": "getrawtransaction fa840f62395d469fb36fcd4fadb84d8278ca16b812d70f6e385e5088ef0c570f 1 from the production mainnet node (zebra 8.0.0), block #3685003, Dec 17 2026, the first blocks after NU8. Hex, ciphertexts, proofs and Bonsai signatures stripped.",
+ "in_active_chain": true,
+ "height": 3685003,
+ "confirmations": 3,
+ "vin": [],
+ "vout": [
+  {
+   "value": 0.41666668,
+   "valueZat": 41666668,
+   "n": 0,
+   "scriptPubKey": {
+    "asm": "OP_DUP OP_HASH160 25db9091e9786867e536f70089a5102523ab1d6a OP_EQUALVERIFY OP_CHECKSIG",
+    "hex": "76a91425db9091e9786867e536f70089a5102523ab1d6a88ac",
+    "reqSigs": 1,
+    "type": "pubkeyhash",
+    "addresses": [
+     "t1MKn34KBa8Xh4g8qU8psibBXvURafphVn7"
+    ]
+   }
+  }
+ ],
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "vjoinsplit": [],
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "size": 120,
+ "time": 1797478509,
+ "txid": "fa840f62395d469fb36fcd4fadb84d8278ca16b812d70f6e385e5088ef0c570f",
+ "authdigest": "91220e8ae1fb8984cb269ffed543d3997e8fa7fd321bce1a1d0a8e3e681b89a5",
+ "overwintered": true,
+ "version": 7,
+ "versiongroupid": "8787a320",
+ "locktime": 0,
+ "expiryheight": 3685003,
+ "blockhash": "00000000009cbfc1c876287db8e75240d46ca5427c7668b3b5856cc86745ab13",
+ "blocktime": 1797478509,
+ "valuePoolDeltas": [
+  {
+   "bundleType": 0,
+   "bundleVariant": 0,
+   "value": -0.41666668,
+   "valueZat": -41666668
+  },
+  {
+   "bundleType": 1,
+   "bundleVariant": 0,
+   "value": 0.41666668,
+   "valueZat": 41666668
+  }
+ ],
+ "coinbase": {
+  "blockHeight": 3685003,
+  "blockSubsidy": 0.52083333,
+  "blockSubsidyZat": 52083333,
+  "lockboxDeposits": [
+   {
+    "lockboxId": 0,
+    "value": 0.06249999,
+    "valueZat": 6249999
+   },
+   {
+    "lockboxId": 1,
+    "value": 0.04166666,
+    "valueZat": 4166666
+   }
+  ],
+  "coinbaseData": "f09f8cb8"
+ }
+}

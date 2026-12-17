@@ -1461,6 +1461,42 @@ defmodule ZcashExplorerWeb.PagesTest do
       refute html =~ "40% miner"
     end
 
+    test "NU8: post-quantum outputs and inputs are listed, and the fee is the one stated",
+         %{conn: conn} do
+      # #3,685,000's 83f66776… sends Ironwood value to a post-quantum output;
+      # #3,685,005's 309b61c5… spends two (2b0b16f3…'s and 8c28b3a8…'s) into Ironwood.
+      out = "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024"
+      into = "309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45"
+
+      ZcashExplorerWeb.StubNode.serve(
+        for id <- [
+              out,
+              into,
+              "2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6",
+              "8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1"
+            ],
+            do: tx("v7_" <> id)
+      )
+
+      {_conn, html} = tx_page(conn, out, 200)
+      text = tx_text(html)
+      assert text =~ "Deshielding"
+      assert text =~ "From ZEC Ironwood Sender hidden by design 0.00204000"
+      assert text =~ "To ZEC Post-quantum output 0.00200000"
+      assert text =~ "Fee 0.00004000"
+      assert text =~ "The transaction states its fee"
+      refute html =~ "kt-fee"
+      refute html =~ ">derived<"
+      refute text =~ "Not available"
+
+      {_conn, html} = tx_page(conn, into, 200)
+      text = tx_text(html)
+      assert text =~ "Shielding"
+      assert text =~ "From ZEC Post-quantum input 0.00100000 Post-quantum input 0.00090000"
+      assert text =~ "Fee 0.00022000"
+      refute text =~ "Not available"
+    end
+
     test "every transaction fixture renders, in its kind's words", %{conn: conn} do
       txs =
         for path <- Path.wildcard(Path.join(@fixtures, "*.json")),

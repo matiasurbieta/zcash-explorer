@@ -5,6 +5,8 @@ defmodule ZcashExplorer.Blocks.RewardTest do
   alias ZcashExplorer.Blocks.Reward
 
   @fixtures Path.expand("../fixtures", __DIR__)
+  # mainnet #3,685,000's coinbase, the first after NU8 (a v7 one)
+  @nu8_coinbase "tx/v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df.json"
   @coinbase "2ec6a6f33cca024fb19b3aee16a093ce4f06e33843097058acc1abb59cdf8789"
 
   setup do
@@ -357,5 +359,39 @@ defmodule ZcashExplorer.Blocks.RewardTest do
     }
 
     assert Reward.coinbase(tx) == 150
+  end
+
+  describe "NU8 #3,685,000 as the node answered it" do
+    defp nu8_node(block) do
+      fn
+        :getblocksubsidy, [3_685_000] -> {:ok, fixture("block/getblocksubsidy_3685000.json")}
+        :getblock, [3_685_000, 1] -> {:ok, block}
+        :getrawtransaction, [_coinbase, 1] -> {:ok, fixture(@nu8_coinbase)}
+      end
+    end
+
+    test "the fees are the coinbase's fee entry, 40% to the miner" do
+      reward = Reward.at(3_685_000, nu8_node(fixture("block/getblock_3685000.json")))
+
+      assert %{coinbase: 41_712_668, fees: 115_000, miner_fees: 46_000, removed: 69_000} = reward
+      assert reward.adds_up
+    end
+
+    test "a ZIP 233 burn shrinks the pools but is not read as fees" do
+      # The same block as if one of its transactions had burned 1,000 zats:
+      # value leaves the transparent pool, and the coinbase's fee entry stays.
+      block = fixture("block/getblock_3685000.json")
+
+      pools =
+        for %{"id" => id} = pool <- block["valuePools"],
+            do:
+              if(id == "transparent",
+                do: %{pool | "valueDeltaZat" => pool["valueDeltaZat"] - 1_000},
+                else: pool
+              )
+
+      reward = Reward.at(3_685_000, nu8_node(%{block | "valuePools" => pools}))
+      assert %{fees: 115_000, removed: 69_000} = reward
+    end
   end
 end

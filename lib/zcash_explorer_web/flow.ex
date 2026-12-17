@@ -11,7 +11,7 @@ defmodule ZcashExplorerWeb.Flow do
   `tall/1` the phone's, top to bottom (358 wide, MobileTx). Coordinates are SVG
   user units at the boards' scale, so text set in px keeps its size.
   """
-  alias ZcashExplorer.Transactions.Kind
+  alias ZcashExplorer.Transactions.{Fee, Kind}
 
   @width 1280
   # Inputs span x 0..288, the middle 432..752, outputs and the fee 944..1280.
@@ -43,7 +43,9 @@ defmodule ZcashExplorerWeb.Flow do
   @doc """
   The rows of transaction `tx` (after `Prevouts.enrich/2`) as `{from, to}`,
   each row `%{kind, label, value, class}`; `fee` is `Fee.zat/1`. A pool row
-  also has its `id`, an output its `n`. A pool is one row valued by its
+  also has its `id`, an output its `n`, the fee `derived` (false when a v7
+  transaction states it). A post-quantum input or output (v7, ZIP 273) is
+  `kind: :pq`: it has no address to name. A pool is one row valued by its
   public net change, never by its notes: on the left when value left it (or
   it had no net change, and no value), on the right when value entered it.
   Every row is listed, so the From → To list on the page can use them too.
@@ -53,16 +55,27 @@ defmodule ZcashExplorerWeb.Flow do
     entered = for {pool, zat} <- changes, zat > 0, do: pool(pool, zat)
 
     outputs =
-      for out <- tx["vout"] || [],
-          do: Map.put(row(:address, address(out), out["valueZat"]), :n, out["n"])
+      for(out <- tx["vout"] || [], do: row(:address, address(out), out["valueZat"])) ++
+        for(out <- tx["pqvout"] || [], do: row(:pq, "Post-quantum output", out["valueZat"]))
+
+    outputs = Enum.zip_with(outputs, Kind.outputs(tx), &Map.put(&1, :n, &2["n"]))
 
     {inputs, fee} =
       if Kind.of(tx) == :coinbase do
         total = Enum.sum(for row <- entered ++ outputs, do: row.value)
         {[%{row(:coinbase, "Coinbase", total) | class: "k-coinbase"}], []}
       else
-        {for(vin <- tx["vin"] || [], do: row(:address, vin["address"], vin["valueSat"])),
-         [%{kind: :fee, label: "Fee", value: fee, class: "fl-fee"}]}
+        {for(vin <- tx["vin"] || [], do: row(:address, vin["address"], vin["valueSat"])) ++
+           for(pq <- tx["pqvin"] || [], do: row(:pq, "Post-quantum input", pq["valueSat"])),
+         [
+           %{
+             kind: :fee,
+             label: "Fee",
+             value: fee,
+             class: "fl-fee",
+             derived: is_nil(Fee.stated(tx))
+           }
+         ]}
       end
 
     left = for {pool, zat} <- changes, zat <= 0, do: pool(pool, if(zat < 0, do: -zat))

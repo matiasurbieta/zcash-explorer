@@ -9,16 +9,17 @@ defmodule ZcashExplorer.Transactions.Fee do
 
   Transparent inputs carry no value in zebra's reply: `Prevouts.enrich/2` adds
   `valueSat` first. An input it could not resolve leaves the fee unknown
-  (nil), never a wrong number. A coinbase pays no fee (nil too).
+  (nil), never a wrong number. A coinbase pays no fee (nil too). A v7
+  transaction (NU8) states its fee, `stated/1`.
   """
 
   def zat(%{"vin" => [%{"coinbase" => _} | _]}), do: nil
   # NU8 (ZIP 248): a v7 coinbase has an empty vin and a top-level `coinbase` object.
   def zat(%{"coinbase" => %{}}), do: nil
-  # ponytail: v7 adds post-quantum inputs (pqvin) this rule does not count, so
-  # the fee stays unknown rather than wrong, and a block holding one is never
-  # "whole" (cached 15 s, not a day). Read v7's explicit fee once one is captured.
-  def zat(%{"version" => version}) when is_integer(version) and version >= 7, do: nil
+  # A v7 transaction (NU8) states its fee, so no input is needed: the rule
+  # below would miss its post-quantum inputs and outputs.
+  def zat(%{"version" => version} = tx) when is_integer(version) and version >= 7,
+    do: if(entry = stated(tx), do: -entry)
 
   def zat(%{} = tx) do
     inputs = Enum.map(tx["vin"] || [], & &1["valueSat"])
@@ -31,6 +32,17 @@ defmodule ZcashExplorer.Transactions.Fee do
         sum(tx["vjoinsplit"], "vpub_newZat") - sum(tx["vjoinsplit"], "vpub_oldZat")
     end
   end
+
+  @doc """
+  A v7 transaction's fee entry (ZIP 2002: valuePoolDeltas' bundleType 5), in
+  zats: negative in a transaction, which pays it; in a coinbase, the block's
+  fees, which it collects. zebra leaves out an entry of 0. nil without
+  valuePoolDeltas (before v7).
+  """
+  def stated(%{"valuePoolDeltas" => deltas}) when is_list(deltas),
+    do: Enum.sum(for %{"bundleType" => 5, "valueZat" => zat} <- deltas, do: zat)
+
+  def stated(_tx), do: nil
 
   defp sum(nil, _key), do: 0
   defp sum(list, key), do: Enum.reduce(list, 0, &(&2 + (&1[key] || 0)))

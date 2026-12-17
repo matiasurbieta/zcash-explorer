@@ -50,7 +50,7 @@ defmodule ZcashExplorer.Transactions.Summary do
   def meaning(tx) do
     case Kind.of(tx) do
       :deshielding ->
-        if length(tx["vout"]) == 1,
+        if length(Kind.outputs(tx)) == 1,
           do:
             "From here on this value is public: anyone can follow the receiving address " <>
               "and everything it does next.",
@@ -114,7 +114,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, zat},
-      " #{unit} from #{count(tx["vin"], "transparent input")}#{also} entered #{the(pools)}."
+      " #{unit} from #{count(Kind.inputs(tx), "transparent input")}#{also} entered #{the(pools)}."
     ]
   end
 
@@ -123,7 +123,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, outputs(tx)},
-      " #{unit} left #{the(pools)} to #{count(tx["vout"], "transparent output")}."
+      " #{unit} left #{the(pools)} to #{count(Kind.outputs(tx), "transparent output")}."
     ]
   end
 
@@ -139,14 +139,14 @@ defmodule ZcashExplorer.Transactions.Summary do
 
   defp body(:mixed, tx, _reward, _unit) do
     [
-      "#{count(tx["vin"], "transparent input")} and #{count(tx["vout"], "output")}",
+      "#{count(Kind.inputs(tx), "transparent input")} and #{count(Kind.outputs(tx), "output")}",
       " plus a shielded part in #{names(Kind.pools(tx))}."
     ]
   end
 
   defp body(:transparent, tx, _reward, unit) do
     [
-      "#{count(tx["vin"], "input")} → #{count(tx["vout"], "output")}, ",
+      "#{count(Kind.inputs(tx), "input")} → #{count(Kind.outputs(tx), "output")}, ",
       {:zec, outputs(tx)},
       " #{unit}."
     ]
@@ -209,7 +209,7 @@ defmodule ZcashExplorer.Transactions.Summary do
   # The pools value left, without moved/2's fallback to every pool touched.
   defp left(tx), do: for(id <- Kind.pools(tx), Kind.change(tx, id) < 0, do: id)
 
-  defp outputs(tx), do: Enum.sum(for out <- tx["vout"] || [], do: out["valueZat"])
+  defp outputs(tx), do: Enum.sum(for out <- Kind.outputs(tx), do: out["valueZat"])
   defp height(tx), do: "#" <> Format.int(tx["height"])
 
   defp count(list, noun) do

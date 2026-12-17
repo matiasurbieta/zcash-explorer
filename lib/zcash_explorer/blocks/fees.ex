@@ -23,15 +23,15 @@ defmodule ZcashExplorer.Blocks.Fees do
   """
   def per_tx(txs, enrich \\ &Prevouts.enrich/1) do
     if capped?(txs) do
-      for tx <- txs, do: if(Enum.any?(tx["vin"] || [], & &1["txid"]), do: nil, else: Fee.zat(tx))
+      for tx <- txs, do: if(Enum.any?(spends(tx), & &1["txid"]), do: nil, else: Fee.zat(tx))
     else
       # Every input of the block in one call, so its fetches run 8 at a time.
-      vin = enrich.(%{"vin" => Enum.flat_map(txs, &(&1["vin"] || []))})["vin"]
+      vin = enrich.(%{"vin" => Enum.flat_map(txs, &spends/1)})["vin"]
 
       {fees, []} =
         Enum.map_reduce(txs, vin, fn tx, vin ->
-          {own, rest} = Enum.split(vin, length(tx["vin"] || []))
-          {Fee.zat(Map.put(tx, "vin", own)), rest}
+          {own, rest} = Enum.split(vin, length(spends(tx)))
+          {if(own == [], do: Fee.zat(tx), else: Fee.zat(Map.put(tx, "vin", own))), rest}
         end)
 
       fees
@@ -40,7 +40,11 @@ defmodule ZcashExplorer.Blocks.Fees do
 
   @doc "Whether `txs` spend outputs of more than 25 transactions, so `per_tx/2` fetches none."
   def capped?(txs) do
-    funding = for tx <- txs, %{"txid" => txid} <- tx["vin"] || [], uniq: true, do: txid
+    funding = for tx <- txs, %{"txid" => txid} <- spends(tx), uniq: true, do: txid
     length(funding) > @max_funding
   end
+
+  # The inputs whose values the fee needs: none for a v7 transaction (NU8),
+  # which states its fee.
+  defp spends(tx), do: if(Fee.stated(tx), do: [], else: tx["vin"] || [])
 end

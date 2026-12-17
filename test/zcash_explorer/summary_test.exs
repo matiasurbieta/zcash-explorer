@@ -49,7 +49,26 @@ defmodule ZcashExplorer.Transactions.SummaryTest do
         "The amount crossing is public; the owner stays private.",
     # A v7 coinbase (NU8): no inputs; its total is its outputs, as before.
     "v7_coinbase_bc3054af2b63a16629c4c18898051d0b961290417b8dbe5b860b5d440fdfe22e" =>
-      "Coinbase: 0.26041666 ZEC paid out at #4,747,972."
+      "Coinbase: 0.26041666 ZEC paid out at #4,747,972.",
+    # NU8's first mainnet blocks: post-quantum inputs and outputs are counted
+    # with the transparent ones, which they are (ZIP 273).
+    "v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df" =>
+      "Coinbase: 0.41712668 ZEC paid out at #3,685,000.",
+    "v7_fa840f62395d469fb36fcd4fadb84d8278ca16b812d70f6e385e5088ef0c570f" =>
+      "Coinbase: 0.41666668 ZEC paid out at #3,685,003.",
+    "v7_83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024" =>
+      "Deshielding: 0.00200000 ZEC left the Ironwood pool to 1 transparent output. " <>
+        "The shielded sender stays private.",
+    "v7_2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6" =>
+      "Deshielding: 0.00100000 ZEC left the Ironwood pool to 1 transparent output. " <>
+        "The shielded sender stays private.",
+    "v7_8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1" =>
+      "Transparent: 1 input → 2 outputs, 0.00190000 ZEC. Every address and amount is public.",
+    "v7_309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45" =>
+      "Shielding: 0.00168000 ZEC from 2 transparent inputs entered the Ironwood pool. " <>
+        "The recipient stays private.",
+    "v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29" =>
+      "Transparent: 1 input → 3 outputs, 0.15164507 ZEC. Every address and amount is public."
   }
 
   setup do

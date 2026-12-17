@@ -31,7 +31,19 @@ defmodule ZcashExplorer.Transactions.KindTest do
       {:shielding, ["ironwood"]},
     "synthetic_mixed" => {:mixed, ["ironwood"]},
     "synthetic_sprout" => {:migration, ["sapling", "sprout"]},
-    @v7 => {:coinbase, []}
+    @v7 => {:coinbase, []},
+    # mainnet's first v7 transactions after NU8 (#3,685,000 to #3,685,005);
+    # pqvin and pqvout are transparent inputs and outputs (ZIP 273)
+    "v7_0b9e90950dcef00659a365ea95b701641a66062aa69b82f508fbd63d553756df" => {:coinbase, []},
+    "v7_fa840f62395d469fb36fcd4fadb84d8278ca16b812d70f6e385e5088ef0c570f" => {:coinbase, []},
+    "v7_83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024" =>
+      {:deshielding, ["ironwood"]},
+    "v7_2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6" =>
+      {:deshielding, ["ironwood"]},
+    "v7_8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1" => {:transparent, []},
+    "v7_309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45" =>
+      {:shielding, ["ironwood"]},
+    "v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29" => {:transparent, []}
   }
 
   defp tx(name), do: Path.join(@fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()

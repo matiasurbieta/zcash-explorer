@@ -1,0 +1,72 @@
+{
+ "_comment": "getrawtransaction 83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024 1 from the production mainnet node (zebra 8.0.0), block #3685000, Dec 17 2026, the first blocks after NU8. Hex, ciphertexts, proofs and Bonsai signatures stripped.",
+ "in_active_chain": true,
+ "height": 3685000,
+ "confirmations": 6,
+ "vin": [],
+ "vout": [],
+ "pqvout": [
+  {
+   "value": 0.002,
+   "valueZat": 200000,
+   "n": 0,
+   "parameterSet": "bonsai",
+   "format": 0,
+   "scheme": 1,
+   "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b"
+  }
+ ],
+ "vShieldedSpend": [],
+ "vShieldedOutput": [],
+ "vjoinsplit": [],
+ "orchard": {
+  "actions": [],
+  "valueBalance": 0.0,
+  "valueBalanceZat": 0
+ },
+ "ironwood": {
+  "actions": [
+   {},
+   {}
+  ],
+  "valueBalance": 0.00204,
+  "valueBalanceZat": 204000,
+  "flags": {
+   "enableOutputs": true,
+   "enableSpends": true
+  }
+ },
+ "valueBalance": 0.0,
+ "valueBalanceZat": 0,
+ "size": 9247,
+ "time": 1797478390,
+ "txid": "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024",
+ "authdigest": "9111bcf244df2d763fd0bdda2a2349f41435b7580be6813806c2a53787357b74",
+ "overwintered": true,
+ "version": 7,
+ "versiongroupid": "8787a320",
+ "locktime": 0,
+ "expiryheight": 3685120,
+ "blockhash": "0000000000b7cbadd508a206f88840f5236549458080ddb3f5c2bfc07c1c210d",
+ "blocktime": 1797478390,
+ "valuePoolDeltas": [
+  {
+   "bundleType": 0,
+   "bundleVariant": 0,
+   "value": -0.002,
+   "valueZat": -200000
+  },
+  {
+   "bundleType": 4,
+   "bundleVariant": 0,
+   "value": 0.00204,
+   "valueZat": 204000
+  },
+  {
+   "bundleType": 5,
+   "bundleVariant": 0,
+   "value": -4e-05,
+   "valueZat": -4000
+  }
+ ]
+}
