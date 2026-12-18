@@ -1,5 +1,6 @@
 defmodule ZcashExplorerWeb.AddressController do
   use ZcashExplorerWeb, :controller
+  require Logger
 
   alias ZcashExplorer.Addresses.History
   alias ZcashExplorer.{Format, Home}
@@ -135,7 +136,17 @@ defmodule ZcashExplorerWeb.AddressController do
         })
       )
     else
-      error -> if node_failed?(error), do: unavailable(conn), else: invalid_address(conn)
+      error ->
+        if node_failed?(error) do
+          # Why, never for whom: node_failed?/1 is false for any answer that names the address.
+          Logger.warning(
+            "address page: 503, the node gave #{inspect(error, printable_limit: 80)}"
+          )
+
+          unavailable(conn)
+        else
+          invalid_address(conn)
+        end
     end
   end
 
