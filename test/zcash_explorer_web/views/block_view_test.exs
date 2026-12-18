@@ -169,4 +169,9 @@ defmodule ZcashExplorerWeb.BlockViewTest do
     assert Enum.map([653_599, 653_600, 3_543_405], &Facts.target/1) == [150, 75, 25]
     assert Format.short_hash(String.duplicate("dfed", 16)) == "dfed dfed … dfed"
   end
+
+  test "share of nothing is 0, as on the genesis block's empty subsidy" do
+    assert ZcashExplorerWeb.BlockView.share(0, 0) == 0
+    assert ZcashExplorerWeb.BlockView.share(41_666_668, 52_083_333) == 80
+  end
 end

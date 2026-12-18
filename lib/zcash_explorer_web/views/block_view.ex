@@ -122,6 +122,8 @@ defmodule ZcashExplorerWeb.BlockView do
 
   @doc "`part` of `whole` as a whole percentage, rounded half up: 41,666,668 of 52,083,333 is 80."
   def share(part, whole) when whole > 0, do: div(part * 200 + whole, whole * 2)
+  # The genesis block has no subsidy: /blocks/0 answered 500 without this.
+  def share(_part, _whole), do: 0
 
   @doc "A share for a style's data: `part` of `whole` in percent, 2 decimals."
   def pct(part, whole) when whole > 0, do: pct(part * 100 / whole)
