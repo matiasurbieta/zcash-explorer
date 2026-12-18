@@ -118,4 +118,42 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert History.txids(@addr, 3_674_521, 3, stub) ==
              {:ok, ["t3674500b", "t3674500a", "t3674000"]}
   end
+
+  test "a sweep of many inputs resolves only the address's own, and its net is still exact" do
+    parent = self()
+
+    # One sweep at #200: 40 strangers' outputs plus this address's 50,000 from "mine", paying it 1,000 back.
+    strangers = for i <- 1..40, do: %{"txid" => "s#{i}", "vout" => 0}
+
+    sweep = %{
+      "txid" => "sweep",
+      "height" => 200,
+      "vin" => strangers ++ [%{"txid" => "mine", "vout" => 0}],
+      "vout" => [%{"n" => 0, "valueZat" => 1_000, "scriptPubKey" => %{"addresses" => [@addr]}}]
+    }
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, ["mine", "sweep"]} end,
+      tx: fn "sweep" -> {:ok, sweep} end,
+      outputs: fn txid ->
+        send(parent, {:outputs, txid})
+
+        [
+          %{
+            "n" => 0,
+            "valueZat" => 50_000,
+            "value" => 0.0005,
+            "scriptPubKey" => %{"addresses" => [@addr]}
+          }
+        ]
+      end,
+      walk: {:ok, ["sweep"], true}
+    ]
+
+    assert {:ok, [row], nil} = History.page(@addr, 300, 50, opts)
+    assert row["delta_zat"] == 1_000 - 50_000
+    assert row["fee_zat"] == nil
+    assert_received {:outputs, "mine"}
+    refute_received {:outputs, "s" <> _}
+  end
 end

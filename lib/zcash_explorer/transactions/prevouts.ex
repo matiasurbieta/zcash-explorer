@@ -56,10 +56,15 @@ defmodule ZcashExplorer.Transactions.Prevouts do
 
   defp enrich_input(input, _outputs), do: input
 
-  defp outputs(txid) do
+  @doc """
+  The outputs of funding transaction `txid`, kept for an hour: only what an
+  input needs from each (n, value, address). Whole outputs, with their
+  scripts, filled the cache with a gigabyte in two hours.
+  """
+  def outputs(txid) do
     fallback = fn ->
       case Zcashex.getrawtransaction(txid, 1) do
-        {:ok, tx} -> {:commit, Kind.outputs(tx)}
+        {:ok, tx} -> {:commit, Enum.map(Kind.outputs(tx), &slim/1)}
         {:error, _reason} -> {:ignore, []}
       end
     end
@@ -68,5 +73,11 @@ defmodule ZcashExplorer.Transactions.Prevouts do
       {status, outputs} when status in [:ok, :commit] and is_list(outputs) -> outputs
       _ -> []
     end
+  end
+
+  defp slim(output) do
+    output
+    |> Map.take(["n", "value", "valueZat"])
+    |> Map.put("scriptPubKey", %{"addresses" => get_in(output, ["scriptPubKey", "addresses"])})
   end
 end

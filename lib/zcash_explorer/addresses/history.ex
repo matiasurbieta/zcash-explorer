@@ -16,7 +16,7 @@ defmodule ZcashExplorer.Addresses.History do
   zebra returns txids in ascending chain order; a page is newest first.
   """
 
-  alias ZcashExplorer.Transactions.{Fee, Prevouts}
+  alias ZcashExplorer.Transactions.{Fee, Kind, Prevouts}
 
   @first_window 1_000
   @max_calls 13
@@ -138,28 +138,85 @@ defmodule ZcashExplorer.Addresses.History do
     end)
   end
 
+  # A sweep can spend hundreds of outputs (a mining pool's address had rows of
+  # 600 to 1,600 inputs: one page asked the node for tens of thousands of
+  # funding transactions and timed out on both hosts). Up to @max_funding
+  # funding transactions, every input is resolved, as the fee needs. Past
+  # that, only the inputs this address could have owned are: those whose
+  # funding transaction is in the address's own history, read with one
+  # getaddresstxids call for the page. The net stays exact and the fee reads
+  # as unknown.
+  @max_funding 25
+
   defp fetch(ids, addr, opts) do
     tx = Keyword.get(opts, :tx, &Zcashex.getrawtransaction(&1, 1))
-    outputs = Keyword.get(opts, :outputs)
+    outputs = Keyword.get(opts, :outputs, &Prevouts.outputs/1)
 
-    ids
-    |> Task.async_stream(tx,
+    raws =
+      ids
+      |> Task.async_stream(tx,
+        max_concurrency: @concurrency,
+        timeout: 12_000,
+        on_timeout: :kill_task
+      )
+      |> Enum.flat_map(fn
+        {:ok, {:ok, %{} = raw}} -> [raw]
+        _ -> []
+      end)
+
+    mine = if Enum.any?(raws, &wide?/1), do: own_txids(addr, raws, opts)
+
+    raws
+    |> Task.async_stream(&row(&1, addr, outputs, mine),
       max_concurrency: @concurrency,
-      timeout: 12_000,
+      timeout: 30_000,
       on_timeout: :kill_task
     )
     |> Enum.flat_map(fn
-      {:ok, {:ok, %{} = raw}} ->
-        raw = if outputs, do: Prevouts.enrich(raw, outputs), else: Prevouts.enrich(raw)
-        [Map.merge(raw, %{"delta_zat" => delta(raw, addr), "fee_zat" => Fee.zat(raw)})]
-
-      _ ->
-        []
+      {:ok, row} -> [row]
+      _ -> []
     end)
   end
 
-  defp delta(tx, addr) do
-    inputs = Enum.filter(tx["vin"] || [], &Map.has_key?(&1, "txid"))
+  defp row(raw, addr, outputs, mine) do
+    if wide?(raw) do
+      # Without the address's history (the node did not answer), nothing is resolved and the net is unknown.
+      own = fn txid -> if mine && MapSet.member?(mine, txid), do: outputs.(txid), else: [] end
+      raw = Prevouts.enrich(raw, own)
+      Map.merge(raw, %{"delta_zat" => mine && delta(raw, addr, mine), "fee_zat" => Fee.zat(raw)})
+    else
+      raw = Prevouts.enrich(raw, outputs)
+      Map.merge(raw, %{"delta_zat" => delta(raw, addr, nil), "fee_zat" => Fee.zat(raw)})
+    end
+  end
+
+  defp wide?(raw) do
+    raw
+    |> Kind.inputs()
+    |> Enum.map(& &1["txid"])
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq()
+    |> length() >
+      @max_funding
+  end
+
+  # Every txid of the address up to the newest row: a funding transaction is never newer than its spend.
+  defp own_txids(addr, raws, opts) do
+    txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
+    top = raws |> Enum.map(&(&1["height"] || 0)) |> Enum.max()
+
+    case top > 0 && txids.(addr, 1, top) do
+      {:ok, ids} -> MapSet.new(ids)
+      _ -> nil
+    end
+  end
+
+  # `mine` nil: every input must be resolved. Otherwise only those funded by the address's own transactions.
+  defp delta(tx, addr, mine) do
+    inputs =
+      Enum.filter(tx["vin"] || [], fn input ->
+        Map.has_key?(input, "txid") and (mine == nil or MapSet.member?(mine, input["txid"]))
+      end)
 
     if Enum.all?(inputs, &is_integer(&1["valueSat"])) do
       received =
