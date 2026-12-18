@@ -180,11 +180,6 @@ defmodule ZcashExplorer.Addresses.History do
     spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
     mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
-    # An address spending what it received a little earlier funds its rows
-    # from rows on the same page, already fetched: no second node call.
-    on_page = Map.new(raws, &{&1["txid"], Kind.outputs(&1)})
-    outputs = fn txid -> Map.get_lazy(on_page, txid, fn -> outputs.(txid) end) end
-
     raws
     |> Task.async_stream(&row(&1, addr, outputs, mine, own?),
       max_concurrency: @concurrency,
