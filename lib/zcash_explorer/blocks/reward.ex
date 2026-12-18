@@ -46,7 +46,7 @@ defmodule ZcashExplorer.Blocks.Reward do
   def at(height, rpc \\ &apply(Zcashex, &1, &2)) do
     key = "reward:#{height}"
 
-    case Cachex.fetch(:app_cache, key, fn -> fetch(height, rpc) end) do
+    case Cachex.fetch(:app_cache, key, ZcashExplorer.SlowLog.carry(fn -> fetch(height, rpc) end)) do
       # Without this the entry would take the cache-wide one-hour expiry.
       {:commit, reward} ->
         Cachex.persist(:app_cache, key)

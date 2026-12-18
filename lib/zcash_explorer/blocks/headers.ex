@@ -24,7 +24,11 @@ defmodule ZcashExplorer.Blocks.Headers do
   def range(to_block, from_block) do
     key = "block_headers:#{to_block}:#{from_block}"
 
-    case Cachex.fetch(:app_cache, key, fn -> fetch(to_block, from_block) end) do
+    case Cachex.fetch(
+           :app_cache,
+           key,
+           ZcashExplorer.SlowLog.carry(fn -> fetch(to_block, from_block) end)
+         ) do
       # Only the run that computed the value sets the TTL. Refreshing it on
       # every hit would slide the expiry forward under steady traffic and the
       # listing would never refresh. This Cachex version ignores a per-commit

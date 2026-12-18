@@ -259,7 +259,10 @@ defmodule ZcashExplorerWeb.AddressController do
       end
     end
 
-    match?({_, true}, Cachex.fetch(:app_cache, "coinbase:" <> txid, lookup))
+    match?(
+      {_, true},
+      Cachex.fetch(:app_cache, "coinbase:" <> txid, ZcashExplorer.SlowLog.carry(lookup))
+    )
   end
 
   # The funding stream that pays this address at the tip, from the

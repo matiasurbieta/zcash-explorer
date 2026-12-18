@@ -43,6 +43,8 @@ defmodule ZcashExplorer.Application do
       ZcashExplorerWeb.Endpoint
     ]
 
+    ZcashExplorer.SlowLog.attach()
+
     # See https://hexdocs.pm/elixir/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: ZcashExplorer.Supervisor]

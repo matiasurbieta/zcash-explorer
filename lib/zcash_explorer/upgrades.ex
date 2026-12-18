@@ -60,7 +60,7 @@ defmodule ZcashExplorer.Upgrades do
       end
     end
 
-    case Cachex.fetch(:app_cache, key, fallback) do
+    case Cachex.fetch(:app_cache, key, ZcashExplorer.SlowLog.carry(fallback)) do
       # Without this the entry would take the cache-wide one-hour expiry.
       {:commit, time} ->
         Cachex.persist(:app_cache, key)
@@ -90,7 +90,11 @@ defmodule ZcashExplorer.Upgrades do
     with {:ok, {height, _, _}} when height <= tip <- Cachex.get(:app_cache, "next_halving"),
          do: Cachex.del(:app_cache, "next_halving")
 
-    case Cachex.fetch(:app_cache, "next_halving", fn -> search(tip, subsidy_fun) end) do
+    case Cachex.fetch(
+           :app_cache,
+           "next_halving",
+           ZcashExplorer.SlowLog.carry(fn -> search(tip, subsidy_fun) end)
+         ) do
       {:commit, found} ->
         Cachex.expire(:app_cache, "next_halving", :timer.hours(24))
         found

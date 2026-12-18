@@ -381,6 +381,8 @@ defmodule ZcashExplorerWeb.ApiController do
   # caller (Cachex.fetch also collapses concurrent ones); errors are not kept.
   @doc false
   def shared(key, fun) do
+    fun = ZcashExplorer.SlowLog.carry(fun)
+
     case Cachex.fetch(:app_cache, key, fn ->
            case fun.() do
              result when elem(result, 0) == :ok -> {:commit, result}

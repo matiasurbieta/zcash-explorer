@@ -40,7 +40,7 @@ defmodule ZcashExplorer.MixProject do
       {:plug_cowboy, "~> 2.7"},
       {:cachex, "~> 3.3"},
       {:phoenix_live_view, "~> 0.17.9"},
-      {:zcashex, github: "matiasurbieta/zcashex", branch: "main"},
+      {:zcashex, github: "matiasurbieta/zcashex", branch: "call-telemetry"},
       {:eqrcode, "~> 0.1.8"}
     ]
   end

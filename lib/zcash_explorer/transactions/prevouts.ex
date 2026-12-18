@@ -69,7 +69,7 @@ defmodule ZcashExplorer.Transactions.Prevouts do
       end
     end
 
-    case Cachex.fetch(:app_cache, "vouts:" <> txid, fallback) do
+    case Cachex.fetch(:app_cache, "vouts:" <> txid, ZcashExplorer.SlowLog.carry(fallback)) do
       {status, outputs} when status in [:ok, :commit] and is_list(outputs) -> outputs
       _ -> []
     end
