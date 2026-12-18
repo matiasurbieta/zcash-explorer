@@ -1,0 +1,60 @@
+<%!-- 6.17, the Search board. Closed until app.js opens it ("/", Ctrl or ⌘K,
+     the phone Search button, a click or a keystroke in the header field);
+     without JS or <dialog> it stays closed and the header form is the search.
+     Everything sits in one GET form: Enter is the form's own submit, and the
+     best match is its submit button (a button's default type). app.js
+     reads the type from what is typed (its copy of SearchController.classify/1)
+     and takes each type's name and noun from the data-fmt rows below. --%>
+<dialog class="sd" id="sd" aria-label="Search">
+  <form action="/search" autocomplete="off">
+    <div class="sd-in">
+      <svg class="ic lg" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
+      <label class="sr" for="sd-q">Search by block height, transaction id or address</label>
+      <input id="sd-q" name="q" type="text" role="combobox" aria-expanded="true" aria-controls="sd-list" aria-autocomplete="list" aria-describedby="sd-hint sd-alert" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+      <span class="sd-type" id="sd-type" role="status"></span>
+    </div>
+    <p class="sd-hint" id="sd-hint">Nothing is sent until you press Enter. Recent searches stay on this device.</p>
+    <p class="sd-alert" id="sd-alert" role="alert"></p>
+    <p class="sd-clear"><button type="button" class="btn btn-secondary" data-sd="clear">Clear the input</button></p>
+    <div class="sd-list" id="sd-list" role="listbox" aria-label="Results">
+      <div role="group" aria-labelledby="sd-g-best" id="sd-best-g" hidden>
+        <p class="eyebrow" id="sd-g-best">Best match</p>
+        <button class="opt sd-best" id="sd-best" role="option" aria-selected="false"><span></span><kbd class="kbd" aria-hidden="true">↵</kbd></button>
+      </div>
+      <div role="group" aria-labelledby="sd-g-fmt">
+        <p class="eyebrow" id="sd-g-fmt">Recognized formats</p>
+        <% {t, z, u} = if testnet?(assigns), do: {~w(tm… t2… textest1…), ~w(ztestsapling1… zt…), "utest1…"}, else: {~w(t1… t3… tex1…), ~w(zs1… zc…), "u1…"} %>
+        <div class="sd-fmts">
+          <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="height" data-open="Block"><span><b class="tag">Block height</b> <span class="mono num">3674520</span></span><span>Opens the block</span></div>
+          <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="hash" data-open="Block or transaction"><span><b class="tag">Hash or txid</b> 64 hex characters</span><span>Opens the block or the transaction</span></div>
+          <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="transparent" data-open="Address"><span><b class="tag">Transparent<span class="sr"> address</span></b> <span class="mono"><%= Enum.join(t, " ") %></span></span><span>Opens the address</span></div>
+          <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="shielded" data-open="Shielded address"><span><b class="tag">Shielded<span class="sr"> address</span></b> <span class="mono"><%= Enum.join(z, " ") %></span></span><span>Balance and history are private</span></div>
+          <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="unified" data-open="Unified address"><span><b class="tag">Unified<span class="sr"> address</span></b> <span class="mono"><%= u %></span></span><span>Lists its receivers</span></div>
+        </div>
+      </div>
+      <div role="group" aria-labelledby="sd-g-try">
+        <p class="eyebrow" id="sd-g-try">Try</p>
+        <div class="sd-try">
+          <a class="chip" role="option" aria-selected="false" href="/upgrades#nu-h">Next upgrade</a>
+          <a class="chip" role="option" aria-selected="false" href="/upgrades#halving-h">Halving</a>
+        </div>
+      </div>
+      <div class="sd-cols">
+        <div role="group" aria-labelledby="sd-g-go">
+          <p class="eyebrow" id="sd-g-go">Quick actions</p>
+          <div class="sd-go">
+            <%= for {name, href, key} <- [{"Blocks", "/blocks", "b"}, {"Mempool", "/mempool", "m"}, {"Pools", "/pools", "p"}, {"Upgrades", "/upgrades", "u"}, {"API", "/api", "a"}, {"Home", "/", "h"}] do %>
+            <a class="opt" role="option" aria-selected="false" href={href} data-g={key} aria-keyshortcuts={"G #{String.upcase(key)}"}><%= name %><span class="keys" aria-hidden="true"><kbd class="kbd">G</kbd><kbd class="kbd"><%= String.upcase(key) %></kbd></span></a>
+            <% end %>
+          </div>
+        </div>
+        <div role="group" aria-labelledby="sd-g-rec" id="sd-rec-g" hidden>
+          <p class="eyebrow" id="sd-g-rec">Recent searches</p>
+          <div id="sd-rec"></div>
+          <button type="button" class="opt" role="option" aria-selected="false" data-sd="forget">Clear recent searches</button>
+        </div>
+      </div>
+    </div>
+    <p class="sd-foot"><span class="sd-move"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd>move<i aria-hidden="true">·</i><kbd class="kbd">↵</kbd>open<i aria-hidden="true">·</i></span><button type="button" data-sd="close"><kbd class="kbd">Esc</kbd>close</button></p>
+  </form>
+</dialog>

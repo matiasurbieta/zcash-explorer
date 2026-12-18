@@ -555,7 +555,8 @@ defmodule ZcashExplorerWeb.PagesTest do
                "Network upgrades Next upgrade NU8 · #3,700,000 zebra reports this activation height on mainnet. Blocks left 25,480"
 
       assert html =~ ~s(<a class="btn btn-secondary" href="/upgrades/next.ics">)
-      refute html =~ "aria-disabled"
+      # The page's own controls: the search dialog's format rows are after it.
+      refute hd(String.split(html, "<dialog")) =~ "aria-disabled"
       assert html =~ ~s(<time datetime="2026-12-21T11:34:29Z" data-date>Dec 21, 2026</time>)
       refute html =~ ~s(<th scope="row">NU8</th>)
       refute html =~ ~s(href="/blocks/3700000")

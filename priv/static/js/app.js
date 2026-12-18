@@ -4,12 +4,6 @@
 (function () {
   var root = document.documentElement;
 
-  // Safari 13 and older have only the old addListener.
-  function onChange(query, f) {
-    if (query.addEventListener) query.addEventListener("change", f);
-    else query.addListener(f);
-  }
-
   function get(key) {
     try {
       return localStorage.getItem(key);
@@ -116,36 +110,186 @@
       d.open = false;
     });
   }
-  // On phones the search field sits in the header panel (a popover). Opened
-  // from here, the panel has no invoker for the browser to give focus back
-  // to on Escape, so `opener` keeps the bar button that opened it.
-  var opener;
-  function openSearch() {
-    var q = document.getElementById("q");
-    if (!q) return false;
-    var panel = q.closest("[popover]");
-    if (!q.offsetWidth && panel && panel.showPopover) {
-      opener = document.querySelector("[data-search]");
-      panel.showPopover();
-    }
-    q.focus();
-    return true;
-  }
-
   // A phone turned sideways gets the wide header (app.css, from 600 px),
   // which lays the panel out in the row; an open panel would float over it.
   var phone = window.matchMedia("(max-width: 599px)");
-  onChange(phone, function () {
-    var panel = document.getElementById("hdr-menu");
-    if (!phone.matches && panel && panel.hidePopover && panel.matches(":popover-open")) panel.hidePopover();
+  var panel = document.getElementById("hdr-menu");
+  if (panel && panel.hidePopover)
+    phone.addEventListener("change", function () {
+      if (!phone.matches && panel.matches(":popover-open")) panel.hidePopover();
+    });
+
+  // Search. What is typed is read here, before anything is sent, with a copy
+  // of key/1, shape/1 and lower_bech32/1 from
+  // lib/zcash_explorer_web/controllers/search_controller.ex: change both
+  // together. test/zcash_explorer_web/search_dialog_test.exs compares the
+  // patterns, and scripts/search-classify-check.mjs runs this copy.
+  // classify:start
+  var KEYS = [
+    [/^(zxviews|zxviewtestsapling)/i, "viewing"],
+    [/^(zivks|zivktestsapling)/i, "viewing"],
+    [/^uview/i, "viewing"],
+    [/^uivk/i, "viewing"],
+    [/^(ZiVK|ZiVt)/, "viewing"],
+    [/^secret-extended-key-/i, "spending"],
+    [/^S[KT](?=[1-9A-HJ-NP-Za-km-z]{50,})/, "spending"],
+    [/^[5KL9c](?=[1-9A-HJ-NP-Za-km-z]{50,51}$)/, "spending"]
+  ];
+  // Keys first, in every word: "viewing" or "spending". Then the shape.
+  function classify(q) {
+    var words = q.split(/[^0-9A-Za-z-]+/);
+    for (var w = 0; w < words.length; w++)
+      for (var k = 0; k < KEYS.length; k++) if (KEYS[k][0].test(words[w])) return KEYS[k][1];
+    if (/^\d{1,10}$/.test(q)) return "height";
+    if (/^[0-9a-fA-F]{64}$/.test(q)) return "hash";
+    if (/^(t1|t3|tm|t2)[1-9A-HJ-NP-Za-km-z]{33}$/.test(q) || /^(tex1|textest1)[02-9ac-hj-np-z]+$/.test(q))
+      return "transparent";
+    if (/^(zs1|ztestsapling1)[02-9ac-hj-np-z]+$/.test(q) || /^z[ct][1-9A-HJ-NP-Za-km-z]{93}$/.test(q))
+      return "shielded";
+    if (/^(u1|utest1)[02-9ac-hj-np-z]+$/.test(q)) return "unified";
+    return "unknown";
+  }
+  // As the server reads it: trimmed, and a QR code's capitals in lower case.
+  function typeOf(q) {
+    q = q.trim();
+    var qr = q === q.toUpperCase() && /^(ZS|ZTESTSAPLING|U|UTEST|TEX|TEXTEST)1[0-9A-Z]+$/.test(q);
+    return classify(qr ? q.toLowerCase() : q);
+  }
+  // classify:end
+
+  // The search dialog (root layout). The focus stays in its field: the arrow
+  // keys move aria-activedescendant over the options and Enter opens the
+  // marked one. Each type's name and noun come from the [data-fmt] rows.
+  var sd = document.getElementById("sd");
+  var sq = document.getElementById("sd-q");
+  var active = null;
+  if (sd)
+    sd.querySelectorAll("[role=option]").forEach(function (o, i) {
+      if (!o.id) o.id = "sd-o" + i;
+    });
+  // A live region says its text again each time it is set.
+  function text(id, s) {
+    var el = document.getElementById(id);
+    if (el.textContent !== s) el.textContent = s;
+  }
+  function short(q) {
+    return q.length > 24 ? q.slice(0, 10) + "…" + q.slice(-6) : q;
+  }
+  function recent() {
+    try {
+      var list = JSON.parse(get("recent-searches"));
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  // Kept in this browser, and only what search opens: never a key.
+  function remember(q) {
+    if (/unknown|viewing|spending/.test(typeOf(q))) return;
+    var list = recent().filter(function (x) {
+      return x !== q;
+    });
+    list.unshift(q);
+    put("recent-searches", JSON.stringify(list.slice(0, 5)));
+  }
+  function select(o) {
+    if (active) active.setAttribute("aria-selected", "false");
+    active = o;
+    if (!o) return sq.removeAttribute("aria-activedescendant");
+    o.setAttribute("aria-selected", "true");
+    sq.setAttribute("aria-activedescendant", o.id);
+    o.scrollIntoView({ block: "nearest" });
+  }
+  function render() {
+    var q = sq.value.trim();
+    var type = q ? typeOf(q) : "";
+    var key = type === "viewing" || type === "spending";
+    var row = null;
+    sd.querySelectorAll("[data-fmt]").forEach(function (r) {
+      if (r.classList.toggle("on", r.dataset.fmt === type)) row = r;
+    });
+    // The key guard: the alert in place of the options, and no Enter.
+    sd.classList.toggle("key", key);
+    sq.setAttribute("aria-invalid", key);
+    text("sd-type", key ? "Key" : row ? row.querySelector(".tag").textContent : q ? "Not recognized" : "");
+    text("sd-alert", key ? "This looks like a " + type + " key. Search does not take keys, and nothing was sent." : "");
+    var best = document.getElementById("sd-best");
+    best.parentNode.hidden = !row;
+    if (row)
+      best.firstChild.textContent =
+        row.dataset.open + " " + (type === "height" ? "#" + q.replace(/\B(?=(\d{3})+$)/g, ",") : short(q));
+    select(row ? best : null);
+  }
+  function showRecent() {
+    var box = document.getElementById("sd-rec");
+    box.textContent = "";
+    recent().forEach(function (q, i) {
+      var row = typeof q === "string" && sd.querySelector('[data-fmt="' + typeOf(q) + '"]');
+      if (!row) return;
+      var a = document.createElement("a");
+      a.className = "opt sd-r";
+      a.id = "sd-r" + i;
+      a.href = "/search?q=" + encodeURIComponent(q);
+      a.setAttribute("role", "option");
+      a.setAttribute("aria-selected", "false");
+      a.textContent = short(q);
+      a.appendChild(row.querySelector(".tag").cloneNode(true));
+      box.appendChild(a);
+    });
+    box.parentNode.hidden = !box.firstChild;
+  }
+  // Opens the dialog, with `q` typed in it when given. Without <dialog> the
+  // header field is the search, as it is without JS.
+  function openSearch(q) {
+    if (!sd || !sd.showModal) {
+      var field = document.getElementById("q");
+      if (field) field.focus();
+      return !!field;
+    }
+    if (!sd.open) sd.showModal();
+    if (q != null) sq.value = q;
+    showRecent();
+    render();
+    return true;
+  }
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t === sq) render();
+    // What is typed or pasted in the header field carries on in the dialog.
+    else if (t.id === "q" && sd && sd.showModal) {
+      openSearch(t.value);
+      t.value = "";
+    }
+  });
+  // Every search form: a key goes to the dialog's guard, not to the server
+  // (which refuses it too, for when this did not run).
+  document.addEventListener("submit", function (e) {
+    var q = e.target.elements.q;
+    if (!q || e.target.getAttribute("action") !== "/search" || !sd || !sd.showModal) return;
+    var key = /viewing|spending/.test(typeOf(q.value));
+    if (key || (q === sq && !q.value.trim())) e.preventDefault();
+    else remember(q.value.trim());
+    if (key && q !== sq) {
+      openSearch(q.value);
+      q.value = "";
+    }
   });
 
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t.closest) return;
     closeMenus(t, false);
-    if (t.closest(".hdr-open")) opener = t.closest(".hdr-open");
-    if (t.closest("[data-search]") && openSearch()) e.preventDefault();
+    // The phone Search button and the header field open the dialog.
+    if ((t.id === "q" || t.closest("[data-search]")) && openSearch()) e.preventDefault();
+    var act = t.closest("[data-sd]");
+    // The backdrop is the dialog itself: its form covers all of its box.
+    if (t === sd || (act && act.dataset.sd === "close")) sd.close();
+    else if (act) {
+      if (act.dataset.sd === "forget") put("recent-searches", null);
+      else sq.value = "";
+      openSearch();
+      sq.focus();
+    }
     if (t.closest("[data-print]")) window.print();
     var copy = t.closest("[data-copy]");
     if (copy && navigator.clipboard) {
@@ -188,6 +332,7 @@
     return el.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(el.type);
   }
 
+  var gAt;
   document.addEventListener("keydown", function (e) {
     var t = e.target;
     if (e.key === "Escape") {
@@ -195,17 +340,30 @@
       document.querySelectorAll(".tt:hover,.tt:focus-within").forEach(function (tip) {
         tip.classList.add("closed");
       });
-      var panel = document.getElementById("hdr-menu");
-      if (opener && panel && panel.hidePopover && panel.contains(t) && panel.matches(":popover-open")) {
-        panel.hidePopover();
-        opener.focus();
+    }
+    if (t === sq && !e.isComposing) {
+      var down = e.key === "ArrowDown";
+      if (down || e.key === "ArrowUp") {
+        var opts = [].filter.call(sd.querySelectorAll("[role=option]:not([aria-disabled])"), function (o) {
+          return o.offsetWidth;
+        });
+        var i = opts.indexOf(active);
+        select(opts[((down ? i + 1 : (i < 0 ? 0 : i) - 1) + opts.length) % opts.length]);
+        e.preventDefault();
+      } else if (e.key === "Enter" && active && active.type !== "submit") {
+        // The best match is the form's submit button: Enter is its own.
+        active.click();
+        e.preventDefault();
       }
     }
-    // Cmd+K, Ctrl+K or "/" outside a field: the search box (the search
-    // dialog replaces it in Phase 14).
     if (e.altKey || typing(t)) return;
-    var k = (e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K");
-    if (!k && (e.key !== "/" || e.ctrlKey || e.metaKey)) return;
+    // "G" then a letter within 1.5 s: the dialog's quick actions.
+    var mod = e.ctrlKey || e.metaKey;
+    var go = !mod && e.timeStamp - gAt < 1500 && /^[a-z]$/.test(e.key) && sd && sd.querySelector('[data-g="' + e.key + '"]');
+    gAt = !mod && e.key === "g" ? e.timeStamp : undefined;
+    if (go) location.href = go.href;
+    // Cmd+K, Ctrl+K or "/": the search dialog.
+    if (!(mod && (e.key === "k" || e.key === "K")) && (e.key !== "/" || mod)) return;
     if (openSearch()) e.preventDefault();
   });
 

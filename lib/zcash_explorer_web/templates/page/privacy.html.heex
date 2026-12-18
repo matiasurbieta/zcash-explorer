@@ -18,7 +18,7 @@
     <section class="ps-sec" aria-labelledby="pv-cookie">
       <.section_head eyebrow="Cookies" id="pv-cookie" title="One cookie, set only by the pages listed here" />
       <p class="ps-p">Home, Mempool, the address pages, Broadcast transaction and Viewing key set a cookie named <code>_zcash_explorer_key</code>. It holds one random token that lets this server check that a form, or a live page’s connection, comes from one of its own pages. It is signed, not encrypted, and has no expiry date, so the browser drops it when the session ends. Every other page, this one included, sets no cookie.</p>
-      <p class="ps-p">Preferences (theme, time format, Advanced mode, Reduce motion) stay in this browser’s local storage and are never sent.</p>
+      <p class="ps-p">Preferences (theme, time format, Advanced mode, Reduce motion) and the list of your last five searches stay in this browser’s local storage and are never sent. “Clear recent searches” in the search dialog deletes the list.</p>
     </section>
 
     <section class="ps-sec" aria-labelledby="pv-3p">
@@ -38,7 +38,7 @@
 
     <section class="ps-sec" aria-labelledby="pv-key">
       <.section_head eyebrow="Keys" id="pv-key" title="Search refuses viewing and spending keys and does not look them up" />
-      <p class="ps-p">What you type into search reaches this server. A key is recognized by its prefix and is never sent to the node.</p>
+      <p class="ps-p">What you search for reaches this server when you press Enter, not while you type. A key is recognized by its prefix and is never sent to the node. With scripts on, the search dialog recognizes it first: it does not leave the browser and is not kept among the recent searches.</p>
       <p class="ps-p">The Viewing key tool is different: the key is sent to this server, which scans the chain with it and shows the transactions it finds on your open page.</p>
     </section>
   </div>

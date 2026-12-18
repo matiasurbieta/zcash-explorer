@@ -46,6 +46,11 @@ defmodule ZcashExplorerWeb.SearchController do
       else: q
   end
 
+  # The search dialog reads what is typed with a copy of lower_bech32/1, key/1
+  # and shape/1 in priv/static/js/app.js (between its "classify" marks):
+  # change both together. search_dialog_test.exs compares the patterns and
+  # test/fixtures/search_samples.json is run through both.
+
   @doc """
   What a search string is, from its shape alone. Keys come first: a key must
   never be mistaken for an address and looked up.
