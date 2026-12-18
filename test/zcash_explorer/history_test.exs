@@ -156,4 +156,16 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert_received {:outputs, "mine"}
     refute_received {:outputs, "s" <> _}
   end
+
+  test "a window zebra refuses for too many matches is halved, not a failed page" do
+    # 300 ids a block from #2,000 to the tip at #3,000; zebra refuses windows over 100,000 matches.
+    txids = fn @addr, start, stop ->
+      if (stop - start + 1) * 300 > 100_000,
+        do: {:error, "more than 100000 transactions match; narrow the height range"},
+        else: {:ok, for(h <- max(start, 2_000)..stop//1, i <- 1..300, do: "#{h}-#{i}")}
+    end
+
+    assert {:ok, ids, false} = History.walk(@addr, 3_001, 50, txids: txids)
+    assert hd(ids) == "3000-300"
+  end
 end

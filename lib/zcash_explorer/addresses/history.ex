@@ -118,8 +118,15 @@ defmodule ZcashExplorer.Addresses.History do
         start = max(stop - size + 1, 1)
 
         case txids.(addr, start, stop) do
-          {:ok, ids} -> {{:ok, Enum.reverse(ids), start == 1}, {start - 1, size * 2, calls - 1}}
-          error -> {error, {0, size, 0}}
+          {:ok, ids} ->
+            {{:ok, Enum.reverse(ids), start == 1}, {start - 1, size * 2, calls - 1}}
+
+          # zebra refuses a window with more than 100,000 matches: halve it and ask again.
+          {:error, "more than " <> _} when size > 1 ->
+            {{:ok, [], false}, {stop, div(size, 2), calls}}
+
+          error ->
+            {error, {0, size, 0}}
         end
     end)
   end
