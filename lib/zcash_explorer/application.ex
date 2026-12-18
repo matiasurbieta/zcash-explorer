@@ -56,6 +56,8 @@ defmodule ZcashExplorer.Application do
         warmer(module: ZcashExplorer.Mempool.MempoolWarmer, state: {}),
         warmer(module: ZcashExplorer.Nodes.NodeWarmer, state: {}),
         warmer(module: ZcashExplorer.Metrics.InfoWarmer, state: {}),
+        # After MetricsWarmer: it reads the tip and NU8's height from it.
+        warmer(module: ZcashExplorer.Blocks.PostQuantum, state: {}),
         # After MetricsWarmer: it reads the tip and the upgrades from it.
         warmer(module: ZcashExplorer.Home, state: {})
       ]

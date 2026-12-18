@@ -213,6 +213,38 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert at.(~s(id="recent-h")) < at.(~s(id="glance-h"))
     end
 
+    test "post-quantum coins under Transparent, and what is held outside the supply",
+         %{conn: conn} do
+      warm()
+      html = html_response(get(conn, "/"), 200)
+      # still counting (or zebra too old to report it): neither line
+      refute html =~ ~r/Post-quantum|Removed from supply/
+
+      # getblockchaininfo's nsmValueBalance and the count at #3,688,042 (Dec 18, 2026)
+      nsm = %{"id" => "nsm", "chainValue" => 417.21828582, "chainValueZat" => 41_721_828_582}
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "nsmValueBalance", nsm))
+
+      Cachex.put(:app_cache, "post_quantum", %{
+        "height" => 3_687_943,
+        "final" => 3_687_943,
+        "coins" => Map.new(1..41, &{"t#{&1}:0", if(&1 == 1, do: 1_203_062_315 - 40, else: 1)})
+      })
+
+      html = html_response(get(conn, "/"), 200)
+
+      # In the Transparent card, after its share, marked as worked out here.
+      [card] = Regex.run(~r{<li>(?:(?!</li>).)*?Transparent</span>.*?</li>}s, html)
+      assert tx_text(card) =~ "% Public Post-quantum 12.03062315 ZEC derived"
+
+      assert card =~
+               "<b>Post-quantum coins:</b> <span class=\"l\">transparent coins locked with Bonsai hash-based signatures (ZIPs 273, 274), " <>
+                 "part of the transparent pool and as public. 41 not spent yet, counted by this explorer from NU8 to block #3,687,943, the last final one.</span>"
+
+      # Under the cards, outside the bar and the pool shares.
+      assert tx_text(html) =~ "Removed from supply 417.21828582 ZEC"
+      assert html =~ "<b>Outside the supply:</b>"
+    end
+
     test "the Future Dev and Legal Defense Fund: hidden while empty, then drawn like the Lockbox",
          %{conn: conn} do
       warm()
@@ -2120,6 +2152,7 @@ defmodule ZcashExplorerWeb.PagesTest do
     end
 
     test "final: the gold Final stamp and UTC only, cached for a day", %{conn: conn} do
+      Cachex.put(:app_cache, "metrics", @metrics)
       serve_block(block(120))
       {conn, html} = block_page(conn, @block_hash, 200)
 
@@ -2151,6 +2184,21 @@ defmodule ZcashExplorerWeb.PagesTest do
             "below the tip"
           ],
           do: refute(html =~ changing, "a final page says #{changing}")
+    end
+
+    test "the block an upgrade activated at says so, once", %{conn: conn} do
+      nu = %{"name" => "NU6.3", "activationheight" => 3_674_502, "status" => "active"}
+      Cachex.put(:app_cache, "metrics", Map.put(@metrics, "upgrades", %{"x" => nu}))
+      serve_block(block(120))
+      {_conn, html} = block_page(conn, @block_hash, 200)
+
+      assert html =~
+               ~s(<p class="small blk-nu">The first block of NU6.3. <a href="/upgrades">Network upgrades</a></p>)
+
+      assert count(html, "The first block of") == 1
+
+      Cachex.put(:app_cache, "metrics", @metrics)
+      refute html_response(get(conn, "/blocks/#{@block_hash}"), 200) =~ "The first block of"
     end
 
     test "the last block before NU8: Miner, Zcash Community Grants and Lockbox", %{conn: conn} do

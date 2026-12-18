@@ -114,7 +114,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, zat},
-      " #{unit} from #{count(Kind.inputs(tx), "transparent input")}#{also} entered #{the(pools)}."
+      " #{unit} from #{io(tx, :in, "transparent input")}#{also} entered #{the(pools)}."
     ]
   end
 
@@ -123,7 +123,7 @@ defmodule ZcashExplorer.Transactions.Summary do
 
     [
       {:zec, outputs(tx)},
-      " #{unit} left #{the(pools)} to #{count(Kind.outputs(tx), "transparent output")}."
+      " #{unit} left #{the(pools)} to #{io(tx, :out, "transparent output")}."
     ]
   end
 
@@ -139,14 +139,14 @@ defmodule ZcashExplorer.Transactions.Summary do
 
   defp body(:mixed, tx, _reward, _unit) do
     [
-      "#{count(Kind.inputs(tx), "transparent input")} and #{count(Kind.outputs(tx), "output")}",
+      "#{io(tx, :in, "transparent input")} and #{io(tx, :out, "output")}",
       " plus a shielded part in #{names(Kind.pools(tx))}."
     ]
   end
 
   defp body(:transparent, tx, _reward, unit) do
     [
-      "#{count(Kind.inputs(tx), "input")} → #{count(Kind.outputs(tx), "output")}, ",
+      "#{io(tx, :in, "input")} → #{io(tx, :out, "output")}, ",
       {:zec, outputs(tx)},
       " #{unit}."
     ]
@@ -211,6 +211,22 @@ defmodule ZcashExplorer.Transactions.Summary do
 
   defp outputs(tx), do: Enum.sum(for out <- Kind.outputs(tx), do: out["valueZat"])
   defp height(tx), do: "#" <> Format.int(tx["height"])
+
+  # The inputs or outputs, post-quantum ones (v7, ZIP 273) by their own name:
+  # "1 transparent output", "1 post-quantum output", or "2 transparent
+  # outputs and 1 post-quantum output".
+  defp io(tx, side, noun) do
+    {legacy, pq} =
+      if side == :in, do: {tx["vin"], tx["pqvin"]}, else: {tx["vout"], tx["pqvout"]}
+
+    pq_noun = "post-quantum " <> (noun |> String.split() |> List.last())
+
+    case {legacy || [], pq || []} do
+      {legacy, []} -> count(legacy, noun)
+      {[], pq} -> count(pq, pq_noun)
+      {legacy, pq} -> count(legacy, noun) <> " and " <> count(pq, pq_noun)
+    end
+  end
 
   defp count(list, noun) do
     n = length(list || [])

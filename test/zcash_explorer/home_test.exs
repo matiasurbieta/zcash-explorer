@@ -179,6 +179,14 @@ defmodule ZcashExplorer.HomeTest do
       assert Home.privacy(%{}) == nil
     end
 
+    test "says what the protocol holds outside the supply, when zebra reports it" do
+      assert Home.privacy(@metrics).removed == nil
+
+      # getblockchaininfo's nsmValueBalance on Dec 17, 2026
+      nsm = %{"id" => "nsm", "chainValue" => 417.21828582, "chainValueZat" => 41_721_828_582}
+      assert Home.privacy(Map.put(@metrics, "nsmValueBalance", nsm)).removed == 41_721_828_582
+    end
+
     test "leaves out a pool that is empty and not monitored, keeps one that holds value" do
       # zebra 8.0.0 adds {"id": "fdldf", "chainValueZat": 0, "monitored": false}.
       fdldf = %{"id" => "fdldf", "chainValue" => 0.0, "chainValueZat" => 0, "monitored" => false}
@@ -316,10 +324,12 @@ defmodule ZcashExplorer.HomeTest do
       {"networksolps", 36_935_868_762},
       {"subsidy", {@tip, fixture("block/getblocksubsidy_3674502.json")}},
       {"next_halving", {6_132_390, 26_041_666, 52_083_333}},
-      {"nu63_pools", Map.take(@nu63, ~w(height time valuePools))}
+      {"nu63_pools", Map.take(@nu63, ~w(height time valuePools))},
+      {"post_quantum", %{"height" => 3_674_421, "final" => 3_674_421, "coins" => %{"t:0" => 7}}}
     ])
 
     figures = Home.figures()
+    assert figures.post_quantum == %{zat: 7, coins: 1, height: 3_674_421}
 
     assert Enum.all?(figures, fn {_name, value} -> value not in [nil, []] end)
     assert figures.hashrate == 36_935_868_762

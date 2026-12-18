@@ -85,6 +85,9 @@ defmodule ZcashExplorerWeb.BlockController do
     # Reward.at asks for the block and its coinbase, which are here already.
     reward = Reward.at(h, &rpc(&1, &2, block, coinbase))
     fees = if txs, do: Fees.per_tx(txs)
+    # The upgrades (an activation line, Sapling's tag) come from the cached
+    # chain info, cold only at boot.
+    metrics = ZcashExplorer.Cache.get("metrics")
 
     # A final page is cached for a day, so it must be whole: anything the
     # node failed to give may come on the next request, and the next block,
@@ -93,7 +96,7 @@ defmodule ZcashExplorerWeb.BlockController do
       (reward != nil or h < Reward.first_halving()) and
         (prev["tx_count"] != nil or is_nil(block["previousblockhash"])) and
         (CacheControl.final?(next["confirmations"]) or is_nil(block["nextblockhash"])) and
-        fees_whole?(txs, fees)
+        fees_whole?(txs, fees) and metrics != nil
 
     conn
     |> cache(block["confirmations"], whole)
@@ -109,9 +112,17 @@ defmodule ZcashExplorerWeb.BlockController do
       prev: prev,
       next: next,
       # Sapling's tag in "This block moved" (Components.pool_status/2).
-      nu8: ZcashExplorer.Upgrades.nu8(ZcashExplorer.Cache.get("metrics"))
+      nu8: ZcashExplorer.Upgrades.nu8(metrics),
+      upgrade: activated(metrics, h)
     )
   end
+
+  # The upgrade that activated at height `h`, if one did.
+  defp activated(%{"upgrades" => %{}} = metrics, h),
+    do:
+      Enum.find(ZcashExplorer.Upgrades.list(metrics), &(&1.height == h and &1.status == :active))
+
+  defp activated(_metrics, _h), do: nil
 
   # Every fee but the coinbase's, unless the block is past the lookup cap
   # (then they never come) or too big for the map (then none are shown).

@@ -22,7 +22,7 @@
     </div>
     <.glance f={@f} />
   </div>
-  <.privacy privacy={@f.privacy} since={@f.since_nu63} nu8={@f.nu8} unit={@unit} />
+  <.privacy privacy={@f.privacy} since={@f.since_nu63} nu8={@f.nu8} pq={@f.post_quantum} unit={@unit} />
   <%!-- Only coinbases in the window: Recent transactions already says so. --%>
   <%= if @f.mix.share do %><.mix mix={@f.mix} as_of={@as_of} /><% end %>
 </main>
