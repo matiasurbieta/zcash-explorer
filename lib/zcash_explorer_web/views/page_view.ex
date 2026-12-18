@@ -353,4 +353,79 @@ defmodule ZcashExplorerWeb.PageView do
 
     {conf[:vk_cpus], mem}
   end
+
+  # /api's Example: what GET /api/v1/tx/:txid answered for this transaction
+  # on mainnet (a test holds it to the endpoint's answer for the same one).
+  @api_example_txid "dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973"
+  @api_example """
+  {
+    "txid": "#{@api_example_txid}",
+    "summary": "Deshielding: 70.00000000 ZEC left the Ironwood pool to 1 transparent output. The shielded sender stays private.",
+    "kind": "deshielding",
+    "pools": ["ironwood"],
+    "height": 3674455,
+    "block_hash": "00000000007286b7d9e4080b8f21ff657158d973e2b8f20d36221d1e7c648a3b",
+    "time": 1797214293,
+    "status": "final",
+    "fee_zat": 170000,
+    "size": 536254,
+    "transparent_in": [],
+    "transparent_out": [
+      {"n": 0, "address": "t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9", "value_zat": 7000000000}
+    ],
+    "hidden_by_design": ["sender", "notes_spent", "memo", "amounts_inside_the_pool"]
+  }
+  """
+
+  @doc "/api's Endpoints table: `{path, query, returns, kept for}`, in the router's spelling."
+  def api_endpoints do
+    [
+      {"/api/v1/tx/:txid", nil,
+       "One transaction: its sentence, kind, pools, height, status, fee, transparent inputs and outputs, and what is hidden by design.",
+       "1 day once final; 15 s confirmed; 5 s pending"},
+      {"/api/v1/block/:hash_or_height", nil,
+       "One block by hash or height: header fields, the reward and who received it, the fees, the txids.",
+       "1 day once final; 15 s before"},
+      {"/api/v1/blocks", "?before=&limit=",
+       "Block summaries, newest first. limit goes up to 50; 20 when left out.",
+       "15 s; 1 day when before is given and every block listed is final"},
+      {"/api/v1/address/:addr", nil, "A transparent address: balance, received and sent.",
+       "15 s"},
+      {"/api/v1/address/:addr/txs", "?before=&limit=",
+       "Its transactions, newest first, each with the net amount for the address, the fee, kind and status. limit goes up to 50; 25 when left out.",
+       "15 s; 1 day when before is given and every row is final"},
+      {"/api/v1/address/:addr/utxos", nil,
+       "Its unspent outputs, their count and total. For an address with more than 1,000 transactions utxos is null, with the reason.",
+       "15 s"},
+      {"/api/v1/mempool", nil,
+       "The transactions waiting in this node’s mempool: kind, sentence, size, fee, expiry height.",
+       "5 s"},
+      {"/api/v1/pools", nil,
+       "The value pools at the tip: each pool in zats, the supply, the shielded total.", "15 s"},
+      {"/api/v1/upgrades", nil,
+       "Network upgrades: activation height, status and time; for a scheduled one, an estimate at 25 s per block.",
+       "15 s"},
+      {"/api/v1/supply", "?q=",
+       "zebra’s valuePools array. ?q=totalSupply and ?q=circulatingSupply answer one number, as plain text.",
+       "15 s"},
+      {"/api/v1/blockchain-info", nil, "zebra’s getblockchaininfo, with the node’s build.",
+       "15 s"}
+    ]
+  end
+
+  def api_example_txid, do: @api_example_txid
+  def api_example, do: String.trim(@api_example)
+
+  @doc "JSON text in the code block's colours (6.15): keys, strings and numbers."
+  def json_marks(json) do
+    escaped = json |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+    ~r/(&quot;[^&]*&quot;)(:?)|\b(\d+)\b/
+    |> Regex.replace(escaped, fn
+      _all, "", "", number -> ~s(<span class="n">#{number}</span>)
+      _all, text, "", _ -> ~s(<span class="s">#{text}</span>)
+      _all, key, ":", _ -> ~s(<span class="k">#{key}</span>:)
+    end)
+    |> Phoenix.HTML.raw()
+  end
 end

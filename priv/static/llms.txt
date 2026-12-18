@@ -1,0 +1,51 @@
+# Zcash Explorer
+
+> A block explorer for Zcash, served from its own zebra node. Pages are rendered on the server, so a plain GET returns their content. The JSON API is read-only and needs no key or account. Paths below are relative to the host that serves this file: mainnet.zcashexplorer.app or testnet.zcashexplorer.app.
+
+## Pages
+
+- [Block](/blocks/3674502): /blocks/{height or hash}. Header, reward, transactions by kind.
+- [Blocks](/blocks): the latest blocks; /blocks?block={height} pages back.
+- [Transaction](/transactions/dfed0591caedec1e2b190555b0d1781eb386bbcd058449165cbd48c8c49f1973): /transactions/{txid}. One sentence, inputs and outputs, status.
+- [Address](/address/t1Z4xDJeCLG7yf5NWhV6kZeij1nmzNkG4UC): /address/{address}. Balance, history and unspent outputs of a transparent address.
+- [Mempool](/mempool): the transactions waiting to be mined.
+- [Pools](/pools): where the supply sits, by value pool.
+- [Upgrades](/upgrades): network upgrades and their activation heights.
+
+## API
+
+Base path /api/v1. GET only, JSON, readable from any origin. Full description: [openapi.json](/openapi.json); for people: [/api](/api).
+
+- /api/v1/tx/{txid} : one transaction: summary sentence, kind, pools, height, status, fee_zat, transparent inputs and outputs, hidden_by_design.
+- /api/v1/block/{hash_or_height} : one block: header fields, reward, txids.
+- /api/v1/blocks : block summaries, newest first. ?before={height}&limit={1..50}.
+- /api/v1/address/{addr} : a transparent address's balance_zat, received_zat, sent_zat.
+- /api/v1/address/{addr}/txs : its transactions, newest first. ?before={height}&limit={1..50}; follow next_before until it is null.
+- /api/v1/address/{addr}/utxos : its unspent outputs. utxos is null, with a reason, for an address with more than 1,000 transactions.
+- /api/v1/mempool : the waiting transactions with kind, summary, size, fee_zat.
+- /api/v1/pools : the value pools in zats, the supply and the shielded total.
+- /api/v1/upgrades : network upgrades with height, status and time.
+- /api/v1/supply : zebra's valuePools array; ?q=totalSupply or ?q=circulatingSupply answers one number in ZEC as plain text.
+- /api/v1/blockchain-info : zebra's getblockchaininfo.
+
+## Conventions
+
+- Amounts are whole zatoshis in fields ending in _zat. 1 ZEC = 100,000,000 zats.
+- status is one of pending, confirmed, final, replaced, next to height. final means 100 confirmations or more: the block can no longer be replaced. No answer under /api/v1 has a confirmation count.
+- kind is one of coinbase, fully_shielded, pool_migration, shielding, deshielding, mixed, transparent.
+- Times are Unix seconds.
+- Errors are JSON {"error", "message"} with status 400, 404 or 503, and are never cached. 429 means too many requests: stay under 5 per second.
+- Answers are cached: 5 s for the mempool and pending transactions, 15 s for anything that can still change, a day for final data.
+
+## Compatibility
+
+- /api/address/{addr}/txs and /api/address/{addr}/txs/chain/{last_seen_txid} : Esplora's address history, values in zats.
+- /api/addr/{addr} : Insight's address summary.
+- /transactions/{txid}/raw : zebra's getrawtransaction, verbose. The only answer with confirmations; once final it is cached for a day, so the count is a lower bound.
+
+## Privacy boundaries
+
+- Shielded senders, recipients, amounts and memos are never available: the chain does not hold them in the clear.
+- Address endpoints take transparent addresses only. A shielded or unified address has no public balance or history.
+- Only pool totals, and the value a transaction moves across a pool's boundary, are public.
+- Do not send viewing keys or spending keys: no endpoint takes them.

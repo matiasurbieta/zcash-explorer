@@ -21,7 +21,7 @@ defmodule ZcashExplorerWeb.Endpoint do
     at: "/",
     from: :zcash_explorer,
     gzip: true,
-    only: ~w(css fonts js favicon.ico robots.txt)
+    only: ~w(css fonts js favicon.ico robots.txt llms.txt openapi.json)
 
   # The Phoenix and LiveView client JS straight from the deps, so it always
   # matches mix.lock. The version is in the path, so a URL for any other

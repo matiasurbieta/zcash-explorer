@@ -192,6 +192,23 @@ defmodule ZcashExplorerWeb.PageController do
     end
   end
 
+  # The API's docs: fixed text, with the host that was asked as the base
+  # URL (mainnet and testnet serve the same page). 15s, so a deploy's change
+  # shows at once.
+  def api(conn, _params) do
+    conn
+    |> ZcashExplorerWeb.CacheControl.recent()
+    |> render("api.html", page_title: "Zcash Explorer API", base: base_url(conn))
+  end
+
+  # The scheme is the configured one (the web server in front ends TLS, so
+  # the request arrives as http); the host and any port are the request's.
+  defp base_url(conn) do
+    scheme = ZcashExplorerWeb.Endpoint.config(:url)[:scheme] || Atom.to_string(conn.scheme)
+    port = if conn.port in [80, 443], do: "", else: ":#{conn.port}"
+    "#{scheme}://#{conn.host}#{port}"
+  end
+
   # Read from the cache alone, as Home reads it: getblockchaininfo's pools
   # (MetricsWarmer) and NU6.3's activation block (Home's warmer), so a visit
   # asks the node nothing. 15s: the pools are the tip's.
@@ -272,7 +289,8 @@ defmodule ZcashExplorerWeb.PageController do
   # zebra's upgrades with their times, and the {height, time} estimates count
   # from: the newest block the warmers hold, else the metrics' height with no
   # time. nil on a cold cache.
-  defp upgrade_rows do
+  @doc false
+  def upgrade_rows do
     case ZcashExplorer.Cache.fetch("metrics") do
       {:ok, %{"blocks" => blocks, "upgrades" => %{}} = metrics} when is_integer(blocks) ->
         {tip, _time} = head = head() || {blocks, nil}

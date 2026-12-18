@@ -37,9 +37,9 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       refute html =~ "nf-lead"
       assert html =~ ~s(<input id="nf-q" name="q" type="search")
 
-      # only pages that exist
-      for page <- ~w(blocks mempool pools upgrades), do: assert(html =~ ~s(<a href="/#{page}">))
-      refute html =~ ~s(href="/api")
+      # the nav's pages
+      for page <- ~w(blocks mempool pools upgrades api),
+          do: assert(html =~ ~s(<a href="/#{page}">))
 
       assert header(headers, "content-security-policy") == [@csp]
       assert header(headers, "referrer-policy") == ["same-origin"]

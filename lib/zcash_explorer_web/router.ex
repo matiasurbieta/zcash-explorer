@@ -37,6 +37,7 @@ defmodule ZcashExplorerWeb.Router do
     get "/privacy.html", PageController, :privacy
     get "/upgrades", PageController, :upgrades
     get "/pools", PageController, :pools
+    get "/api", PageController, :api
     get "/nodes", PageController, :nodes
     get "/payment-disclosure", PageController, :disclosure
     get "/address/:address", AddressController, :get_address
@@ -91,6 +92,16 @@ defmodule ZcashExplorerWeb.Router do
     get "/api/v1/blockchain-info", PageController, :blockchain_info_api
     get "/api/v1/supply", PageController, :supply
     get "/api/v1/blocks", ApiController, :blocks
+    get "/api/v1/block/:hash_or_height", ApiController, :block
+    get "/api/v1/tx/:txid", ApiController, :tx
+    get "/api/v1/address/:addr", ApiController, :address
+    get "/api/v1/address/:addr/txs", ApiController, :address_txs
+    get "/api/v1/address/:addr/utxos", ApiController, :address_utxos
+    get "/api/v1/mempool", ApiController, :mempool
+    get "/api/v1/pools", ApiController, :pools
+    get "/api/v1/upgrades", ApiController, :upgrades
+    # any other path under v1: a JSON 404, as every error there is
+    get "/api/v1/*path", ApiController, :not_found
     get "/api/address/:addr/txs", ApiController, :esplora_txs
     get "/api/address/:addr/txs/chain/:last_seen_txid", ApiController, :esplora_txs_chain
     get "/api/addr/:addr", ApiController, :insight_addr

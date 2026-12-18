@@ -208,7 +208,8 @@ defmodule ZcashExplorerWeb.BlockController do
   # height not in best chain", "underflow when adding negative height to tip")
   # or for a string that is neither a hash nor a height ("parse error: ...").
   # Anything else (a refused connection, a timeout) says nothing about the block.
-  defp missing?(reason),
+  @doc false
+  def missing?(reason),
     do:
       is_binary(reason) and
         reason =~ ~r/not found|not in best chain|negative height|parse error/i

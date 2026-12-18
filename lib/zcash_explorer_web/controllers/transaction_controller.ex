@@ -10,31 +10,43 @@ defmodule ZcashExplorerWeb.TransactionController do
   # almost every txid is looked up only once a day, so a cache would not pay.
   # Only a txid's shape reaches the node.
   def get_transaction(conn, %{"txid" => txid}) do
+    case load(txid) do
+      {:ok, tx, fee, reward} ->
+        unit = TransactionView.unit(conn.assigns[:zcash_network])
+
+        conn
+        |> cache(tx, fee)
+        |> render("tx.html",
+          page_title: "Transaction #{tx["txid"]} · Zcash Explorer",
+          description: Summary.text(tx, reward, unit: unit),
+          tx: tx,
+          fee: fee,
+          reward: reward
+        )
+
+      :unavailable ->
+        unavailable(conn, String.downcase(txid))
+
+      _missing_or_not_a_txid ->
+        not_found(conn, txid)
+    end
+  end
+
+  @doc """
+  What the page and `/api/v1/tx/:txid` show: `{:ok, tx, fee, reward}` (the
+  transaction with its inputs resolved, `Fee.zat/1` and, for a coinbase, its
+  block's `Reward.at/1`), or `:invalid_txid`, `:not_found` or `:unavailable`.
+  """
+  def load(txid) do
     with :hash <- SearchController.classify(txid),
          {:ok, %{"txid" => _} = tx} <- Zcashex.getrawtransaction(txid, 1) do
       tx = Prevouts.enrich(tx)
-      fee = Fee.zat(tx)
-      reward = reward(tx)
-      unit = TransactionView.unit(conn.assigns[:zcash_network])
-
-      conn
-      |> cache(tx, fee)
-      |> render("tx.html",
-        page_title: "Transaction #{tx["txid"]} · Zcash Explorer",
-        description: Summary.text(tx, reward, unit: unit),
-        tx: tx,
-        fee: fee,
-        reward: reward
-      )
+      {:ok, tx, Fee.zat(tx), reward(tx)}
     else
       # A node that is down or restarting is not a transaction that doesn't exist.
-      {:error, reason} ->
-        if missing?(reason),
-          do: not_found(conn, txid),
-          else: unavailable(conn, String.downcase(txid))
-
-      _not_a_txid ->
-        not_found(conn, txid)
+      {:error, reason} -> if missing?(reason), do: :not_found, else: :unavailable
+      {:ok, _not_a_transaction} -> :not_found
+      _not_a_txid -> :invalid_txid
     end
   end
 
@@ -72,7 +84,8 @@ defmodule ZcashExplorerWeb.TransactionController do
   # A final page is cached for a day, so it must be whole: an input the node
   # could not resolve leaves its sender and amount unknown (and, before v7,
   # the fee), and the next request may resolve it.
-  defp cache(conn, tx, fee) do
+  @doc false
+  def cache(conn, tx, fee) do
     n = tx["confirmations"]
     whole = fee && Enum.all?(Kind.inputs(tx), &is_integer(&1["valueSat"]))
 

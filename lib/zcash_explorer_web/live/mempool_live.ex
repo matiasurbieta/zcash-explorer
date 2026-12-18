@@ -54,9 +54,10 @@ defmodule ZcashExplorerWeb.MempoolLive do
 
   # Largest first, as the tiles are; the txid settles ties so rows keep
   # their place from push to push.
-  defp rows(nil), do: []
+  @doc false
+  def rows(nil), do: []
 
-  defp rows(txs) do
+  def rows(txs) do
     for(
       %{"txid" => id, "info" => info} = tx <- txs,
       do: tx |> Map.put("size", size(info)) |> Map.put_new("kind", nil) |> Map.put("id", id)
@@ -85,8 +86,9 @@ defmodule ZcashExplorerWeb.MempoolLive do
   defp share(bytes), do: Format.percent(bytes, @block_bytes, 1)
 
   # getrawmempool gives the fee as a float of ZEC: its zats, rounded.
-  defp fee_zat(%{"info" => %{"fee" => fee}}) when is_number(fee), do: round(fee * 100_000_000)
-  defp fee_zat(_tx), do: nil
+  @doc false
+  def fee_zat(%{"info" => %{"fee" => fee}}) when is_number(fee), do: round(fee * 100_000_000)
+  def fee_zat(_tx), do: nil
 
   # Seconds since the node took it in.
   defp waiting(%{"info" => %{"time" => t}}, now) when is_integer(t), do: {t, max(now - t, 0)}

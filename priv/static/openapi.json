@@ -1,0 +1,1416 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Zcash Explorer API",
+    "version": "1.0.0",
+    "description": "Read-only JSON over HTTPS. No key or account needed. Amounts are whole zatoshis (1 ZEC = 100,000,000 zats) in fields that end in _zat. A transaction or block carries a height and a status word (pending, confirmed, final, replaced), never a confirmation count: answers are cached, and a count would be out of date. Times are Unix seconds. Every GET may be read from any origin. Please stay under 5 requests per second."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "The host that serves this file (mainnet or testnet)."
+    }
+  ],
+  "tags": [
+    {
+      "name": "v1"
+    },
+    {
+      "name": "compatibility",
+      "description": "Esplora and Insight shapes for transparent addresses, and the raw node passthrough."
+    }
+  ],
+  "paths": {
+    "/api/v1/tx/{txid}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "One transaction",
+        "description": "The transaction page's data. Cached for a day once final, 15 s while confirmed, 5 s while pending.",
+        "parameters": [
+          {
+            "name": "txid",
+            "in": "path",
+            "required": true,
+            "description": "A transaction id: 64 hexadecimal characters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/block/{hash_or_height}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "One block",
+        "description": "Header fields, the reward and its txids. Cached for a day once final, 15 s before. A height counted from the tip (a negative number) is a 400.",
+        "parameters": [
+          {
+            "name": "hash_or_height",
+            "in": "path",
+            "required": true,
+            "description": "A block hash (64 hexadecimal characters) or a height.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Block"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/blocks": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Block summaries, newest first",
+        "description": "Cached for 15 s; for a day when before is given and every block listed is final. A before or limit that is not a whole number above 0 is ignored.",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "A block height, exclusive: only rows below it. Send the next_before of the page before.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows wanted.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The blocks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BlockSummary"
+                      }
+                    },
+                    "next_before": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The before of the next page; null at the genesis block."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/address/{addr}": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "A transparent address's balance",
+        "description": "Cached for 15 s.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The balance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "balance_zat": {
+                      "type": "integer"
+                    },
+                    "received_zat": {
+                      "type": "integer"
+                    },
+                    "sent_zat": {
+                      "type": "integer",
+                      "description": "received_zat minus balance_zat."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/address/{addr}/txs": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "A transparent address's transactions, newest first",
+        "description": "A page ends with a whole block, so it can hold more rows than limit. Cached for 15 s; for a day when before selects a page below the last 100 blocks whose rows are all final.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "A block height, exclusive: only rows below it. Send the next_before of the page before.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows wanted.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "txs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressTransaction"
+                      }
+                    },
+                    "next_before": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The before of the next page; null when the history ends here."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/address/{addr}/utxos": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "A transparent address's unspent outputs",
+        "description": "Every unspent output, newest first. For an address with more than 1,000 transactions utxos, count and total_zat are null and reason says why. Cached for 15 s.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The unspent outputs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "utxos": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/Utxo"
+                      }
+                    },
+                    "count": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total_zat": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "over_1000_transactions"
+                      ],
+                      "description": "Only when utxos is null."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Only when utxos is null."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/mempool": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "The transactions waiting in this node's mempool",
+        "description": "Largest first, as the node's mempool stood within the last 5 s. Cached for 5 s.",
+        "responses": {
+          "200": {
+            "description": "The mempool.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "bytes": {
+                      "type": "integer"
+                    },
+                    "txs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MempoolTransaction"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/pools": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "The value pools",
+        "description": "The node's valuePools at the tip. A pool that is empty and not monitored is left out. Cached for 15 s.",
+        "responses": {
+          "200": {
+            "description": "The pools.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "height": {
+                      "type": "integer",
+                      "description": "The tip the figures are from."
+                    },
+                    "supply_zat": {
+                      "type": "integer",
+                      "description": "chainSupply."
+                    },
+                    "shielded_zat": {
+                      "type": "integer",
+                      "description": "Sprout, Sapling, Orchard and Ironwood together."
+                    },
+                    "removed_zat": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "What the protocol holds outside the supply (zebra's nsmValueBalance), not part of supply_zat; null when the node does not report it."
+                    },
+                    "pools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "zebra's id."
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "value_zat": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The pool's standing in words, such as \"Spend-only since NU6.3\"."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/upgrades": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Network upgrades",
+        "description": "In height order. Cached for 15 s.",
+        "responses": {
+          "200": {
+            "description": "The upgrades.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "height": {
+                      "type": "integer",
+                      "description": "The tip estimates count from."
+                    },
+                    "upgrades": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "height": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "The activation height; null when none is set."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "scheduled",
+                              "not_scheduled"
+                            ]
+                          },
+                          "time": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "The activation block's time, Unix seconds; null unless active."
+                          },
+                          "estimated_time": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "When the activation block is due at 25 s per block, Unix seconds; null unless scheduled."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/supply": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "Supply by pool",
+        "description": "Without q, zebra's valuePools array. With q, one number in ZEC as plain text. Cached for 15 s.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "totalSupply (chainSupply) or circulatingSupply (chainSupply minus the lockboxes).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "totalSupply",
+                "circulatingSupply"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pools, or one number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "A valuePools entry as zebra gives it: id, chainValue, chainValueZat, monitored."
+                  }
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "description": "A decimal number of ZEC, 8 places."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Any other q. Plain text."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "The node's figures are not here yet. Plain text."
+          }
+        }
+      }
+    },
+    "/api/v1/blockchain-info": {
+      "get": {
+        "tags": [
+          "v1"
+        ],
+        "summary": "zebra's getblockchaininfo",
+        "description": "As the node gives it, plus build (the node's version). Cached for 15 s.",
+        "responses": {
+          "200": {
+            "description": "The chain info.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "zebra's getblockchaininfo answer."
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/address/{addr}/txs": {
+      "get": {
+        "tags": [
+          "compatibility"
+        ],
+        "summary": "Esplora: an address's newest transactions",
+        "description": "Blockstream Esplora's shape, 25 a page, amounts in zats. Cached for 15 s.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The first page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EsploraTransaction"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/address/{addr}/txs/chain/{last_seen_txid}": {
+      "get": {
+        "tags": [
+          "compatibility"
+        ],
+        "summary": "Esplora: the page after a transaction",
+        "description": "The transactions below the block of last_seen_txid. Cached for a day when every row is final, else 15 s.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last_seen_txid",
+            "in": "path",
+            "required": true,
+            "description": "The last txid of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EsploraTransaction"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/api/addr/{addr}": {
+      "get": {
+        "tags": [
+          "compatibility"
+        ],
+        "summary": "Insight: an address's summary",
+        "description": "BitPay Insight's field names. Cached for 15 s.",
+        "parameters": [
+          {
+            "name": "addr",
+            "in": "path",
+            "required": true,
+            "description": "A transparent address (t1 or t3; tm or t2 on testnet).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "addrStr": {
+                      "type": "string"
+                    },
+                    "balanceSat": {
+                      "type": "integer"
+                    },
+                    "totalReceivedSat": {
+                      "type": "integer"
+                    },
+                    "totalSentSat": {
+                      "type": "integer"
+                    },
+                    "balance": {
+                      "type": "number",
+                      "description": "ZEC."
+                    },
+                    "totalReceived": {
+                      "type": "number",
+                      "description": "ZEC."
+                    },
+                    "totalSent": {
+                      "type": "number",
+                      "description": "ZEC."
+                    },
+                    "transactions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The newest txids, at most 1,000."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/transactions/{txid}/raw": {
+      "get": {
+        "tags": [
+          "compatibility"
+        ],
+        "summary": "zebra's getrawtransaction, verbose",
+        "description": "The node's answer as it is. The one answer with confirmations: once final it is cached for a day, so the count is a lower bound. Cached for 15 s while confirmed, 5 s while pending.",
+        "parameters": [
+          {
+            "name": "txid",
+            "in": "path",
+            "required": true,
+            "description": "A transaction id: 64 hexadecimal characters.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "zebra's getrawtransaction answer, confirmations included."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown transaction, or not a txid. JSON with an error field."
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "The node is not answering. JSON with an error field."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Status": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "confirmed",
+          "final",
+          "replaced"
+        ],
+        "description": "pending: in the mempool. confirmed: in a block the network can still replace. final: 100 confirmations or more. replaced: its block was replaced."
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "coinbase",
+          "fully_shielded",
+          "pool_migration",
+          "shielding",
+          "deshielding",
+          "mixed",
+          "transparent"
+        ],
+        "description": "What the transaction did, from sealed to open."
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "A fixed word: shielded_address, invalid_address, invalid_txid, invalid_block, invalid_parameter, not_found or unavailable."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "properties": {
+          "txid": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "The transaction in one sentence, opening with its kind."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The shielded pools it touched, by zebra's ids."
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its block's height; null while pending or replaced."
+          },
+          "block_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its block's time, Unix seconds."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "fee_zat": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null for a coinbase, or when an input could not be read."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "transparent_in": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "txid": {
+                  "type": "string"
+                },
+                "vout": {
+                  "type": "integer"
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value_zat": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "description": "The output spent, with its address and value."
+            }
+          },
+          "transparent_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer"
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "null for an output without an address, such as a post-quantum one."
+                },
+                "value_zat": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "hidden_by_design": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sender",
+                "recipient",
+                "notes_spent",
+                "memo",
+                "amounts_inside_the_pool"
+              ]
+            },
+            "description": "What the chain does not show for this transaction; empty for a coinbase or a transparent one."
+          }
+        }
+      },
+      "AddressTransaction": {
+        "type": "object",
+        "properties": {
+          "txid": {
+            "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "delta_zat": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Outputs to the address minus inputs from it; null when an input could not be read."
+          },
+          "fee_zat": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "Utxo": {
+        "type": "object",
+        "properties": {
+          "txid": {
+            "type": "string"
+          },
+          "vout": {
+            "type": "integer"
+          },
+          "value_zat": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "spendable_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "For a coinbase output younger than 100 blocks, the height it can be spent from; else null."
+          }
+        }
+      },
+      "MempoolTransaction": {
+        "type": "object",
+        "properties": {
+          "txid": {
+            "type": "string"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until the transaction has been read."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sentence without its kind; null until the transaction has been read."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "fee_zat": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When it entered this node's mempool, Unix seconds."
+          },
+          "expiry_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "0 for never."
+          }
+        }
+      },
+      "BlockSummary": {
+        "type": "object",
+        "properties": {
+          "height": {
+            "type": "integer"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "time": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "tx_count": {
+            "type": "integer"
+          },
+          "difficulty": {
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        }
+      },
+      "Block": {
+        "type": "object",
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null for a replaced block."
+          },
+          "hash": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "time": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "tx_count": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "merkle_root": {
+            "type": "string"
+          },
+          "bits": {
+            "type": "string"
+          },
+          "nonce": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "number"
+          },
+          "previous_block_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reward": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "subsidy_zat": {
+                "type": "integer",
+                "description": "New coins."
+              },
+              "fees_zat": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "The block's fees."
+              },
+              "miner_fees_zat": {
+                "type": "integer",
+                "description": "The fees the miner received."
+              },
+              "removed_zat": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "The fees removed from supply (ZIP 235); null before NU7."
+              },
+              "recipients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "enum": [
+                        "miner",
+                        "stream",
+                        "lockbox",
+                        "founders"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "value_zat": {
+                      "type": "integer"
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Who received the subsidy; null below the first halving (#1,046,400), or when the node did not give it."
+          },
+          "txids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EsploraTransaction": {
+        "type": "object",
+        "properties": {
+          "txid": {
+            "type": "string"
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "confirmed": {
+                "type": "boolean"
+              },
+              "block_height": {
+                "type": "integer"
+              },
+              "block_hash": {
+                "type": "string"
+              },
+              "block_time": {
+                "type": "integer"
+              },
+              "final": {
+                "type": "boolean"
+              }
+            }
+          },
+          "vin": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "txid": {
+                  "type": "string"
+                },
+                "vout": {
+                  "type": "integer"
+                },
+                "is_coinbase": {
+                  "type": "boolean"
+                },
+                "prevout": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "scriptpubkey_address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "value": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "vout": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scriptpubkey_address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "fee": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "size": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Not a transparent address, a transaction id, a block hash or height, or a whole number. Never cached.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Unknown transaction, block or path. Never cached.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "More than 5 requests per second. Answered by the web server in front of the explorer; the body is not this API's JSON."
+      },
+      "Unavailable": {
+        "description": "The node is not answering. Never cached.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

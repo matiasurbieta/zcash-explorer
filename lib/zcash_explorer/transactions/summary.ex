@@ -34,8 +34,11 @@ defmodule ZcashExplorer.Transactions.Summary do
   end
 
   @doc "The same sentence as plain text, for og:description and the API."
-  def text(tx, reward \\ nil, opts \\ []) do
-    Enum.map_join(parts(tx, reward, opts), fn
+  def text(tx, reward \\ nil, opts \\ []), do: plain(parts(tx, reward, opts))
+
+  @doc "`parts/3`'s list as plain text."
+  def plain(parts) do
+    Enum.map_join(parts, fn
       {:zec, zat} -> Format.zec_plain(zat)
       text -> String.replace(text, "\u00A0", " ")
     end)

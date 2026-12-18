@@ -1,0 +1,142 @@
+<%!-- The Developers board: the API's reference. Fixed text; only the base
+     URL changes, with the host that was asked. priv/static/openapi.json and
+     llms.txt say the same in their own formats, and a test holds all three
+     to the router. --%>
+<% v1 = @base <> "/api/v1" %>
+<main class="wrap">
+  <div class="masthead api-top">
+    <div class="api-lead">
+      <p class="eyebrow">Developers</p>
+      <h1>API</h1>
+      <p class="standfirst">Read-only JSON over HTTPS. No key or account needed.</p>
+      <p class="api-btns"><a class="btn btn-primary" href="/openapi.json"><.download_icon />openapi.json</a><a class="btn btn-secondary" href="/llms.txt">llms.txt</a></p>
+    </div>
+    <dl class="api-base">
+      <dt>Base URL</dt>
+      <dd><span class="mono"><%= v1 %></span><button type="button" class="btn btn-ghost btn-icon" data-copy={v1} aria-label="Copy the base URL"><.copy_icons /></button></dd>
+    </dl>
+  </div>
+  <nav class="tabs api-tabs" aria-label="On this page">
+    <a href="#endpoints">Endpoints</a>
+    <a href="#example">Example</a>
+    <a href="#conventions">Conventions</a>
+    <a href="#compatibility">Compatibility</a>
+    <a href="#self-host">Self-host</a>
+  </nav>
+
+  <section class="sec api-sec" id="endpoints" aria-labelledby="ep-h">
+    <.section_head id="ep-h" eyebrow="Reference · v1" title="Endpoints" prov="GET · application/json · readable from any origin" />
+    <div class="api-cols">
+      <div class="api-main">
+        <table class="t dense api-t">
+          <caption class="sr">API v1 endpoints, all GET</caption>
+          <thead><tr><th scope="col">Endpoint</th><th scope="col">Returns</th><th scope="col">Kept for</th></tr></thead>
+          <tbody>
+            <%= for {path, query, returns, kept} <- api_endpoints() do %>
+            <tr>
+              <th scope="row"><span class="api-ep"><span class="stamp mono">GET</span><span class="mono api-path"><%= path %><%= if query do %><span class="z"><%= query %></span><% end %></span></span></th>
+              <td><%= returns %></td>
+              <td class="api-kept"><%= kept %></td>
+            </tr>
+            <% end %>
+          </tbody>
+        </table>
+
+        <h3 class="api-h" id="example">Example</h3>
+        <figure class="band code">
+          <figcaption><span class="eyebrow">GET</span><span class="mono api-cap">/api/v1/tx/<%= ZcashExplorer.Format.short_hash(api_example_txid()) %></span><button type="button" class="btn btn-ghost" data-copy={"curl #{v1}/tx/#{api_example_txid()}"} aria-label="Copy the curl command for this example"><span class="i-copy">Copy curl</span><span class="i-check">Copied</span></button></figcaption>
+          <pre tabindex="0"><code><%= json_marks(api_example()) %></code></pre>
+        </figure>
+      </div>
+
+      <aside class="api-side" aria-label="Conventions and errors">
+        <section aria-labelledby="conventions">
+          <h3 id="conventions">Conventions</h3>
+          <ul class="api-list">
+            <li><b>Amounts</b> are whole zatoshis, in fields that end in <code>_zat</code>. 1 <%= unit(@zcash_network) %> = 100,000,000 zats.</li>
+            <li><b>Status</b> is a word next to <code>height</code>: <code>pending</code> (in the mempool), <code>confirmed</code> (in a block the network can still replace), <code>final</code> (100 confirmations or more) or <code>replaced</code> (its block was replaced). No answer carries a confirmation count: answers are cached, and a count would be out of date.</li>
+            <li><b>Kind</b> is one of <code>coinbase</code>, <code>fully_shielded</code>, <code>pool_migration</code>, <code>shielding</code>, <code>deshielding</code>, <code>mixed</code>, <code>transparent</code>.</li>
+            <li><b>Times</b> are Unix seconds.</li>
+            <li><b>Lists</b> page by block height: send the <code>next_before</code> you got back as <code>?before=</code>; <code>null</code> means the list ends there. A page of an address ends with a whole block, so it can hold more rows than <code>limit</code>.</li>
+            <li><b>Addresses</b> are transparent ones only. A shielded or unified address has no public balance or history.</li>
+          </ul>
+        </section>
+        <section class="api-err" aria-labelledby="err-h">
+          <h3 id="err-h">Errors</h3>
+          <table class="t dense">
+            <caption class="sr">Error codes</caption>
+            <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><th scope="row" class="mono">400</th><td>Not a transparent address, a transaction id, a block hash or height, or a whole number</td></tr>
+              <tr><th scope="row" class="mono">404</th><td>Unknown transaction, block or path</td></tr>
+              <tr><th scope="row" class="mono">429</th><td>Too many requests</td></tr>
+              <tr><th scope="row" class="mono">503</th><td>The node is not answering</td></tr>
+            </tbody>
+          </table>
+          <p class="api-p">400, 404 and 503 answer <code>{"error", "message"}</code> and are never cached; <code>error</code> is a fixed word such as <code>shielded_address</code> or <code>not_found</code>.</p>
+          <p class="api-p">Please stay under 5 requests per second.</p>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <section class="sec api-sec" id="compatibility" aria-labelledby="compat-h">
+    <.section_head id="compat-h" eyebrow="Compatibility" title="Works with existing clients" prov="Esplora and Insight shapes · transparent addresses only" />
+    <div class="eq api-compat">
+      <article class="card" aria-labelledby="esp-h">
+        <h3 id="esp-h">Esplora</h3>
+        <ul class="api-routes" role="list">
+          <li><span class="stamp mono">GET</span><span class="mono api-path">/api/address/:addr/txs</span></li>
+          <li><span class="stamp mono">GET</span><span class="mono api-path">/api/address/:addr/txs/chain/:last_seen_txid</span></li>
+        </ul>
+        <p class="api-p">Blockstream’s address history: transactions newest first, 25 a page; pass the last txid seen to page back. Values are zats, and <code>status</code> gains a boolean <code>final</code>.</p>
+      </article>
+      <article class="card" aria-labelledby="ins-h">
+        <h3 id="ins-h">Insight</h3>
+        <ul class="api-routes" role="list">
+          <li><span class="stamp mono">GET</span><span class="mono api-path">/api/addr/:addr</span></li>
+        </ul>
+        <p class="api-p">BitPay’s address summary: balance, totals and the newest 1,000 txids under Insight’s field names. The <code>Sat</code> fields are zats; the others are <%= unit(@zcash_network) %>.</p>
+      </article>
+      <article class="card" aria-labelledby="raw-h">
+        <h3 id="raw-h">Raw transaction</h3>
+        <ul class="api-routes" role="list">
+          <li><span class="stamp mono">GET</span><span class="mono api-path">/transactions/:txid/raw</span></li>
+        </ul>
+        <p class="api-p">zebra’s <code>getrawtransaction</code>, verbose, as the node gives it. The one answer with <code>confirmations</code>: once final it is kept for a day, so the count is a lower bound.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec api-sec" id="self-host" aria-labelledby="self-h">
+    <.section_head id="self-h" eyebrow="Self-host" title="Run it against your own zebra" prov="config/releases.exs · names only, no secrets" />
+    <div class="api-cols">
+      <div class="api-main">
+        <p class="api-p">The explorer is one Phoenix app that reads one zebra node over JSON-RPC. Pointed at another node, every page and endpoint answers from that node’s copy of the chain.</p>
+        <ol class="steps">
+          <li>Run zebra with its RPC on: set <code>[rpc] listen_addr</code>, for example <code>127.0.0.1:8232</code>.</li>
+          <li>Fill in the settings. <code>SECRET_KEY_BASE</code> and the RPC password stay out of git.</li>
+          <li>Build the image and run it beside the node.</li>
+        </ol>
+        <p class="api-p"><a href="https://github.com/matiasurbieta/zcash-explorer">Source</a></p>
+      </div>
+      <figure class="band code api-env">
+        <figcaption><span class="eyebrow">explorer.env + docker</span></figcaption>
+        <pre tabindex="0"><code><span class="k">ZCASH_NETWORK</span>=mainnet
+<span class="k">ZCASHD_HOSTNAME</span>=127.0.0.1  <span class="c"># the zebra node</span>
+<span class="k">ZCASHD_PORT</span>=8232
+<span class="k">ZCASHD_USERNAME</span>=           <span class="c"># RPC auth, if the node asks</span>
+<span class="k">ZCASHD_PASSWORD</span>=
+<span class="k">EXPLORER_HOSTNAME</span>=         <span class="c"># the public host name</span>
+<span class="k">SECRET_KEY_BASE</span>=           <span class="c"># mix phx.gen.secret</span>
+<span class="c"># read at start; used only by the Viewing key page</span>
+<span class="k">VK_CPUS</span>=
+<span class="k">VK_MEM</span>=
+<span class="k">VK_RUNNER_IMAGE</span>=
+
+<span class="c">$</span> docker build -t zcash-explorer .
+<span class="c">$</span> docker run --env-file explorer.env --network host zcash-explorer</code></pre>
+      </figure>
+    </div>
+  </section>
+</main>

@@ -175,7 +175,7 @@ defmodule ZcashExplorerWeb.AddressController do
          rows: Enum.map(rows, &row/1),
          older: older,
          newer: before < tip1 && History.newer(address, before, @page, tip1 - 1),
-         utxos: if(whole? and length(ids) <= @count_cap, do: utxos(address, tip1 - 1)),
+         utxos: shown(unspent(address, tip1, walk)),
          tip: tip1 - 1
        }}
     end
@@ -188,22 +188,42 @@ defmodule ZcashExplorerWeb.AddressController do
     |> Map.merge(%{"time" => tx["blocktime"] || tx["time"], "kind" => Kind.of(tx)})
   end
 
+  # The page lists the newest; a list the node did not give reads "Not available".
+  defp shown({:ok, %{rows: rows} = utxos}), do: %{utxos | rows: Enum.take(rows, @utxos_shown)}
+  defp shown(_none), do: nil
+
+  @doc """
+  The address's unspent outputs at the tip below `tip1`, newest first, each
+  with `"spendable_at"`: `{:ok, %{count, total, rows}}`, or `{:ok, nil}` for
+  an address with more than #{@count_cap} transactions, whose list zebra
+  would send whole (getaddressutxos takes no limit). `walk` is a
+  `History.walk/3` from `tip1` already made. The page and the API share it.
+  """
+  def unspent(address, tip1, walk \\ nil) do
+    with {:ok, ids, whole?} <- walk || History.walk(address, tip1, @count_cap) do
+      if whole? and length(ids) <= @count_cap, do: utxos(address, tip1 - 1), else: {:ok, nil}
+    end
+  end
+
   # zebra lists them oldest first, with no limit and no word on coinbases.
   defp utxos(address, tip) do
     case Zcashex.Client.call("getaddressutxos", [%{"addresses" => [address]}], 30_000) do
       {:ok, all} when is_list(all) ->
-        %{
-          count: length(all),
-          total: all |> Enum.map(& &1["satoshis"]) |> Enum.sum(),
-          rows:
-            all
-            |> Enum.take(-@utxos_shown)
-            |> Enum.reverse()
-            |> Enum.map(&Map.put(&1, "spendable_at", spendable_at(&1, tip)))
-        }
+        {:ok,
+         %{
+           count: length(all),
+           total: all |> Enum.map(& &1["satoshis"]) |> Enum.sum(),
+           rows:
+             all
+             |> Enum.reverse()
+             |> Enum.map(&Map.put(&1, "spendable_at", spendable_at(&1, tip)))
+         }}
 
-      _error ->
-        nil
+      {:error, _reason} = error ->
+        error
+
+      _other ->
+        {:error, :unavailable}
     end
   end
 
@@ -248,12 +268,13 @@ defmodule ZcashExplorerWeb.AddressController do
   # Bech32 encoding", "Address is not Bech32m encoded", "TEX addresses are
   # not supported by the address index..."); anything else, a refused
   # connection included, says nothing about the address.
-  defp node_failed?({:error, reason}) when is_binary(reason),
+  @doc false
+  def node_failed?({:error, reason}) when is_binary(reason),
     do: not (reason =~ ~r/address|encod|parse error|typecode/i)
 
-  defp node_failed?({:error, _reason}), do: true
-  defp node_failed?(:unavailable), do: true
-  defp node_failed?(_not_an_address), do: false
+  def node_failed?({:error, _reason}), do: true
+  def node_failed?(:unavailable), do: true
+  def node_failed?(_not_an_address), do: false
 
   # The pool and network come from the prefix of an address with the shape
   # search takes for a shielded one (a checksum is not checked).

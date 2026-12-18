@@ -158,8 +158,8 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 .zx .navlink:hover{color:var(--ink);text-decoration:none}
 .zx .navlink[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
 /* over the orange stale band the underline sits 4 px up, clear of it: from
-   980 px, where the nav row is the header's bottom edge */
-@media (min-width:980px){.zx header:has(.strip.stale) .navlink[aria-current="page"]{box-shadow:inset 0 -4px 0 var(--bg),inset 0 -7px 0 var(--gold)}}
+   1000 px, where the nav row is the header's bottom edge */
+@media (min-width:1000px){.zx header:has(.strip.stale) .navlink[aria-current="page"]{box-shadow:inset 0 -4px 0 var(--bg),inset 0 -7px 0 var(--gold)}}
 /* inside: the row is the top edge of the page */
 .zx .navlink:focus-visible{outline-offset:-2px}
 .menu{position:relative;display:flex}
@@ -179,14 +179,18 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 @container (max-width:279px){.search>.keys{display:none}.zx .search>input{padding-right:12px}}
 .zx .hdr>.tag{flex:none}
 /* a Testnet tag takes about 110 px: a narrower search keeps the row on one line */
-@media (min-width:980px){.hdr:has(>.tag) .search{flex-basis:110px}}
-/* 600-979: the search and Preferences on a line of their own under the logo
+@media (min-width:1000px){.hdr:has(>.tag) .search{flex-basis:110px}}
+/* 600-999: the search and Preferences on a line of their own under the logo
    and nav, at the right (the 768 boards), never split between two lines:
-   at 360 px the search cannot stay beside the nav. From 980 the row fits on
-   one line (with "Pools" it needs 947 px, 971 with a Testnet tag); one more
-   nav link needs both measured again.
+   at 360 px the search cannot stay beside the nav. From 1000 the row fits on
+   one line (with "API" it needs 994 px, under 980 with a Testnet tag and its
+   narrower search); one more nav link needs both measured again. In between,
+   the nav links stand 8 px closer, so the logo and nav share a line from
+   about 640 px (730 with a Testnet tag), as before "API"; narrower, the nav
+   takes a line of its own.
    iOS zooms into a field under 16 px when it takes focus: phones, sideways too. */
-@media (max-width:979px){.search{flex-basis:360px;max-width:360px}.zx .search>input{font-size:16px}}
+@media (max-width:999px){.search{flex-basis:360px;max-width:360px}.zx .search>input{font-size:16px}}
+@media (min-width:600px) and (max-width:999px){.zx .nav>.navlink,.zx .nav>.menu>.navlink{padding-inline:8px}}
 /* 5.2 Phone header, below 600 px (MobileTx). */
 @media (max-width:599px){
 header.band{position:sticky;top:0;z-index:20}
@@ -1394,6 +1398,51 @@ html:not(.js) .vk-form,html.js .vk-nojs{display:none}
   .zx .mp-t td[data-l="Waiting"]{text-align:left}
   .mp-t td[data-l]::before{content:attr(data-l) " ";color:var(--muted)}
   .zx .mp-t tr:target{background:var(--hover)}
+}
+
+/* page: API (the Developers board): the lead beside the base URL, the
+   endpoints beside their conventions, code in band islands. Under 600 px
+   an endpoint's three cells stack. */
+.api-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:40px 108px}
+.api-lead{flex:7 1 480px;min-width:0}
+.api-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.api-base{display:grid;flex:4 1 300px;grid-template-columns:88px minmax(0,1fr);min-width:0;margin:0;border-block:1px solid var(--rule-2);font:400 14px/20px var(--sans)}
+.api-base>dt{padding:12px 16px 12px 0;color:var(--muted)}
+.api-base>dd{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0}
+.api-base .mono,.api-path{overflow-wrap:anywhere}
+.api-tabs{margin-top:48px}
+.api-cols{display:flex;flex-wrap:wrap;align-items:flex-start;gap:48px 133px;margin-top:32px}
+.api-main{flex:999 1 560px;min-width:0}
+.api-side{flex:1 1 302px;min-width:0}
+.api-ep,.api-routes>li{display:flex;align-items:flex-start;gap:10px}
+.api-path{padding-top:2px;font-size:13px;font-weight:500;line-height:20px;color:var(--ink)}
+.api-t td{color:var(--ink-2)}
+.api-t th[scope="row"]{width:38%}
+.api-kept{width:24%}
+.zx .api-h{margin:40px 0 12px}
+.api-cap{flex:1;min-width:0;overflow:hidden;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.api-list,.api-routes{display:grid;gap:12px;margin:12px 0 0;padding:0;list-style:none}
+.api-list,.api-p,.steps{font:400 14px/22px var(--sans);color:var(--ink-2)}
+.api-list b{font-weight:600;color:var(--ink)}
+.api-err{margin-top:32px}
+.api-err>.t{margin-top:12px}
+.api-p{max-width:68ch;margin-top:12px}
+.api-compat{margin-top:32px}
+.api-routes{gap:8px}
+.steps{display:grid;gap:12px;max-width:68ch;margin:20px 0 0;padding:0;list-style:none;counter-reset:step}
+.steps>li{position:relative;padding-left:28px;counter-increment:step}
+.steps>li::before{content:counter(step,decimal-leading-zero);position:absolute;left:0;font:500 13px/22px var(--mono);color:var(--muted)}
+.zx .api-env{flex:1 1 480px;min-width:0}
+.api-tabs+.sec{padding-top:48px}
+/* the example's sentence wraps instead of scrolling */
+.api-main pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:599px){
+.api-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.api-t :is(tr,th[scope="row"],td){display:block;width:auto}
+.api-t tr{padding:12px 0;border-bottom:1px solid var(--rule)}
+.api-t tbody tr:last-child{border-bottom:0}
+.zx .api-t :is(th[scope="row"],td){padding:0 0 4px;border:0}
+.api-kept{font-size:13px;color:var(--muted)}
 }
 
 /* 3. Motion, only where the reader allows it: the live dot pulses over 2 s
