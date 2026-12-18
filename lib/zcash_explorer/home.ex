@@ -12,7 +12,7 @@ defmodule ZcashExplorer.Home do
   use Cachex.Warmer
 
   alias ZcashExplorer.{Cache, Format, Upgrades}
-  alias ZcashExplorer.Blocks.Reward
+  alias ZcashExplorer.Blocks.{PostQuantum, Reward}
   alias ZcashExplorer.Transactions.Kind
 
   @shielded ~w(sprout sapling orchard ironwood)
@@ -82,6 +82,7 @@ defmodule ZcashExplorer.Home do
       mix: mix(blocks),
       interval: interval(blocks),
       privacy: privacy(metrics),
+      post_quantum: PostQuantum.figure(Cache.get("post_quantum")),
       since_nu63: since_nu63(Cache.get("nu63_pools"), metrics),
       new_coins: new_coins(Cache.get("subsidy")),
       next_halving: next_halving(Cache.get("next_halving"), metrics["blocks"]),
@@ -165,11 +166,13 @@ defmodule ZcashExplorer.Home do
 
   @doc """
   The supply by pool from getblockchaininfo, in zats: `%{supply, pools,
-  shielded, share}`. `pools` are `{id, zat}` in valuePools' order; shielded
-  is Sprout, Sapling, Orchard and Ironwood, and `share` its part of
-  chainSupply (28.85% on Dec 14). nil without the pools.
+  shielded, share, removed}`. `pools` are `{id, zat}` in valuePools' order;
+  shielded is Sprout, Sapling, Orchard and Ironwood, and `share` its part of
+  chainSupply (28.85% on Dec 14). `removed` is what the protocol holds outside
+  the supply (`nsmValueBalance`, ZIP 234), nil when zebra doesn't report it.
+  nil without the pools.
   """
-  def privacy(%{"valuePools" => [_ | _] = pools, "chainSupply" => supply}) do
+  def privacy(%{"valuePools" => [_ | _] = pools, "chainSupply" => supply} = metrics) do
     pools = for %{"id" => id} = pool <- pools, listed?(pool), do: {id, zat(pool)}
     shielded = Enum.sum(for {id, z} <- pools, id in @shielded, do: z)
 
@@ -178,7 +181,8 @@ defmodule ZcashExplorer.Home do
         supply: zat(supply),
         pools: pools,
         shielded: shielded,
-        share: Format.percent(shielded, zat(supply))
+        share: Format.percent(shielded, zat(supply)),
+        removed: if(nsm = metrics["nsmValueBalance"], do: zat(nsm))
       }
     end
   end

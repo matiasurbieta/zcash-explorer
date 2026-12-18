@@ -12,6 +12,7 @@
       <div class="stamps num"><%= case TransactionView.stamp(status) do %><% {:confirmed, _} = stamp -> %><.key_tip id="kt-st" key={status_key(stamp)}><.status_stamp status={stamp} /></.key_tip><% stamp -> %><.status_stamp status={stamp} /><% end %></div>
       <h1 id="blk-h1">Block #<%= Format.int(h) %></h1>
       <p class="small num blk-time"><time datetime={iso(@block["time"])}><%= Format.utc(@block["time"]) %></time></p>
+      <%= if u = @upgrade do %><p class="small blk-nu">The first block of <%= u.name %>. <a href="/upgrades">Network upgrades</a></p><% end %>
       <nav class="blk-adj" aria-label="Adjacent blocks">
         <%= if h > 0 do %><a class="btn btn-secondary num" rel="prev" href={"/blocks/#{h - 1}"}><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg><span class="sr">Previous block </span><span><.height h={h - 1} /></span><%= if @prev && @prev["tx_count"] do %><span class="aux">(<%= Format.int(@prev["tx_count"]) %> tx)</span><% end %></a><% end %>
         <%= if @block["nextblockhash"] do %><a class="btn btn-secondary num" rel="next" href={"/blocks/#{h + 1}"}><span class="sr">Next block </span><span><.height h={h + 1} /></span><%= if @next do %><span class="aux">(<%= Format.int(@next["tx_count"]) %> tx)</span><% end %><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% end %>

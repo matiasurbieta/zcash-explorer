@@ -254,14 +254,30 @@ defmodule ZcashExplorerWeb.HomeLive do
             <p class="num"><.zec zat={z} group={true} /><span class="unit"><%= @unit %></span></p>
             <p class="num"><%= Format.percent(z, @privacy.supply) %></p>
             <%= case pool_status(id, @nu8) do %><% {tag, class} -> %><p class="pool-st"><span class={["tag", class]}><%= tag %></span></p><% nil -> %><% end %>
+            <%= if id == "transparent" and @pq do %><p class="pool-pq num"><.key_tip id="kt-pq" key={pq_key(@pq)}><span>Post-quantum</span></.key_tip> <.zec zat={@pq.zat} group={true} /><span class="unit"><%= @unit %></span> <.derived /></p><% end %>
           </li>
           <% end %>
         </ul>
+        <%= if @privacy.removed do %>
+        <p class="num supply-out"><.key_tip id="kt-nsm" key={removed_key()}><span>Removed from supply</span></.key_tip> <.zec zat={@privacy.removed} group={true} /><span class="unit"><%= @unit %></span></p>
+        <% end %>
       </div>
       <% end %>
     </section>
     """
   end
+
+  # The Key's words for the two figures outside the pool cards.
+  defp pq_key(pq),
+    do:
+      {"Post-quantum coins:",
+       "transparent coins locked with Bonsai hash-based signatures (ZIPs 273, 274), part of the transparent pool and as public. " <>
+         "#{Format.int(pq.coins)} not spent yet, counted by this explorer from NU8 to block ##{Format.int(pq.height)}, the last final one."}
+
+  defp removed_key,
+    do:
+      {"Outside the supply:",
+       "value the protocol holds back (ZIP 234), not counted in the pools above. Since NU7 it receives 60% of each block's fees (ZIP 235)."}
 
   defp aside("orchard"), do: " spend-only"
   defp aside("sprout"), do: " frozen"

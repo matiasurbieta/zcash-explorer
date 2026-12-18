@@ -842,6 +842,7 @@ body:has(.tabbar){padding-bottom:64px}
 .blk-hash .hl{display:block}
 .blk-hash .hl>.chunk:last-child{margin-right:0}
 .blk-time{margin-top:12px}
+.blk-nu{margin-top:4px}
 .blk-adj{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .blk-adj .aux{font-weight:500;color:var(--muted)}
 /* phones: both neighbours on one line, so the first rows show sooner */
@@ -1082,6 +1083,9 @@ body:has(.tabbar){padding-bottom:64px}
 .pools :is(.pool,.tt)+.num{margin-top:4px}
 .zx :is(.pools,.split-key) .unit{font-size:12px}
 .pool-st{margin-top:8px}
+.pool-pq{margin-top:8px}
+.supply-out{margin-top:16px;font:400 14px/20px var(--sans)}
+.zx .supply-out .unit{font-size:12px}
 .mix{margin-top:32px}
 .pbar.mixbar{height:28px}
 .kinds-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px 24px;margin-top:20px;padding:0;list-style:none}

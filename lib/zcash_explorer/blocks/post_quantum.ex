@@ -1,0 +1,95 @@
+defmodule ZcashExplorer.Blocks.PostQuantum do
+  @moduledoc """
+  The post-quantum coins (ZIP 273) not spent yet. zebra keeps them inside the
+  transparent pool and reports no total of their own, so this counts them:
+  from NU8's activation block on, each `pqvout` adds a coin and each `pqvin`
+  removes the one it spends.
+
+  Only final blocks are read (100 confirmations: zebra can't reorg them), so
+  nothing counted is ever undone; the figure is "as of" the last final block.
+  The count lives under "post_quantum" as `%{"height" => last block read,
+  "final" => that tick's last final block, "coins" => %{"txid:n" => zat}}`.
+
+  ponytail: kept in memory, so a new container counts again from NU8 (about
+  3,456 blocks a day of chain, at most 500 per tick); move it to the Phase
+  15 store once that volume exists.
+  """
+  use Cachex.Warmer
+  require Logger
+
+  alias ZcashExplorer.{Cache, Upgrades}
+
+  @batch 500
+  @final 100
+
+  def interval, do: :timer.seconds(15)
+
+  def execute(_state) do
+    metrics = Cache.get("metrics") || %{}
+
+    with tip when is_integer(tip) <- metrics["blocks"],
+         %{height: nu8, status: :active} <- nu8(metrics) do
+      state = Cache.get("post_quantum") || %{"height" => nu8 - 1, "coins" => %{}}
+      {:ok, [{"post_quantum", advance(state, tip - @final + 1, &Zcashex.getblock(&1, 2))}]}
+    else
+      _ -> :ignore
+    end
+  end
+
+  defp nu8(%{"upgrades" => %{}} = metrics),
+    do: Enum.find(Upgrades.list(metrics), &(&1.name == "NU8"))
+
+  defp nu8(_metrics), do: nil
+
+  @doc """
+  Reads the blocks after `state`'s up to `final` (at most #{@batch}, 4 at a
+  time, `fetch.(height)` being getblock at verbosity 2) and folds their
+  transactions in, in height order. It stops at the first block it could not
+  read, so the next tick starts there.
+  """
+  def advance(%{"height" => from} = state, final, fetch) do
+    heights = Enum.to_list((from + 1)..min(final, from + @batch)//1)
+
+    heights
+    |> Task.async_stream(fetch, max_concurrency: 4, timeout: 30_000, on_timeout: :kill_task)
+    |> Enum.zip(heights)
+    |> Enum.reduce_while(state, fn
+      {{:ok, {:ok, %{"tx" => txs}}}, h}, acc ->
+        {:cont, %{acc | "height" => h, "coins" => fold(acc["coins"], txs)}}
+
+      {other, h}, acc ->
+        Logger.warning("post-quantum count stopped at ##{h}: #{inspect(other)}")
+        {:halt, acc}
+    end)
+    |> Map.put("final", final)
+  end
+
+  @doc """
+  One block's transactions applied to `coins`: each spends first, then adds
+  its outputs, so a coin created and spent in the same block comes and goes.
+  A `pqvin` spends only a post-quantum coin, and every one of those was
+  created since NU8, so each is in `coins`.
+  """
+  def fold(coins, txs) do
+    Enum.reduce(txs, coins, fn tx, coins ->
+      coins = Enum.reduce(tx["pqvin"] || [], coins, &Map.delete(&2, key(&1["txid"], &1["vout"])))
+
+      Enum.reduce(
+        tx["pqvout"] || [],
+        coins,
+        &Map.put(&2, key(tx["txid"], &1["n"]), &1["valueZat"])
+      )
+    end)
+  end
+
+  defp key(txid, n), do: "#{txid}:#{n}"
+
+  @doc """
+  What a page shows: `%{zat, coins, height}`, once the count has caught up
+  with the final blocks; nil while it is still counting, or without one.
+  """
+  def figure(%{"height" => h, "final" => final, "coins" => coins}) when h >= final,
+    do: %{zat: Enum.sum(Map.values(coins)), coins: map_size(coins), height: h}
+
+  def figure(_state), do: nil
+end
