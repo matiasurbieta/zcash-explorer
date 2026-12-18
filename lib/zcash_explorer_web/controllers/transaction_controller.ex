@@ -20,7 +20,6 @@ defmodule ZcashExplorerWeb.TransactionController do
       conn
       |> cache(tx, fee)
       |> render("tx.html",
-        v21: true,
         page_title: "Transaction #{tx["txid"]} · Zcash Explorer",
         description: Summary.text(tx, reward, unit: unit),
         tx: tx,
@@ -87,7 +86,6 @@ defmodule ZcashExplorerWeb.TransactionController do
     |> CacheControl.no_store()
     |> put_status(:not_found)
     |> render("not_found.html",
-      v21: true,
       page_title: "Transaction not found · Zcash Explorer",
       # Only an id with a txid's shape is printed back: never a pasted key.
       searched: if(SearchController.classify(txid) == :hash, do: String.downcase(txid))
@@ -99,7 +97,6 @@ defmodule ZcashExplorerWeb.TransactionController do
     |> CacheControl.no_store()
     |> put_status(:service_unavailable)
     |> render("unavailable.html",
-      v21: true,
       page_title: "Transaction not available · Zcash Explorer",
       searched: txid
     )

@@ -204,7 +204,9 @@ defmodule ZcashExplorerWeb.ApiController do
     end
   end
 
-  defp tip_before do
+  @doc false
+  # The height just above the tip: the cursor of a first page.
+  def tip_before do
     case tip_plus_one() do
       before when is_integer(before) -> {:ok, before}
       _ -> :unavailable

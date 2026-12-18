@@ -7,13 +7,12 @@ defmodule ZcashExplorerWeb.Plugs.SecurityHeaders do
   Endpoint's call/2 instead (`@before_compile` after `use Phoenix.Endpoint`).
   """
 
-  # Everything a page loads comes from this origin. data: images are for
-  # legacy.css's SVG icons and the address QR codes; drop data: once
-  # legacy.css is gone (Phase 12).
+  # Everything a page loads comes from this origin; QR codes and icons are
+  # inline SVG, so no data: images.
   @headers %{
     "content-security-policy" =>
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " <>
-        "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
+        "img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
         "base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
     "referrer-policy" => "same-origin"
   }

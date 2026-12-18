@@ -8,7 +8,7 @@ defmodule ZcashExplorerWeb.SearchController do
   # returns a whole raw block), getrawtransaction, validateaddress and
   # z_validateaddress, and wait up to 5 s for them.
   def search(conn, params) do
-    q = String.trim(params["q"] || params["qs"] || "")
+    q = lower_bech32(String.trim(params["q"] || params["qs"] || ""))
 
     case classify(q) do
       :height ->
@@ -35,6 +35,15 @@ defmodule ZcashExplorerWeb.SearchController do
           page_title: "Not recognized · Zcash Explorer"
         )
     end
+  end
+
+  # A QR code carries a bech32 address in capitals (its alphanumeric mode is
+  # smaller); bech32 is one case throughout, so capitals read as lower case.
+  # A base58 address or a key is never all capitals behind these prefixes.
+  defp lower_bech32(q) do
+    if q == String.upcase(q) and q =~ ~r/^(ZS|ZTESTSAPLING|U|UTEST|TEX|TEXTEST)1[0-9A-Z]+$/,
+      do: String.downcase(q),
+      else: q
   end
 
   @doc """

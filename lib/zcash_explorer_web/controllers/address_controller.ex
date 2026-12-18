@@ -1,14 +1,23 @@
 defmodule ZcashExplorerWeb.AddressController do
   use ZcashExplorerWeb, :controller
 
-  alias ZcashExplorer.Format
-  alias ZcashExplorerWeb.{AddressView, SearchController}
+  alias ZcashExplorer.Addresses.History
+  alias ZcashExplorer.{Format, Home}
+  alias ZcashExplorer.Transactions.Kind
+  alias ZcashExplorerWeb.{AddressView, ApiController, CacheControl, SearchController}
+  alias ZcashExplorerWeb.TransactionView
 
-  @tx_page_size 20
-  # `s` and `e` come from the query string and every transaction in the range is
-  # fetched, so an unbounded range let one request make thousands of RPC calls.
-  @max_range 1_000
-  @fetch_concurrency 8
+  @page 50
+  # Up to this many transactions an address is counted exactly and its
+  # unspent outputs are asked for. Measured on the node, Dec 18 2026: the
+  # Zcash Community Grants address has 72,610 of each; getaddressutxos took
+  # 3.3 s for 17 MB and getaddresstxids over the whole chain 1.2 s for 5 MB,
+  # and neither call takes a limit.
+  @count_cap 1_000
+  @utxos_shown 500
+  @csv_rows 1_000
+  # A coinbase output can be spent 100 blocks after its own.
+  @maturity 100
 
   # A key typed into the URL by hand never reaches the node: the same refusal
   # search gives, before any of the lookups below.
@@ -22,148 +31,265 @@ defmodule ZcashExplorerWeb.AddressController do
 
   defp refuse_keys(conn, _opts), do: conn
 
-  # Shielded and unified addresses have no transparent balance or tx index, so
-  # they must be routed away before any of the t-addr RPC calls below. These
-  # used to be an `if` inside the transparent clauses whose `render/3` result
-  # was discarded, so a z-addr fell through and crashed getaddressbalance/1.
-  def get_address(conn, %{"address" => "zc" <> _ = address}), do: render_z_address(conn, address)
-  def get_address(conn, %{"address" => "zs" <> _ = address}), do: render_z_address(conn, address)
-  def get_address(conn, %{"address" => "zt" <> _ = address}), do: render_z_address(conn, address)
-
-  def get_address(conn, %{"address" => "u" <> _ = address}),
-    do: get_ua(conn, %{"address" => address})
-
-  def get_address(conn, %{"address" => address, "s" => s, "e" => e}) do
-    with {:ok, s} <- parse_height(s),
-         {:ok, e} <- parse_height(e) do
-      render_address(conn, address, s, e)
-    else
-      :error -> invalid_address(conn)
+  # The shape decides the page before anything reaches the node: a shielded
+  # or unified address has no transparent balance or history to ask for, and
+  # a string that is no address is the 404.
+  def get_address(conn, %{"address" => address} = params) do
+    case SearchController.classify(address) do
+      :transparent -> transparent(conn, address, params)
+      :shielded -> render_z_address(conn, address)
+      :unified -> get_ua(conn, params)
+      _other -> invalid_address(conn)
     end
   end
 
-  def get_address(conn, %{"address" => address}) do
-    latest_block = latest_block()
-    render_address(conn, address, latest_block - @tx_page_size, latest_block)
+  @doc """
+  The page's transactions as CSV, from `?before=` down: at most
+  #{@csv_rows} rows. Kept for a day only when a cursor selected it and every
+  row is final, as the API's pages are.
+  """
+  def txs_csv(conn, %{"address" => address} = params) do
+    with :transparent <- SearchController.classify(address),
+         {:ok, tip1} <- ApiController.tip_before(),
+         before = cursor(params, tip1),
+         {:ok, body, final?} <-
+           ApiController.shared("address-csv:#{address}:#{before}", fn ->
+             csv(address, before, before < tip1)
+           end) do
+      conn
+      |> cache(final?)
+      |> put_resp_content_type("text/csv")
+      |> put_resp_header(
+        "content-disposition",
+        ~s(attachment; filename="zcash-address-#{address}.csv")
+      )
+      |> send_resp(200, body)
+    else
+      error ->
+        status = if node_failed?(error), do: 503, else: 404
+
+        conn
+        |> CacheControl.no_store()
+        |> send_resp(status, if(status == 404, do: "Not found", else: "Not available"))
+    end
   end
+
+  defp csv(address, before, cursor?) do
+    with {:ok, rows, _older} <- History.page(address, before, @csv_rows) do
+      rows = Enum.take(rows, @csv_rows)
+      # This route runs no pipeline, so no ConfigInjector assign.
+      network = Application.get_env(:zcash_explorer, Zcashex)[:zcash_network]
+      page = if cursor?, do: :cursor, else: :first_page
+
+      {:ok, IO.iodata_to_binary(AddressView.csv(rows, TransactionView.unit(network))),
+       ApiController.day_cacheable?(page, rows)}
+    end
+  end
+
+  defp cache(conn, true), do: put_resp_header(conn, "cache-control", "public, max-age=86400")
+  defp cache(conn, false), do: CacheControl.recent(conn)
 
   def get_ua(conn, %{"address" => "u" <> _ = ua}) do
     case Zcashex.z_listunifiedreceivers(ua) do
       {:ok, details} when is_map(details) ->
-        render(conn, "u_address.html",
-          v21: true,
+        conn
+        |> CacheControl.recent()
+        |> render("u_address.html",
           address: ua,
           receivers: AddressView.receivers(details),
           nu8: nu8(),
           page_title: "Unified address #{Format.short(ua)} · Zcash Explorer"
         )
 
-      _rejected ->
-        invalid_address(conn)
+      error ->
+        if node_failed?(error), do: unavailable(conn), else: invalid_address(conn)
     end
   end
 
   def get_ua(conn, _params), do: invalid_address(conn)
 
-  defp render_address(conn, address, s, e) do
-    latest_block = latest_block()
-    # if requesting for a block that's not yet mined, cap the request to the latest block
-    capped_e = min(e, latest_block)
-    s = max(s, capped_e - @max_range)
-
-    with {:ok, balance} <- Zcashex.getaddressbalance(address),
-         {:ok, txids} <- Zcashex.getaddresstxids(address, max(s, 0), capped_e) do
-      render(conn, "address.html",
-        address: address,
-        balance: balance,
-        txs: txids |> fetch_txs(address) |> Enum.reverse(),
-        qr: qr(address),
-        end_block: e,
-        start_block: s,
-        latest_block: latest_block,
-        capped_e: capped_e,
-        page_title: "Zcash Address #{address}"
+  # The balance, the count, one page of the history and the unspent
+  # outputs, computed once per address and cursor every 15 s for every
+  # caller. The balance and the outputs move with the tip, so the page is
+  # never kept longer, whatever its rows.
+  defp transparent(conn, address, params) do
+    with {:ok, tip1} <- ApiController.tip_before(),
+         before = cursor(params, tip1),
+         {:ok, page} <-
+           ApiController.shared("address:#{address}:#{before}", fn ->
+             load(address, before, tip1)
+           end) do
+      conn
+      |> CacheControl.recent()
+      |> render(
+        "address.html",
+        Map.merge(page, %{
+          address: address,
+          stream: stream(address),
+          first_page: before == tip1,
+          before: before,
+          cap: @count_cap,
+          per_page: @page,
+          csv_rows: @csv_rows,
+          page_title: "Transparent address #{Format.short(address)} · Zcash Explorer"
+        })
       )
     else
-      {:error, _reason} -> invalid_address(conn)
+      error -> if node_failed?(error), do: unavailable(conn), else: invalid_address(conn)
     end
   end
 
-  # The pool and network come from the prefix, so the address must have the
-  # shape search takes for a shielded one (a checksum is not checked).
-  defp render_z_address(conn, address) do
-    if SearchController.classify(address) == :shielded do
-      render(conn, "z_address.html",
-        v21: true,
-        address: address,
-        pool:
-          if(String.starts_with?(address, ["zs1", "ztestsapling1"]),
-            do: "sapling",
-            else: "sprout"
-          ),
-        network: if(String.starts_with?(address, ["zs1", "zc"]), do: "Mainnet", else: "Testnet"),
-        nu8: nu8(),
-        page_title: "Shielded address #{Format.short(address)} · Zcash Explorer"
-      )
-    else
-      invalid_address(conn)
+  # `?before=` is a height, exclusive; the old `?s=&e=` links ended at `e`.
+  defp cursor(params, tip1) do
+    case positive(params["before"]) || ((e = positive(params["e"])) && e + 1) do
+      before when is_integer(before) and before < tip1 -> before
+      _first_page -> tip1
     end
+  end
+
+  defp positive(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {n, ""} when n > 0 -> n
+      _ -> nil
+    end
+  end
+
+  defp positive(_missing), do: nil
+
+  defp load(address, before, tip1) do
+    balance = Task.async(fn -> Zcashex.getaddressbalance(address) end)
+    # One walk from the tip counts the transactions; the first page lists
+    # from the same walk.
+    walk = History.walk(address, tip1, @count_cap)
+    opts = if before == tip1, do: [walk: walk], else: []
+
+    with {:ok, %{"balance" => balance, "received" => received}} <- Task.await(balance, 35_000),
+         {:ok, ids, whole?} <- walk,
+         {:ok, rows, older} <- History.page(address, before, @page, opts) do
+      {:ok,
+       %{
+         balance: balance,
+         received: received,
+         # nil: more than the cap, not counted.
+         count: if(whole?, do: length(ids)),
+         rows: Enum.map(rows, &row/1),
+         older: older,
+         newer: before < tip1 && History.newer(address, before, @page, tip1 - 1),
+         utxos: if(whole? and length(ids) <= @count_cap, do: utxos(address, tip1 - 1)),
+         tip: tip1 - 1
+       }}
+    end
+  end
+
+  # What the table prints: the kept page holds no raw transaction.
+  defp row(tx) do
+    tx
+    |> Map.take(~w(txid height confirmations delta_zat))
+    |> Map.merge(%{"time" => tx["blocktime"] || tx["time"], "kind" => Kind.of(tx)})
+  end
+
+  # zebra lists them oldest first, with no limit and no word on coinbases.
+  defp utxos(address, tip) do
+    case Zcashex.Client.call("getaddressutxos", [%{"addresses" => [address]}], 30_000) do
+      {:ok, all} when is_list(all) ->
+        %{
+          count: length(all),
+          total: all |> Enum.map(& &1["satoshis"]) |> Enum.sum(),
+          rows:
+            all
+            |> Enum.take(-@utxos_shown)
+            |> Enum.reverse()
+            |> Enum.map(&Map.put(&1, "spendable_at", spendable_at(&1, tip)))
+        }
+
+      _error ->
+        nil
+    end
+  end
+
+  # The height from which a coinbase output can be spent, when the next block
+  # cannot spend it yet; nil for any other output. Only an output inside the
+  # last 100 blocks can be an immature coinbase.
+  defp spendable_at(%{"height" => h, "txid" => txid}, tip) when h + @maturity > tip + 1,
+    do: if(coinbase?(txid, h), do: h + @maturity)
+
+  defp spendable_at(_utxo, _tip), do: nil
+
+  # A block's first transaction is its coinbase. Whether a txid is one never
+  # changes, so the answer is kept by txid, not by height, which a reorg can
+  # hand to another block.
+  # ponytail: one getblock per recent output, one after the other; batch them
+  # by height if an address ever holds dozens of outputs under 100 blocks old.
+  defp coinbase?(txid, height) do
+    lookup = fn ->
+      case Zcashex.getblock(height, 1) do
+        {:ok, %{"tx" => [first | _]}} -> {:commit, first == txid}
+        _error -> {:ignore, false}
+      end
+    end
+
+    match?({_, true}, Cachex.fetch(:app_cache, "coinbase:" <> txid, lookup))
+  end
+
+  # The funding stream that pays this address at the tip, from the
+  # getblocksubsidy answer Home's warmer keeps: `%{name, zat, zip}` and the
+  # height asked, or nil.
+  defp stream(address) do
+    with %{height: height, rows: rows} <- Home.new_coins(ZcashExplorer.Cache.get("subsidy")),
+         %{} = row <- Enum.find(rows, &(&1[:address] == address)) do
+      Map.put(row, :height, height)
+    else
+      _none -> nil
+    end
+  end
+
+  # A node that is down, restarting or timing out is not an address that
+  # does not exist. zebra rejects an address in words ("parse error: invalid
+  # Bech32 encoding", "Address is not Bech32m encoded", "TEX addresses are
+  # not supported by the address index..."); anything else, a refused
+  # connection included, says nothing about the address.
+  defp node_failed?({:error, reason}) when is_binary(reason),
+    do: not (reason =~ ~r/address|encod|parse error|typecode/i)
+
+  defp node_failed?({:error, _reason}), do: true
+  defp node_failed?(:unavailable), do: true
+  defp node_failed?(_not_an_address), do: false
+
+  # The pool and network come from the prefix of an address with the shape
+  # search takes for a shielded one (a checksum is not checked).
+  defp render_z_address(conn, address) do
+    conn
+    |> CacheControl.recent()
+    |> render("z_address.html",
+      address: address,
+      pool:
+        if(String.starts_with?(address, ["zs1", "ztestsapling1"]),
+          do: "sapling",
+          else: "sprout"
+        ),
+      network: if(String.starts_with?(address, ["zs1", "zc"]), do: "Mainnet", else: "Testnet"),
+      nu8: nu8(),
+      page_title: "Shielded address #{Format.short(address)} · Zcash Explorer"
+    )
   end
 
   # Sapling's tag follows NU8 (Components.pool_status/2).
   defp nu8, do: ZcashExplorer.Upgrades.nu8(ZcashExplorer.Cache.get("metrics"))
 
-  # The template reads delta["satoshis"] and feeds it to zatoshi_to_zec/1, so
-  # the sum has to come from "valueZat", not the ZEC-denominated "value".
-  defp fetch_txs(txids, address) do
-    txids
-    |> Task.async_stream(&Zcashex.getrawtransaction(&1, 1),
-      max_concurrency: @fetch_concurrency,
-      timeout: 12_000,
-      on_timeout: :kill_task
-    )
-    |> Enum.flat_map(fn
-      {:ok, {:ok, tx}} -> [Map.put(tx, "satoshis", received_zat(tx, address))]
-      _ -> []
-    end)
-  end
-
-  defp received_zat(tx, address) do
-    tx
-    |> Map.get("vout", [])
-    |> Enum.map(fn
-      %{"scriptPubKey" => %{"addresses" => [^address]}} = vout -> Map.get(vout, "valueZat", 0)
-      _ -> 0
-    end)
-    |> Enum.sum()
-  end
-
-  defp latest_block do
-    case ZcashExplorer.Cache.fetch("metrics") do
-      {:ok, %{"blocks" => blocks}} -> blocks
-      _ -> 0
-    end
-  end
-
-  defp parse_height(value) do
-    case Integer.parse(value) do
-      {height, ""} when height >= 0 -> {:ok, height}
-      _ -> :error
-    end
-  end
-
-  defp qr(address) do
-    address
-    |> EQRCode.encode()
-    |> EQRCode.png(width: 150, color: <<0, 0, 0>>, background_color: :transparent)
-    |> Base.encode64()
-  end
-
   # An address the node does not know gets the site's 404 page.
   defp invalid_address(conn) do
     conn
+    |> CacheControl.no_store()
     |> put_status(:not_found)
     |> put_view(ZcashExplorerWeb.ErrorView)
     |> render("404.html")
+  end
+
+  defp unavailable(conn) do
+    conn
+    |> CacheControl.no_store()
+    |> put_status(:service_unavailable)
+    |> put_view(ZcashExplorerWeb.ErrorView)
+    |> render("503.html")
   end
 end

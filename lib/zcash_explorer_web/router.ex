@@ -39,6 +39,8 @@ defmodule ZcashExplorerWeb.Router do
     get "/pools", PageController, :pools
     get "/nodes", PageController, :nodes
     get "/payment-disclosure", PageController, :disclosure
+    get "/address/:address", AddressController, :get_address
+    get "/ua/:address", AddressController, :get_ua
   end
 
   # Sessionless too, but outside :public_cacheable: a calendar app may ask
@@ -49,6 +51,7 @@ defmodule ZcashExplorerWeb.Router do
     get "/upgrades.csv", PageController, :upgrades_csv
     get "/blocks/:hash/transactions.csv", BlockController, :transactions_csv
     get "/blocks/:hash/map.svg", BlockController, :map_svg
+    get "/address/:address/txs.csv", AddressController, :txs_csv
   end
 
   scope "/", ZcashExplorerWeb do
@@ -59,11 +62,9 @@ defmodule ZcashExplorerWeb.Router do
     live "/mempool", MempoolLive
     get "/broadcast", PageController, :broadcast
     post "/broadcast", PageController, :do_broadcast
-    get "/address/:address", AddressController, :get_address
     get "/search", SearchController, :search
     get "/vk", PageController, :vk
     post "/vk", PageController, :do_import_vk
-    get "/ua/:address", AddressController, :get_ua
   end
 
   # The old header-less LiveView routes, and pages that moved. Nobody could

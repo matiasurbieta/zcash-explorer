@@ -9,7 +9,7 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
   alias ZcashExplorerWeb.StubNode
 
   @csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " <>
-         "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
+         "img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
          "base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
   @vk "zxviews1q" <> String.duplicate("qpzry9x8", 30)
 
@@ -186,9 +186,16 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
     end
   end
 
-  test "an address the node does not know is the designed 404", %{conn: conn} do
-    StubNode.serve([])
-    html = html_response(get(conn, "/address/t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9"), 404)
+  test "an address the node rejects is the designed 404", %{conn: conn} do
+    Cachex.put(:app_cache, "metrics", %{"blocks" => 3_674_520})
+    on_exit(fn -> Cachex.del(:app_cache, "metrics") end)
+    bad = "t1SWupgUkHFbnM26qD55eix1XH7F11tyvG8"
+
+    StubNode.serve([], [], nil, "No such transaction", nil, %{
+      bad => "parse error: invalid Bech32 encoding"
+    })
+
+    html = html_response(get(conn, "/address/" <> bad), 404)
 
     assert_shell(html)
     assert title(html) == "Not found · Zcash Explorer"

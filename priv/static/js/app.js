@@ -3,7 +3,6 @@
 // LiveView connects only there.
 (function () {
   var root = document.documentElement;
-  var darkOS = window.matchMedia("(prefers-color-scheme: dark)");
 
   // Safari 13 and older have only the old addListener.
   function onChange(query, f) {
@@ -34,10 +33,10 @@
     var t = get("color-theme");
     return t === "light" || t === "dark" ? t : "system";
   }
-  // legacy.css (Tailwind's class dark mode) needs .dark for System on a dark OS.
+  // System sets no class: app.css follows the OS setting itself.
   function applyTheme(t) {
     root.classList.toggle("light", t === "light");
-    root.classList.toggle("dark", t === "dark" || (t === "system" && darkOS.matches));
+    root.classList.toggle("dark", t === "dark");
   }
   // UTC is what the server printed; Local and Unix rewrite it. Ages tick below.
   // A time[data-date] stays a date under Local, a time[data-clock] a clock.
@@ -88,9 +87,6 @@
   showTime(prefs.time);
   if (prefs.time !== "utc") applyTime(prefs.time);
   if (prefs.advanced) applyAdvanced(true);
-  onChange(darkOS, function () {
-    applyTheme(theme());
-  });
 
   document.addEventListener("change", function (e) {
     var t = e.target;

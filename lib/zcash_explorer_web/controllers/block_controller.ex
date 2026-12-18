@@ -101,7 +101,6 @@ defmodule ZcashExplorerWeb.BlockController do
     conn
     |> cache(block["confirmations"], whole)
     |> render("block.html",
-      v21: true,
       page_title: "Block #{h} · Zcash Explorer",
       description: BlockView.lead_text(block, txs, prev),
       block: block,
@@ -244,7 +243,6 @@ defmodule ZcashExplorerWeb.BlockController do
             else: CacheControl.recent(conn)
 
         render(conn, "blocks.html",
-          v21: true,
           page_title: "Blocks · Zcash Explorer",
           blocks: blocks,
           first_page: not older?,

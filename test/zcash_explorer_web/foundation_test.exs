@@ -46,7 +46,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
       for conn <- [get(conn, "/"), get(conn, @tx_page), get(conn, "/privacy.html")] do
         assert get_resp_header(conn, "content-security-policy") == [
                  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " <>
-                   "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
+                   "img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; " <>
                    "base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
                ]
 
@@ -71,28 +71,27 @@ defmodule ZcashExplorerWeb.FoundationTest do
     end
   end
 
-  describe "legacy.css" do
-    # Only the transparent address page is left on it (Phase 12).
-    test "is linked before app.css on a page that has not moved to v2.1" do
+  describe "one look" do
+    test "every page gets app.css alone and the .zx body, with nothing to assign" do
       html =
         Phoenix.View.render_to_string(LayoutView, "root.html",
           conn: ZcashExplorerWeb.Endpoint,
           inner_content: ""
         )
 
-      assert html =~ ~r{href="/css/legacy.css".*href="/css/app.css"}s
+      assert Regex.scan(~r/<link rel="stylesheet"/, html) |> length() == 1
+      assert html =~ ~s(href="/css/app.css")
+      assert html =~ ~s(<body class="zx">)
     end
 
-    test "is left out once the page assigns v21" do
-      html =
-        Phoenix.View.render_to_string(LayoutView, "root.html",
-          conn: ZcashExplorerWeb.Endpoint,
-          v21: true,
-          inner_content: ""
-        )
+    # Phase 12's two greps: `grep -rn legacy lib/` and `grep -rn '~L' lib/`.
+    test "nothing in lib/ names the old stylesheet or uses the ~L sigil" do
+      for path <- Path.wildcard("lib/**/*.{ex,eex,heex}"), text = File.read!(path) do
+        refute text =~ "legacy", path
+        refute text =~ "~L", path
+      end
 
-      refute html =~ "legacy.css"
-      assert html =~ ~s(href="/css/app.css")
+      refute File.exists?("priv/static/css/legacy.css")
     end
   end
 

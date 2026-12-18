@@ -1,0 +1,107 @@
+<%!-- The Address board. The address and its figures first, the QR in the
+     rail; then what it received and sent, and the outputs still unspent.
+     The board's wording follows Appendix B: the H1 names the kind (no
+     eyebrow says it again), "Sent", "Download CSV", and a status word per
+     row. A funding stream's name comes from getblocksubsidy at the tip, so
+     it shows only while the protocol pays the address. The board's last
+     panel ("Looking up zs1… or u1…?") described other pages, which say it
+     themselves. --%>
+<% unit = unit(@zcash_network) %>
+<% {rows, fin} = BlockView.list_rows(@rows) %>
+<% csv = "/address/#{@address}/txs.csv" <> if(@first_page, do: "", else: "?before=#{@before}") %>
+<main class="wrap ad">
+  <div class="ad-main">
+    <h1>Transparent address</h1>
+    <.addr_id text={@address} />
+    <%= if @stream do %>
+    <p class="ad-stream"><span class="tag">Protocol-defined recipient</span><span><b><%= @stream.name %></b><%= if @stream.zip do %> · <a href={"https://zips.z.cash/zip-#{@stream.zip}"}>ZIP&nbsp;<%= @stream.zip %></a><% end %></span></p>
+    <% end %>
+    <div class="ad-figs">
+      <.figure label="Balance" variant={:kpi}><.zec zat={@balance} group={true} /><wbr/><span class="fig-u"><%= unit %></span></.figure>
+      <.figure label="Received"><.zec zat={@received} group={true} /><wbr/><span class="fig-u"><%= unit %></span></.figure>
+      <div class="fig">
+        <p class="eyebrow fig-tag">Sent<.key_tip id="kt-sent" key={derived_key()}><.derived /></.key_tip></p>
+        <p class="fig-v"><.zec zat={@received - @balance} group={true} /><wbr/><span class="fig-u"><%= unit %></span></p>
+        <p class="fig-c">Received − balance</p>
+      </div>
+      <.figure label="Transactions"><%= if @count do %><%= Format.int(@count) %><% else %>Over <%= Format.int(@cap) %><% end %></.figure>
+    </div>
+    <p class="prov">getaddressbalance · getaddresstxids</p>
+    <p class="ad-note">Anyone can see this address’s balance and every payment, and reusing it links those payments. Receive privately with a shielded or unified address.</p>
+  </div>
+  <aside class="ad-side" aria-label="QR code">
+    <.addr_qr text={@address} label="QR code for this transparent address" />
+    <%= if @stream do %>
+    <dl class="ad-dl">
+      <div><dt>Paid each block</dt><dd class="num"><.zec zat={@stream.zat} /><span class="unit"><%= unit %></span></dd></div>
+      <div><dt>Source</dt><dd class="num">getblocksubsidy at <.height h={@stream.height} /></dd></div>
+    </dl>
+    <% end %>
+  </aside>
+
+  <section class="ad-sec" aria-labelledby="tx-h">
+    <.section_head eyebrow="Transactions" id="tx-h" title="What this address received and sent" prov="getaddresstxids · getrawtransaction" />
+    <%= if rows == [] do %>
+    <p class="ad-none">No transactions.</p>
+    <% else %>
+    <div class="scroll-x ad-t ad-tx">
+      <table class="t dense">
+        <caption class="sr">Transactions of this address, newest first</caption>
+        <thead><tr><th scope="col">Txid</th><th scope="col" class="r">Block</th><th scope="col">Time (UTC)</th><th scope="col">Kind</th><th scope="col" class="r">Amount</th><th scope="col">Status</th></tr></thead>
+        <tbody id="ad-txs">
+          <%= for {{tx, stamp}, i} <- Enum.with_index(rows) do %>
+          <tr class={i == fin && "fin"}>
+            <th scope="row"><a class="mono" href={"/transactions/#{tx["txid"]}"}><%= Format.short_hash(tx["txid"]) %></a></th>
+            <td class="r"><a href={"/blocks/#{tx["height"]}"}>#<%= Format.int(tx["height"]) %></a></td>
+            <td><time datetime={iso(tx["time"])}><%= Format.datetime(tx["time"]) %></time></td>
+            <td><.key_tip id={"kt-k#{i}"} key={kind_key(tx["kind"])}><.kind_stamp kind={tx["kind"]} /></.key_tip></td>
+            <td class="r num"><.net zat={tx["delta_zat"]} unit={unit} /></td>
+            <td><.key_tip id={"kt-s#{i}"} key={status_key(stamp)}><.status_stamp status={stamp} /></.key_tip></td>
+          </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% end %>
+    <div class="bl-foot">
+      <p class="prov num"><%= @per_page %> per page · newest first · the CSV holds up to <%= Format.int(@csv_rows) %> rows from this page down</p>
+      <nav class="bl-nav" aria-label="Transaction pages">
+        <%= if @first_page do %><a class="btn btn-secondary" role="link" aria-disabled="true"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Newer</a><% else %><a class="btn btn-secondary" href={"/address/#{@address}" <> if(@newer, do: "?before=#{@newer}", else: "")}><svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg>Newer</a><% end %>
+        <%= if @older do %><a class="btn btn-secondary" href={"/address/#{@address}?before=#{@older}"}>Older<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% else %><a class="btn btn-secondary" role="link" aria-disabled="true">Older<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></a><% end %>
+        <a class="btn btn-primary" href={csv} download><.download_icon />Download CSV</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="ad-sec" aria-labelledby="utxo-h">
+    <.section_head eyebrow="Unspent outputs" id="utxo-h" title="The coins that make up the balance" prov="getaddressutxos" />
+    <%= case @utxos do %>
+    <% nil -> %>
+    <p class="ad-none"><span class="na">Not available</span><%= unless @count do %> for an address with more than <%= Format.int(@cap) %> transactions<% end %>.</p>
+    <% %{rows: []} -> %>
+    <p class="ad-none">No unspent outputs.</p>
+    <% u -> %>
+    <div class="scroll-x ad-t">
+      <table class="t dense">
+        <caption class="sr">Unspent outputs of this address, newest first</caption>
+        <thead><tr><th scope="col">Output</th><th scope="col" class="r">Value</th><th scope="col" class="r">Block</th><th scope="col">State</th></tr></thead>
+        <tbody>
+          <%= for o <- u.rows do %>
+          <tr>
+            <th scope="row"><a class="mono" href={"/transactions/#{o["txid"]}"}><%= Format.short_hash(o["txid"]) %></a><span class="mono z">:<%= o["outputIndex"] %></span></th>
+            <td class="r num"><.zec zat={o["satoshis"]} /><span class="unit"><%= unit %></span></td>
+            <td class="r"><a href={"/blocks/#{o["height"]}"}>#<%= Format.int(o["height"]) %></a></td>
+            <td><%= if h = o["spendable_at"] do %><span class="stamp stamp-pending"><span class="ring" aria-hidden="true"></span>Spendable at #<%= Format.int(h) %></span><% else %>Spendable<% end %></td>
+          </tr>
+          <% end %>
+        </tbody>
+        <%= if u.count == length(u.rows) do %>
+        <tfoot><tr><th scope="row">Total</th><td class="r num"><.zec zat={u.total} /><span class="unit"><%= unit %></span></td><td></td><td></td></tr></tfoot>
+        <% end %>
+      </table>
+    </div>
+    <%= if u.count > length(u.rows) do %><p class="prov num">The newest <%= Format.int(length(u.rows)) %> of <%= Format.int(u.count) %>.</p><% end %>
+    <%= if Enum.any?(u.rows, & &1["spendable_at"]) do %><p class="small ad-note">A coinbase output can be spent 100 blocks after the block that paid it.</p><% end %>
+    <% end %>
+  </section>
+</main>

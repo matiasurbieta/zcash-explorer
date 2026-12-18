@@ -24,7 +24,6 @@ defmodule ZcashExplorerWeb.MempoolLive do
     {:ok,
      socket
      |> assign(
-       v21: true,
        live: true,
        page_title: "Mempool · Zcash Explorer",
        unit: if(mainnet?(), do: "ZEC", else: "TAZ"),

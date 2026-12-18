@@ -1,6 +1,12 @@
 defmodule ZcashExplorerWeb.AddressView do
   use ZcashExplorerWeb, :view
 
+  import ZcashExplorerWeb.TransactionView, only: [unit: 1]
+
+  alias ZcashExplorer.Format
+  alias ZcashExplorer.Transactions.Kind
+  alias ZcashExplorerWeb.{BlockView, CacheControl}
+
   # z_listunifiedreceivers' keys in the order Pages2 lists them; p2pkh and
   # p2sh are the transparent receiver.
   @receivers [
@@ -55,7 +61,7 @@ defmodule ZcashExplorerWeb.AddressView do
   def addr_id(assigns) do
     ~H"""
     <div class="ad-id">
-      <p class="mono hash"><span class="sr">Address </span><%= for line <- Enum.chunk_every(ZcashExplorer.Format.chunks(@text), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
+      <p class="mono hash"><span class="sr">Address </span><%= for line <- Enum.chunk_every(Format.chunks(@text), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>
       <button type="button" class="btn btn-ghost btn-icon" data-copy={@text} aria-label="Copy address"><.copy_icons /></button>
     </div>
     """
@@ -92,44 +98,40 @@ defmodule ZcashExplorerWeb.AddressView do
     """
   end
 
-  def zatoshi_to_zec(zatoshi) do
-    if is_nil(zatoshi) do
-      0.0
-    else
-      zatoshi_per_zec = :math.pow(10, -8)
+  @doc """
+  A transaction's net amount for the address, signed: what it received minus
+  what it spent. nil (an input the node could not resolve) is "Not available".
+  """
+  def net(%{zat: nil} = assigns), do: ~H|<span class="na">Not available</span>|
 
-      zatoshi_per_zec * zatoshi
-    end
+  def net(assigns) do
+    ~H"""
+    <%= if @zat > 0 do %>+<% end %><.zec zat={@zat} /><span class="unit"><%= @unit %></span>
+    """
   end
 
-  def spend_zatoshi(received, balance) do
-    (received - balance) |> zatoshi_to_zec()
+  @doc """
+  The history's rows as CSV, newest first: the net amount in the network's
+  coin (empty when not available) and the status, Final past the reorg
+  window.
+  """
+  def csv(rows, unit) do
+    lines =
+      for tx <- rows do
+        fields = [
+          tx["txid"],
+          tx["height"],
+          iso(tx["blocktime"] || tx["time"]),
+          Kind.label(Kind.of(tx)),
+          if(is_integer(tx["delta_zat"]), do: Format.zec_plain(tx["delta_zat"]), else: ""),
+          if(CacheControl.final?(tx["confirmations"]), do: "Final", else: "Confirmed")
+        ]
+
+        [Enum.join(fields, ","), "\r\n"]
+      end
+
+    ["Txid,Block,Time (UTC),Kind,Amount (#{unit}),Status\r\n" | lines]
   end
 
-  def disable_next(end_block, latest_block) do
-    end_block >= latest_block
-  end
-
-  def disable_previous(start_block) do
-    start_block == 1
-  end
-
-  def previous_pagination(start_block, end_block) do
-    s = start_block
-    e = end_block
-    diff = e - s
-    e = s - 1
-    s = e - diff
-    s = if s <= 0, do: 1, else: s
-    {s, e}
-  end
-
-  def next_pagination(start_block, end_block) do
-    s = start_block
-    e = end_block
-    diff = e - s
-    s = e + 1
-    e = s + diff
-    {s, e}
-  end
+  defp iso(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_iso8601()
 end

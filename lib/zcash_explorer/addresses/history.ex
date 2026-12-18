@@ -4,7 +4,7 @@ defmodule ZcashExplorer.Addresses.History do
   work bounded per request.
 
   `getaddresstxids` is asked for windows walking back from `before`: 1,000
-  blocks, then 2,000, 4,000 and so on, so the 12th call reaches genesis and an
+  blocks, then 2,000, 4,000 and so on, so the 13th call reaches genesis (12 covered 4,095,000 blocks; the tip passes that in 2027) and an
   address idle for months still finds its history (ten fixed 1,000-block
   windows covered only ~69 hours at 25 s blocks). The walk stops as soon as a
   page is full. Only the transactions shown are fetched, 8 at a time.
@@ -19,7 +19,7 @@ defmodule ZcashExplorer.Addresses.History do
   alias ZcashExplorer.Transactions.{Fee, Prevouts}
 
   @first_window 1_000
-  @max_calls 12
+  @max_calls 13
   @concurrency 8
 
   @doc """
@@ -31,12 +31,13 @@ defmodule ZcashExplorer.Addresses.History do
   resolved) and `fee_zat` (`Fee.zat/1`).
 
   Tests replace the node with `txids: fn addr, start, stop`, `tx: fn txid` and
-  `outputs: fn txid` in `opts`.
+  `outputs: fn txid` in `opts`. `walk:` hands over a `walk/4` already made
+  from the same `before`, so the address page counts and lists with one walk.
   """
   def page(addr, before, limit, opts \\ []) do
     txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
 
-    with {:ok, ids, exhausted?} <- collect(addr, before - 1, txids) |> take_until(limit),
+    with {:ok, ids, exhausted?} <- opts[:walk] || walk(addr, before, limit, opts),
          rows when rows != [] or ids == [] <- fetch(Enum.take(ids, limit), addr, opts) do
       if rows == [] or (exhausted? and length(ids) <= limit) do
         {:ok, rows, nil}
@@ -55,12 +56,54 @@ defmodule ZcashExplorer.Addresses.History do
     end
   end
 
+  @doc """
+  The txids below `before`, newest first, without fetching any transaction:
+  `{:ok, ids, whole?}`. The walk stops at the first window that brings it
+  past `limit` ids; `whole?` says it reached genesis, so `ids` is the whole
+  history below `before` and its length the address's transaction count.
+  """
+  def walk(addr, before, limit, opts \\ []) do
+    txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
+    collect(addr, before - 1, txids) |> take_until(limit)
+  end
+
   @doc "The newest txids below `before`, up to `limit`, without fetching any transaction."
   def txids(addr, before, limit, opts \\ []) do
-    txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
+    with {:ok, ids, _whole?} <- walk(addr, before, limit, opts), do: {:ok, Enum.take(ids, limit)}
+  end
 
-    with {:ok, ids, _exhausted?} <- collect(addr, before - 1, txids) |> take_until(limit) do
-      {:ok, Enum.take(ids, limit)}
+  @doc """
+  Where the page above the one that starts below `before` starts: its own
+  `before`, or nil when that page is the first page (at most `limit`
+  transactions from `before` up to `tip`, or the node did not answer). The
+  windows double upwards as `page/4`'s do downwards; one transaction is
+  fetched, for its height. Pages end on block boundaries, so the page found
+  never leaves a gap above `before`; it may overlap it by one block.
+  """
+  def newer(addr, before, limit, tip, opts \\ []) do
+    txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
+    tx = Keyword.get(opts, :tx, &Zcashex.getrawtransaction(&1, 1))
+
+    ids =
+      {before, @first_window}
+      |> Stream.unfold(fn
+        {start, _size} when start > tip ->
+          nil
+
+        {start, size} ->
+          {txids.(addr, start, min(start + size - 1, tip)), {start + size, size * 2}}
+      end)
+      |> Enum.reduce_while([], fn
+        {:ok, ids}, acc when length(acc) + length(ids) > limit -> {:halt, acc ++ ids}
+        {:ok, ids}, acc -> {:cont, acc ++ ids}
+        _error, _acc -> {:halt, []}
+      end)
+
+    with true <- length(ids) > limit,
+         {:ok, %{"height" => height}} <- tx.(Enum.at(ids, limit - 1)) do
+      height + 1
+    else
+      _first_page -> nil
     end
   end
 

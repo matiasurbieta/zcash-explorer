@@ -7,8 +7,6 @@
     <%= if assigns[:description] do %><meta name="description" content={@description}><meta property="og:description" content={@description}><% end %>
     <script src={Routes.static_path(@conn, "/js/theme.js")}></script>
     <link rel="preload" href={Routes.static_path(@conn, "/fonts/dm-serif-display-latin-400-normal.woff2")} as="font" type="font/woff2" crossorigin>
-    <%!-- Pages that have not moved to v2 yet keep today's Tailwind build. --%>
-    <%= unless v21?(assigns) do %><link rel="stylesheet" href={Routes.static_path(@conn, "/css/legacy.css")}/><% end %>
     <link rel="stylesheet" href={Routes.static_path(@conn, "/css/app.css")}/>
     <%!-- Cached pages and error pages carry no session, so no token and no LiveView. --%>
     <%= unless assigns[:public_cache] || error_page?(assigns) do %>
@@ -18,11 +16,8 @@
     <% end %>
     <script defer src={Routes.static_path(@conn, "/js/app.js")}></script>
 </head>
-<%!-- The v2 shell scopes its rules under .zx: the header and footer always,
-     the whole body only on pages that moved (v21), so legacy bodies keep
-     legacy.css alone. data-live marks the LiveView pages, whose strip says
-     "Live". --%>
-<body class={if v21?(assigns), do: "zx", else: "bg-zcash-light dark:bg-zcash-dark"}>
+<%!-- data-live marks the LiveView pages, whose strip says "Live". --%>
+<body class="zx">
 <header class="zx band" data-live={assigns[:live]}>
   <div class="wrap hdr">
     <a class="logo" href="/"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#F3B724"></circle><path d="M14.5 5h3v4h5v3.4L14 19.6h8.5V23h-5v4h-3v-4h-5v-3.4l8.5-7.2H9.5V9h5z" fill="#271219"></path></svg><span>Zcash Explorer</span></a>

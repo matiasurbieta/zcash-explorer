@@ -33,18 +33,23 @@ defmodule ZcashExplorerWeb.StubNode do
   sendrawtransaction takes a served transaction's `hex` and answers its
   txid; any other hex gets zebra's error for bytes that are no transaction.
   z_listunifiedreceivers answers `ua/0` (Pages2's unified address) with
-  `ua_receivers/0`, and anything else with an error.
+  `ua_receivers/0`, and anything else with an error. `addresses` maps a
+  transparent address to its `%{"balance", "txids", "utxos"}` (the node's
+  answers; getaddresstxids keeps the txids whose served transaction is in the
+  asked range) or to the error message zebra gives for it.
   """
   def serve(
         txs,
         blocks \\ [],
         subsidy \\ nil,
         missing_tx \\ "No such mempool or main chain transaction",
-        chain_info \\ nil
+        chain_info \\ nil,
+        addresses \\ %{}
       ) do
     opts = %{
       subsidy: subsidy,
       chain_info: chain_info,
+      addresses: addresses,
       missing_tx: missing_tx,
       txs: Map.new(txs, &{&1["txid"], &1}),
       blocks:
@@ -147,6 +152,27 @@ defmodule ZcashExplorerWeb.StubNode do
                 "result" => nil,
                 "error" => %{"code" => -22, "message" => "io error: failed to fill whole buffer"}
               }
+          end
+
+        {"getaddress" <> call, [%{"addresses" => [addr]} = range]}
+        when is_map_key(opts.addresses, addr) ->
+          case {opts.addresses[addr], call} do
+            {message, _call} when is_binary(message) ->
+              %{"result" => nil, "error" => %{"code" => -5, "message" => message}}
+
+            {known, "balance"} ->
+              %{"result" => known["balance"], "error" => nil}
+
+            {known, "utxos"} ->
+              %{"result" => known["utxos"], "error" => nil}
+
+            {known, "txids"} ->
+              ids =
+                for id <- known["txids"],
+                    txs[id]["height"] in range["start"]..range["end"],
+                    do: id
+
+              %{"result" => ids, "error" => nil}
           end
 
         {"z_listunifiedreceivers", [@ua]} ->

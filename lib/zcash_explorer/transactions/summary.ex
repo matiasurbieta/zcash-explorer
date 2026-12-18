@@ -216,15 +216,15 @@ defmodule ZcashExplorer.Transactions.Summary do
   # "1 transparent output", "1 post-quantum output", or "2 transparent
   # outputs and 1 post-quantum output".
   defp io(tx, side, noun) do
-    {legacy, pq} =
+    {classic, pq} =
       if side == :in, do: {tx["vin"], tx["pqvin"]}, else: {tx["vout"], tx["pqvout"]}
 
     pq_noun = "post-quantum " <> (noun |> String.split() |> List.last())
 
-    case {legacy || [], pq || []} do
-      {legacy, []} -> count(legacy, noun)
+    case {classic || [], pq || []} do
+      {classic, []} -> count(classic, noun)
       {[], pq} -> count(pq, pq_noun)
-      {legacy, pq} -> count(legacy, noun) <> " and " <> count(pq, pq_noun)
+      {classic, pq} -> count(classic, noun) <> " and " <> count(pq, pq_noun)
     end
   end
 

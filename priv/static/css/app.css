@@ -2,11 +2,8 @@
    the numbers in the comments are its sections). Classes keep the boards'
    names where the boards have them, so markup copies across.
 
-   Every page links this file, after legacy.css on the pages that have not
-   moved yet. So no rule may restyle legacy markup: element rules live under
-   .zx (the header and footer always; the body only on pages that assign v21),
-   and the classes here appear in no legacy template. Element rules use
-   :where(.zx), so any class beats them.
+   Every page links this file alone, and every body is .zx. Element rules
+   use :where(.zx), so any class beats them.
 
    Theme: Light and Dark are classes on <html> (theme.js and Preferences);
    System is the OS setting, so it works with JS off. The band (header, strip,
@@ -53,8 +50,7 @@ body.zx{margin:0}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .page{flex:1 0 auto}
 
-/* 1. Base. Set here because legacy pages get Tailwind's preflight and v2
-   pages the browser's defaults. */
+/* 1. Base, over the browser's defaults. */
 .zx *,.zx *::before,.zx *::after{box-sizing:border-box}
 :where(.zx) :is(h1,h2,h3,h4,p,figure,dl,dd,ul,ol,pre,blockquote,fieldset){margin:0}
 :where(.zx) fieldset{min-width:0;padding:0;border:0}
@@ -626,7 +622,7 @@ details[open]>.dd>.ic{transform:rotate(180deg)}
    and the 302 px rail (when it was mined) beside the head, the fee card in
    the same column beside the list; from 600 px stacked; under 600 px
    MobileTx's look, in the same order, with the head and the panel's wrapper
-   dissolved. Every rule is under .tx-page: a legacy page has a .tx. */
+   dissolved. Every rule is under .tx-page. */
 .tx-page{padding-top:32px}
 .tx-page>*{min-width:0}
 @media (min-width:900px){
@@ -1284,6 +1280,38 @@ html:not(.js) .vk-form,html.js .vk-nojs{display:none}
 .ad-dl dt{color:var(--muted)}
 .ad-dl dd{margin:0;font-weight:600}
 .ad-pool{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+/* The transparent address page (the Address board): the figures under the
+   address, then full-width sections below the article and its rail. A wide
+   table scrolls inside its own box. */
+.ad-stream{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;font:500 14px/20px var(--sans);color:var(--ink-2)}
+.ad-stream b{font-weight:600;color:var(--ink)}
+.ad-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:32px 24px;margin-top:32px}
+.ad-figs>.fig:first-child{grid-column:1/-1}
+.ad-figs+.prov{margin-top:16px}
+.ad-note{max-width:68ch;margin-top:24px}
+.ad-sec{flex:0 0 100%;min-width:0;padding-top:clamp(0px,6.7vw - 48px,48px)}
+.ad-t,.ad-none{margin-top:24px}
+.ad-t>.t{min-width:760px}
+.ad-t :is(time,th[scope="row"]){white-space:nowrap}
+.ad-sec>.prov,.ad-sec>.ad-note{margin-top:12px}
+.ad-figs .fig>.eyebrow{display:flex;align-items:center;min-height:20px}
+/* On a phone each row is a card, two cells to a line: the txid and its
+   amount first, so nothing a visitor came for hides off the side. */
+@media (max-width:767px){
+  .ad-t>.t,.ad-t :is(tbody,tfoot){display:block;min-width:0}
+  .ad-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ad-t tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-block:12px;border-bottom:1px solid var(--rule)}
+  .ad-t tbody tr:last-child{border-bottom:0}
+  .zx .ad-t tr.fin{border-bottom:1px dashed var(--ink-2)}
+  .zx .ad-t .t tr>*{flex:1 1 40%;display:block;padding:0;border:0;background:none}
+  .ad-t tr>:nth-child(even){text-align:right}
+  .ad-t tr>:empty{display:none}
+  .ad-tx td:nth-child(5){order:-1;text-align:right}
+  .ad-tx th{order:-2}
+  .zx .ad-tx td:is(:nth-child(2),:nth-child(4)){text-align:left}
+  .zx .ad-tx td:nth-child(3){text-align:right}
+  .ad-t tfoot tr{border-top:1px solid var(--ink);border-bottom:0}
+}
 .ad-rx{padding-top:48px}
 .ad-rx>.t{margin-top:24px}
 .ad-rx th[scope="col"]:first-child{width:32%}

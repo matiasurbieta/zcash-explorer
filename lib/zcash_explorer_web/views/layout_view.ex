@@ -27,8 +27,6 @@ defmodule ZcashExplorerWeb.LayoutView do
 
   def error_page?(_assigns), do: false
 
-  def v21?(assigns), do: assigns[:v21] || error_page?(assigns)
-
   def title(assigns) do
     cond do
       assigns[:page_title] ->

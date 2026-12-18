@@ -12,18 +12,6 @@ defmodule ZcashExplorerWeb.TransactionView do
   @spacing 25
   # Rows each side of the From → To list shows before the rest fold.
   @io_shown 5
-  # The legacy address page still prints floats.
-  def format_zec(value) when value == nil do
-    ""
-  end
-
-  def format_zec(value) when value != nil do
-    zcash_network = Application.get_env(:zcash_explorer, Zcashex)[:zcash_network]
-    currency = if zcash_network == "mainnet", do: "ZEC", else: "TAZ"
-    float_value = (value + 0.0) |> :erlang.float_to_binary([:compact, {:decimals, 10}])
-    float_value <> " " <> currency
-  end
-
   @doc """
   Where `tx` stands: `:final`, `{:confirmed, n, final_at, wait}`, `:pending`
   (in the mempool) or `:replaced`: zebra found it only in a block a reorg took

@@ -30,7 +30,7 @@ defmodule ZcashExplorerWeb.PageController do
   def privacy(conn, _params) do
     conn
     |> ZcashExplorerWeb.CacheControl.recent()
-    |> render("privacy.html", v21: true, page_title: "Privacy · Zcash Explorer")
+    |> render("privacy.html", page_title: "Privacy · Zcash Explorer")
   end
 
   # The router sets :to for each route that moved.
@@ -49,7 +49,6 @@ defmodule ZcashExplorerWeb.PageController do
 
   defp render_broadcast(conn, result, tx_hex) do
     render(conn, "broadcast.html",
-      v21: true,
       csrf_token: get_csrf_token(),
       result: result,
       tx_hex: tx_hex,
@@ -62,7 +61,7 @@ defmodule ZcashExplorerWeb.PageController do
   def disclosure(conn, _params) do
     conn
     |> ZcashExplorerWeb.CacheControl.recent()
-    |> render("disclosure.html", v21: true, page_title: "Payment disclosure · Zcash Explorer")
+    |> render("disclosure.html", page_title: "Payment disclosure · Zcash Explorer")
   end
 
   # Counts from the warmers' getpeerinfo, never the peers' addresses, and
@@ -72,7 +71,6 @@ defmodule ZcashExplorerWeb.PageController do
     conn
     |> ZcashExplorerWeb.CacheControl.recent()
     |> render("nodes.html",
-      v21: true,
       page_title: "Node status · Zcash Explorer",
       peers: ZcashExplorerWeb.PageView.peers(ZcashExplorer.Cache.get("zcash_nodes")),
       info: ZcashExplorer.Cache.get("info", %{}),
@@ -128,7 +126,6 @@ defmodule ZcashExplorerWeb.PageController do
       Task.start(fn -> System.cmd("docker", ["start", "-a", "-i", container_id]) end)
 
       render(conn, "vk_txs.html",
-        v21: true,
         height: String.to_integer(height),
         container_id: container_id,
         page_title: "Viewing key · Zcash Explorer"
@@ -172,7 +169,6 @@ defmodule ZcashExplorerWeb.PageController do
     conn
     |> put_status(status)
     |> render("vk.html",
-      v21: true,
       csrf_token: get_csrf_token(),
       height: height,
       error: error,
@@ -208,7 +204,6 @@ defmodule ZcashExplorerWeb.PageController do
       conn
       |> ZcashExplorerWeb.CacheControl.recent()
       |> render("pools.html",
-        v21: true,
         page_title: title,
         privacy: privacy,
         tip: metrics["blocks"],
@@ -221,7 +216,7 @@ defmodule ZcashExplorerWeb.PageController do
       conn
       |> ZcashExplorerWeb.CacheControl.no_store()
       |> put_status(503)
-      |> render("pools.html", v21: true, page_title: title, privacy: nil)
+      |> render("pools.html", page_title: title, privacy: nil)
     end
   end
 
@@ -236,7 +231,6 @@ defmodule ZcashExplorerWeb.PageController do
         conn
         |> ZcashExplorerWeb.CacheControl.recent()
         |> render("upgrades.html",
-          v21: true,
           page_title: "Zcash network upgrades",
           rows: rows,
           # the first upgrade not active yet: NU8, scheduled or not
@@ -252,7 +246,7 @@ defmodule ZcashExplorerWeb.PageController do
         conn
         |> ZcashExplorerWeb.CacheControl.no_store()
         |> put_status(503)
-        |> render("upgrades.html", v21: true, page_title: "Zcash network upgrades", rows: nil)
+        |> render("upgrades.html", page_title: "Zcash network upgrades", rows: nil)
     end
   end
 

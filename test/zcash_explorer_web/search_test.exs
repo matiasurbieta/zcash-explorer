@@ -79,6 +79,16 @@ defmodule ZcashExplorerWeb.SearchTest do
       assert redirected_to(get(conn, "/search?qs=#{@zs}")) == "/address/#{@zs}"
     end
 
+    test "a bech32 address in capitals, as a QR code carries it, is read in lower case", %{
+      conn: conn
+    } do
+      assert redirected_to(get(conn, "/search?q=#{String.upcase(@zs)}")) == "/address/#{@zs}"
+      assert redirected_to(get(conn, "/search?q=U1QQQQ")) == "/ua/u1qqqq"
+      # Base58 is case sensitive: a transparent address is never changed.
+      assert redirected_to(get(conn, "/search?q=t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9")) ==
+               "/address/t1SWupgUkHFbnM26qD55eix1XH7F11tyvG9"
+    end
+
     test "a hash the node does not know as a block goes to the transaction page", %{conn: conn} do
       # The test node refuses every call, so the header lookup fails.
       assert redirected_to(get(conn, "/search?q=#{String.upcase(@txid)}")) ==

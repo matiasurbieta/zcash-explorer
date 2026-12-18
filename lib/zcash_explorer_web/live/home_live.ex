@@ -32,7 +32,6 @@ defmodule ZcashExplorerWeb.HomeLive do
     {:ok,
      socket
      |> assign(
-       v21: true,
        live: true,
        page_title: "Zcash Explorer - Search the Zcash Blockchain",
        unit: if(mainnet?(), do: "ZEC", else: "TAZ"),
