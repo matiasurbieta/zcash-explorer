@@ -152,7 +152,7 @@
             <caption class="sr">NU7 before and after</caption>
             <thead><tr><th scope="col">Measure</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Target spacing</th><td>75 s</td><td>25 s</td></tr>
+              <tr><th scope="row">Target spacing</th><td>75 s</td><td>25 s<%= if d = @day do %><span class="sub num">measured over the last <%= Format.int(d.blocks) %> blocks: mean <%= Format.secs(d.interval.mean) %>&nbsp;s, median <%= Format.secs(d.interval.median) %>&nbsp;s, 9 in 10 within <%= d.interval.p90 %>&nbsp;s, longest <%= d.interval.max %>&nbsp;s</span><% end %></td></tr>
               <tr><th scope="row">Blocks per day</th><td>1,152<span class="sub">target</span></td><td>3,456<span class="sub">target</span></td></tr>
               <tr><th scope="row">Subsidy per block</th><td>1.5625<span class="z">0000</span><wbr/><span class="unit"><%= unit(@zcash_network) %></span></td><td>0.52083333<wbr/><span class="unit"><%= unit(@zcash_network) %></span></td></tr>
               <tr><th scope="row">Issuance</th><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day</span><span class="sub">target</span></td><td>≈&nbsp;1,800<wbr/><span class="unit"><%= unit(@zcash_network) %>/day</span><span class="sub">target · unchanged</span></td></tr>

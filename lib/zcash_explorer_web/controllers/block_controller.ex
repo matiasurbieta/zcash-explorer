@@ -1,7 +1,7 @@
 defmodule ZcashExplorerWeb.BlockController do
   use ZcashExplorerWeb, :controller
 
-  alias ZcashExplorer.Blocks.{Fees, Headers, Reward}
+  alias ZcashExplorer.Blocks.{Fees, Headers, Reward, Stats}
   alias ZcashExplorerWeb.{BlockView, CacheControl}
 
   @default_limit 20
@@ -110,6 +110,10 @@ defmodule ZcashExplorerWeb.BlockController do
       reward: reward,
       prev: prev,
       next: next,
+      # The 3,456 blocks before this one, when the store holds them all (a
+      # block of the last day): read from memory, no node call. A page
+      # without them is still whole.
+      before: Stats.before(h),
       # Sapling's tag in "This block moved" (Components.pool_status/2).
       nu8: ZcashExplorer.Upgrades.nu8(metrics),
       upgrade: activated(metrics, h)

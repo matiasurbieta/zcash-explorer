@@ -133,6 +133,9 @@
 <span class="k">VK_CPUS</span>=
 <span class="k">VK_MEM</span>=
 <span class="k">VK_RUNNER_IMAGE</span>=
+<span class="c"># optional: a writable directory (a volume) that keeps</span>
+<span class="c"># the 24-hour statistics across restarts</span>
+<span class="k">DATA_DIR</span>=
 
 <span class="c">$</span> docker build -t zcash-explorer .
 <span class="c">$</span> docker run --env-file explorer.env --network host zcash-explorer</code></pre>

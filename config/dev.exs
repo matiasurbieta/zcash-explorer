@@ -30,6 +30,14 @@ config :zcash_explorer, Zcashex,
   vk_runnner_image: "nighthawkapps/vkrunner",
   zcash_network: "mainnet"
 
+# Where the block statistics are kept across restarts (see releases.exs), and
+# a shorter "day" than 3,456 blocks, to try the store without reading a day
+# of blocks from a real node.
+config :zcash_explorer, data_dir: System.get_env("DATA_DIR")
+
+if blocks = System.get_env("STATS_DAY"),
+  do: config(:zcash_explorer, stats_day: String.to_integer(blocks))
+
 # ## SSL Support
 #
 # In order to use HTTPS in development, a self-signed

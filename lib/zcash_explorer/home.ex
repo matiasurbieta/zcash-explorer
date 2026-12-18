@@ -3,7 +3,8 @@ defmodule ZcashExplorer.Home do
   Home's figures, all read from the cache, so a reload makes no node call:
   the blocks from RecentBlocks, the chain from MetricsWarmer, and the rest
   from this warmer, once a minute: the hashrate, the block subsidy at the tip,
-  the next halving and the pools at NU6.3's activation block.
+  the next halving, the pools at NU6.3's activation block and the pools at
+  the last 31 day marks (`pool_history/3`).
 
   Each figure is a pure function of cached values. A figure over the recent
   blocks covers only the blocks RecentBlocks holds (21 when warm), so the page
@@ -12,13 +13,16 @@ defmodule ZcashExplorer.Home do
   use Cachex.Warmer
 
   alias ZcashExplorer.{Cache, Format, Upgrades}
-  alias ZcashExplorer.Blocks.{PostQuantum, Reward}
+  alias ZcashExplorer.Blocks.{PostQuantum, Reward, Stats}
   alias ZcashExplorer.Transactions.Kind
 
   @shielded ~w(sprout sapling orchard ironwood)
   # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT): a block with
   # 100 confirmations is final.
   @final 100
+  # /pools' history: a sample every 3,456 blocks (a day at 25 s), 31 of them.
+  @day 3_456
+  @samples 31
 
   # A minute once warm. Cachex runs a warmer's first execute before the cache
   # can be read by name, so at boot the metrics read as missing: until the
@@ -36,7 +40,10 @@ defmodule ZcashExplorer.Home do
           {"subsidy", subsidy(tip, Zcashex.getblocksubsidy(tip))},
           # Fetched once, then rewritten every run so the cache's one-hour
           # expiry never drops it.
-          {"nu63_pools", Cache.get("nu63_pools") || nu63_pools(metrics)}
+          {"nu63_pools", Cache.get("nu63_pools") || nu63_pools(metrics)},
+          # Each sample is fetched once; rewritten for the same reason.
+          {"pool_history",
+           pool_history(Cache.get("pool_history") || %{}, tip, &Zcashex.getblock(&1, 1))}
         ]
 
         {:ok, for({key, value} <- pairs, value != nil, do: {key, value})}
@@ -68,6 +75,45 @@ defmodule ZcashExplorer.Home do
   defp nu63_pools(_metrics), do: nil
 
   @doc """
+  The pools at the last #{@samples} day marks (heights that are multiples of
+  3,456) that are final at `tip`, as `%{height => %{time, supply, pools,
+  shielded, share}}` (`privacy/1` of the block: getblock(h, 1) carries the
+  chain's valuePools and chainSupply at that block). `known` is the map so
+  far: a final block does not change, so only the marks it lacks are asked
+  for with `fetch.(height)`, 4 at a time. That is 31 calls on a cold cache
+  and one a day after. A mark the node did not give is asked again next run.
+  """
+  def pool_history(known, tip, fetch) do
+    last = div(tip - @final + 1, @day) * @day
+    heights = for i <- (@samples - 1)..0//-1, last - i * @day > 0, do: last - i * @day
+    missing = heights -- Map.keys(known)
+
+    fetched =
+      missing
+      |> Task.async_stream(fetch, max_concurrency: 4, timeout: 30_000, on_timeout: :kill_task)
+      |> Enum.zip(missing)
+      |> Enum.flat_map(fn
+        {{:ok, {:ok, %{"time" => time} = block}}, h} ->
+          with %{} = p <- privacy(block),
+               do: [{h, p |> Map.delete(:removed) |> Map.put(:time, time)}]
+
+        _failed ->
+          []
+      end)
+
+    known |> Map.take(heights) |> Map.merge(Map.new(fetched))
+  end
+
+  @doc """
+  `pool_history/3`'s samples oldest first as `[{height, sample}]`, once all
+  #{@samples} are in; nil until then, so a chart never has a hole.
+  """
+  def history(samples \\ Cache.get("pool_history"))
+
+  def history(%{} = samples) when map_size(samples) == @samples, do: Enum.sort(samples)
+  def history(_incomplete), do: nil
+
+  @doc """
   Everything Home draws, from the cache only. `blocks` is the window, a pushed
   one when given (RecentBlocks pushes it before the cache has it).
   """
@@ -81,6 +127,8 @@ defmodule ZcashExplorer.Home do
       latest: latest_by_kind(blocks),
       mix: mix(blocks),
       interval: interval(blocks),
+      # the last 3,456 blocks, once the store holds them all
+      day: Stats.day(),
       privacy: privacy(metrics),
       post_quantum: PostQuantum.figure(Cache.get("post_quantum")),
       since_nu63: since_nu63(Cache.get("nu63_pools"), metrics),
@@ -134,9 +182,10 @@ defmodule ZcashExplorer.Home do
 
   @doc """
   Seconds between consecutive blocks of the window (20 intervals for 21
-  blocks), as `%{count, mean, median}` rounded to tenths; nil without two
-  consecutive blocks. Block times are the miners' clocks, so one interval can
-  be negative.
+  blocks), as `%{count, mean, median, p90, max}`: the mean and median rounded
+  to tenths, `p90` the interval 9 in 10 stay within, `max` the longest. nil
+  without two consecutive blocks. Block times are the miners' clocks, so one
+  interval can be negative.
   """
   def interval(blocks) do
     gaps =
@@ -156,7 +205,9 @@ defmodule ZcashExplorer.Home do
         %{
           count: n,
           mean: tenths(Enum.sum(sorted), n),
-          median: tenths(Enum.sum(middle), length(middle))
+          median: tenths(Enum.sum(middle), length(middle)),
+          p90: Enum.at(sorted, div(n * 9 + 9, 10) - 1),
+          max: List.last(sorted)
         }
     end
   end

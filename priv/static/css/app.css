@@ -440,6 +440,7 @@ body:has([data-phx-session]:not(.phx-connected)) [data-live] .st-end>:is(.live-d
 .lane-sec{border-top:1px solid var(--rule)}
 .lane-wrap{padding-block:20px 28px}
 .lane-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px}
+.lane-cap{font:500 12px/16px var(--sans);color:var(--muted)}
 .zx .lane-sec .eyebrow{color:var(--gold)}
 .lane-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .lane{position:relative;flex:1 1 320px;min-width:0;display:flex;gap:8px;margin:-4px 0 0;padding:4px 0 8px;list-style:none;overflow-x:auto}
@@ -1007,6 +1008,7 @@ body:has(.tabbar){padding-bottom:64px}
 .g-top>b{padding-left:8px;font-weight:600;color:var(--ink)}
 .g-top>b.at0{padding-left:0}
 .g-top>b.end{padding:0 8px 0 0;transform:translateX(-100%)}
+.g-top>span.end{padding:0 6px 0 0;transform:translateX(-100%)}
 .g-bar{position:relative;height:8px;margin-top:4px;background:var(--rule-2)}
 .g-bar>i{position:absolute;top:0;bottom:0;left:0;width:calc(var(--w)*1%);min-width:2px;background:var(--ink)}
 .g-t,.g-m{position:absolute;top:-20px;bottom:-4px;left:calc(var(--x)*1%)}
@@ -1100,6 +1102,7 @@ html:not(.js) .kinds-key .tt.mt{display:flex}
 html:not(.js) .kinds-key .mt>.tt-box{position:static;max-width:100%;margin-top:8px;transform:none}
 .kk-n{display:block;font:600 14px/20px var(--sans)}
 .kk-v{display:block;font:400 13px/18px var(--sans);color:var(--muted)}
+.kk-c{display:block;font:400 13px/18px var(--sans)}
 .front{display:flex;flex-wrap:wrap;gap:48px 133px}
 .front-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:48px}
 .front-side{flex:1 1 302px;min-width:0}
@@ -1375,6 +1378,35 @@ html:not(.js) .vk-form,html.js .vk-nojs{display:none}
    tiles, the block page's map in a shallow strip, over the pending list. A
    transaction whose kind is not read yet is grey. */
 .mp-figs{margin-top:40px}
+/* /pools history. --x and --y are percentages of the plot, so the drawing
+   stretches with the page and its labels stay text. The gutters hold the
+   axis (left) and the direct labels (right). */
+.pc{margin:32px 0 0}
+.pc+.pc{margin-top:40px}
+.pc .legend{margin:8px 0 0}
+.pc-plot{position:relative;height:280px;margin:20px 84px 0 44px;border-bottom:1px solid var(--ink)}
+.pc-share>.pc-plot{height:96px}
+.pc-plot>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pc-plot path{fill:none;stroke:var(--rule);stroke-width:1;vector-effect:non-scaling-stroke}
+.pc-plot path.nu{stroke:var(--edge);stroke-dasharray:1 3}
+.pc-plot path.ln{stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pc-band{position:absolute;inset:0;clip-path:var(--p)}
+.zx .pc-band{box-shadow:none}
+.pc-plot>span{position:absolute;font:500 12px/16px var(--sans);color:var(--muted);white-space:nowrap}
+.pc-y{right:100%;top:calc(var(--y)*1%);padding-right:8px;transform:translateY(-50%)}
+.pc-n{left:100%;top:calc(var(--y)*1%);padding-left:10px;transform:translateY(-50%)}
+.zx .pc-n{color:var(--ink);font-weight:600}
+.pc-nu{left:calc(var(--x)*1%);top:-18px;padding:0 6px}
+.pc-nu.end{transform:translateX(-100%)}
+.pc-dot{position:absolute;left:100%;top:calc(var(--y)*1%);width:9px;height:9px;margin:-4.5px;border:2px solid var(--ink);border-radius:50%;background:var(--bg)}
+.pc-k{width:0;height:14px;border-left:1px dotted var(--edge)}
+.pc-x{position:relative;height:16px;margin:6px 84px 0 44px;font:500 12px/16px var(--sans);color:var(--muted)}
+.pc-x>span{position:absolute;left:calc(var(--x)*1%);transform:translateX(-50%);white-space:nowrap}
+.pc-x>span:first-child{transform:none}
+.pc-x>.end{transform:translateX(-100%)}
+.pc-t{min-width:760px}
+.pl-adopt{margin-top:24px}
+@media (max-width:599px){.pc-plot{height:220px;margin-right:68px}.pc-x{margin-right:68px}}
 .mp-map{margin-top:32px;padding:16px;border:1px dashed var(--ink-2);border-radius:2px}
 .mp-map>.tiles{height:120px;margin-top:0}
 /* a size is longer than the block map's "Tx 3" */
@@ -1454,7 +1486,7 @@ html:not(.js) .vk-form,html.js .vk-nojs{display:none}
 html:not(.reduce) [data-live] .live-dot{animation:zx-pulse 2s ease-in-out infinite}
 html:not(.reduce) .lane-blk.new{animation:zx-in 320ms cubic-bezier(.2,.7,.2,1)}
 }
-@media (forced-colors:active){.seal,.hatch,.dots,.hollow{border:1px solid CanvasText}.qr,.sw,.seal,.pbar>*,.minibar>i,.tile,.live-dot,.tl-dot,.meter>i{forced-color-adjust:none}}
+@media (forced-colors:active){.seal,.hatch,.dots,.hollow{border:1px solid CanvasText}.pc-band{border:0}.qr,.sw,.seal,.pc-band,.pbar>*,.minibar>i,.tile,.live-dot,.tl-dot,.meter>i{forced-color-adjust:none}}
 
 /* 6.17 Search dialog (the Search board): a native <dialog> that app.js opens
    with showModal. Closed, and without JS, it is not rendered. No motion.

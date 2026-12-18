@@ -24,6 +24,9 @@ defmodule ZcashExplorer.Application do
              Application.get_env(:zcash_explorer, Zcashex)[:zcashd_password]
            ]}
       },
+      # Before the cache: its warmers feed it. Without DATA_DIR it keeps its
+      # rows in memory.
+      {ZcashExplorer.Blocks.Stats, dir: Application.get_env(:zcash_explorer, :data_dir)},
       {
         Cachex,
         # Funding-transaction outputs (Transactions.Prevouts) and /blocks listings

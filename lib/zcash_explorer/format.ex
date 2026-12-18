@@ -66,6 +66,10 @@ defmodule ZcashExplorer.Format do
     "#{int(div(hundredths, 100))}." <> String.pad_leading("#{rem(hundredths, 100)}", 2, "0")
   end
 
+  @doc "Seconds of a mean or median kept in tenths: `25.2`, and `18` for 18.0."
+  def secs(s) when is_number(s),
+    do: (s / 1) |> :erlang.float_to_binary(decimals: 1) |> String.trim_trailing(".0")
+
   @doc "Bytes as gigabytes with one decimal (1 GB = 10^9 B): `284.7 GB`."
   def gb(bytes) when is_integer(bytes),
     do: :erlang.float_to_binary(bytes / 1.0e9, decimals: 1) <> " GB"

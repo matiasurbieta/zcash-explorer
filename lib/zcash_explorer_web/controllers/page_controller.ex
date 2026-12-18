@@ -210,8 +210,10 @@ defmodule ZcashExplorerWeb.PageController do
   end
 
   # Read from the cache alone, as Home reads it: getblockchaininfo's pools
-  # (MetricsWarmer) and NU6.3's activation block (Home's warmer), so a visit
-  # asks the node nothing. 15s: the pools are the tip's.
+  # (MetricsWarmer), NU6.3's activation block and the 31 history samples
+  # (Home's warmer), and the last day's transactions by kind from
+  # Blocks.Stats' memory, so a visit asks the node nothing. 15s: the pools
+  # are the tip's.
   def pools(conn, _params) do
     metrics = ZcashExplorer.Cache.get("metrics") || %{}
     privacy = ZcashExplorer.Home.privacy(metrics)
@@ -227,13 +229,15 @@ defmodule ZcashExplorerWeb.PageController do
         upgrades: if(metrics["upgrades"], do: Upgrades.list(metrics), else: []),
         nu8: Upgrades.nu8(metrics),
         then: ZcashExplorer.Cache.get("nu63_pools"),
+        history: ZcashExplorer.Home.history(),
+        day: ZcashExplorer.Blocks.Stats.day(),
         as_of: System.os_time(:second)
       )
     else
       conn
       |> ZcashExplorerWeb.CacheControl.no_store()
       |> put_status(503)
-      |> render("pools.html", page_title: title, privacy: nil)
+      |> render("pools.html", page_title: title, privacy: nil, day: nil)
     end
   end
 
@@ -256,6 +260,8 @@ defmodule ZcashExplorerWeb.PageController do
           tip_time: tip_time,
           halving: halving,
           halving_time: halving && due(elem(halving, 0), head),
+          # the spacing measured over the last 3,456 blocks, for NU7's table
+          day: ZcashExplorer.Blocks.Stats.day(),
           as_of: System.os_time(:second)
         )
 

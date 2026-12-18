@@ -37,7 +37,7 @@
     </div>
     <%!-- The phone hides the stepper's values: its one status line, when it becomes final or the stamp. --%>
     <%= case status do %>
-      <% {:confirmed, _n, _final_at, wait} -> %><p class="tx-line num">Final in ≈ <%= wait %> at 25 s per block</p>
+      <% {:confirmed, _n, _final_at, wait} -> %><p class="tx-line num">Final in ≈ <%= wait %></p>
       <% other -> %><p class="tx-line"><.status_stamp status={other} /></p>
     <% end %>
   </div>
@@ -70,7 +70,7 @@
       </li>
       <li class="todo">
         <p class="eyebrow">Final</p>
-        <p class="v num">in ≈ <%= wait %> at 25 s per block</p>
+        <p class="v num">in ≈ <%= wait %></p>
         <p class="sub num">when the tip reaches <.height h={final_at} /></p>
         <p class="ph">Final</p>
       </li>

@@ -201,6 +201,12 @@ defmodule ZcashExplorerWeb.BlockView do
     {tx_bytes, block["size"] - tx_bytes - count, count}
   end
 
+  @doc ~S|A size against the mean before it, to one decimal: `4.1×`.|
+  def times(size, mean) when mean > 0 do
+    tenths = div(size * 20 + mean, 2 * mean)
+    "#{Format.int(div(tenths, 10))}.#{rem(tenths, 10)}×"
+  end
+
   @doc "The interval gauge's scale in seconds: 4.8 targets (120 s at 25 s), 120 s without one."
   def gauge_scale(nil), do: 120
   def gauge_scale(target), do: round(target * 4.8)

@@ -1,0 +1,2361 @@
+{
+ "_comment": "getblock <height> 1 at the 31 day marks (multiples of 3,456) final at #3,688,552, oldest first: the node's own answers, recorded Dec 18 2026 and cut to the fields Home.pool_history reads (plus the hash). confirmations is left out: it moves.",
+ "blocks": [
+  {
+   "height": 3583872,
+   "hash": "000000000106e1c69803afa4b86deeaa51418f33c98443d925e367b65488a7a4",
+   "time": 1794948268,
+   "chainSupply": {
+    "chainValue": 17047265.19630387,
+    "chainValueZat": 1704726519630387,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12037466.89309139,
+     "chainValueZat": 1203746689309139,
+     "monitored": true,
+     "valueDelta": 67.44821326,
+     "valueDeltaZat": 6744821326
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 416800.74860687,
+     "chainValueZat": 41680074860687,
+     "monitored": true,
+     "valueDelta": -66.99023418,
+     "valueDeltaZat": -6699023418
+    },
+    {
+     "id": "orchard",
+     "chainValue": 320001.66510775,
+     "chainValueZat": 32000166510775,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 76967.68709532,
+     "chainValueZat": 7696768709532,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4183803.99145308,
+     "chainValueZat": 418380399145308,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 382.19939457,
+    "chainValueZat": 38219939457,
+    "monitored": true,
+    "valueDelta": 0.00035426,
+    "valueDeltaZat": 35426
+   }
+  },
+  {
+   "height": 3587328,
+   "hash": "00000000008e7c03ee85fdcefb183fe25ada94dfafb14bbd4ce23b9d0384900a",
+   "time": 1795034884,
+   "chainSupply": {
+    "chainValue": 17049063.98599823,
+    "chainValueZat": 1704906398599823,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12037416.30916687,
+     "chainValueZat": 1203741630916687,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 416759.04848994,
+     "chainValueZat": 41675904848994,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319966.21221678,
+     "chainValueZat": 31996621221678,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 77183.68706076,
+     "chainValueZat": 7718368706076,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4185514.51811442,
+     "chainValueZat": 418551451811442,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 383.40968869,
+    "chainValueZat": 38340968869,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3590784,
+   "hash": "00000000003308fff5b4cf149a6aa6339f181f37a1fd60f19dca8b3f04470cbd",
+   "time": 1795121110,
+   "chainSupply": {
+    "chainValue": 17050862.39755176,
+    "chainValueZat": 1705086239755176,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12039474.6394764,
+     "chainValueZat": 1203947463947640,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 417827.86842398,
+     "chainValueZat": 41782786842398,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319762.7081441,
+     "chainValueZat": 31976270814410,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 77399.6870262,
+     "chainValueZat": 7739968702620,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4184173.28353162,
+     "chainValueZat": 418417328353162,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 384.99812364,
+    "chainValueZat": 38499812364,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3594240,
+   "hash": "00000000002c6fa70abcd8277c7e847e486ae0f984f235213c9c4995ff3d9cd9",
+   "time": 1795207692,
+   "chainSupply": {
+    "chainValue": 17052660.79500023,
+    "chainValueZat": 1705266079500023,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12040076.34945947,
+     "chainValueZat": 1204007634945947,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 417777.44244312,
+     "chainValueZat": 41777744244312,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319517.87117738,
+     "chainValueZat": 31951787117738,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 77615.68699164,
+     "chainValueZat": 7761568699164,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4185449.23397916,
+     "chainValueZat": 418544923397916,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 386.60066365,
+    "chainValueZat": 38660066365,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3597696,
+   "hash": "00000000002fd23818a9d26be44e33e645fb42033f5331421a480888c05d6270",
+   "time": 1795295096,
+   "chainSupply": {
+    "chainValue": 17054459.48844184,
+    "chainValueZat": 1705445948844184,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12041644.23298402,
+     "chainValueZat": 1204164423298402,
+     "monitored": true,
+     "valueDelta": 0.45837334,
+     "valueDeltaZat": 45837334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 417605.73877335,
+     "chainValueZat": 41760573877335,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319476.10371886,
+     "chainValueZat": 31947610371886,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 77831.68695708,
+     "chainValueZat": 7783168695708,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4185677.51505907,
+     "chainValueZat": 418567751505907,
+     "monitored": true,
+     "valueDelta": -0.0001,
+     "valueDeltaZat": -10000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 387.90721052,
+    "chainValueZat": 38790721052,
+    "monitored": true,
+    "valueDelta": 6e-05,
+    "valueDeltaZat": 6000
+   }
+  },
+  {
+   "height": 3601152,
+   "hash": "00000000003d73e47e08115f41b87d2693b71a25cd686b87270c52a5df60b766",
+   "time": 1795380627,
+   "chainSupply": {
+    "chainValue": 17056258.48012767,
+    "chainValueZat": 1705625848012767,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12042642.16186781,
+     "chainValueZat": 1204264216186781,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 417733.27240876,
+     "chainValueZat": 41773327240876,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319471.40126218,
+     "chainValueZat": 31947140126218,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 78047.68692252,
+     "chainValueZat": 7804768692252,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4186139.74671694,
+     "chainValueZat": 418613974671694,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 388.91551317,
+    "chainValueZat": 38891551317,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3604608,
+   "hash": "0000000000bf38a65ac840f8b360eead182339a3130c6d5627471f57a9cd9c56",
+   "time": 1795467384,
+   "chainSupply": {
+    "chainValue": 17058057.53229907,
+    "chainValueZat": 1705805753229907,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12040510.17457157,
+     "chainValueZat": 1204051017457157,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 417632.65505854,
+     "chainValueZat": 41763265505854,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319400.81496619,
+     "chainValueZat": 31940081496619,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 78263.68688796,
+     "chainValueZat": 7826368688796,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4190025.98986535,
+     "chainValueZat": 419002598986535,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 389.86333025,
+    "chainValueZat": 38986333025,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3608064,
+   "hash": "00000000002ddad8e90edd6e666ac4223e431dd0b2062d2f52ec8cb891ac2a55",
+   "time": 1795553687,
+   "chainSupply": {
+    "chainValue": 17059856.52209631,
+    "chainValueZat": 1705985652209631,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12044053.65964825,
+     "chainValueZat": 1204405365964825,
+     "monitored": true,
+     "valueDelta": 0.45793134,
+     "valueDeltaZat": 45793134
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 418270.04641511,
+     "chainValueZat": 41827004641511,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319271.10267931,
+     "chainValueZat": 31927110267931,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 78479.6868534,
+     "chainValueZat": 7847968685340,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4187557.81555078,
+     "chainValueZat": 418755781555078,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 390.87352149,
+    "chainValueZat": 39087352149,
+    "monitored": true,
+    "valueDelta": 0.000402,
+    "valueDeltaZat": 40200
+   }
+  },
+  {
+   "height": 3611520,
+   "hash": "0000000000c5065321485ba388faa6fb28c568067c889b617ab01e1f3a8d80fe",
+   "time": 1795640134,
+   "chainSupply": {
+    "chainValue": 17061655.59795463,
+    "chainValueZat": 1706165559795463,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12103694.68723014,
+     "chainValueZat": 1210369468723014,
+     "monitored": true,
+     "valueDelta": 0.52803334,
+     "valueDeltaZat": 52803334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 416955.45452176,
+     "chainValueZat": 41695545452176,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319204.91576486,
+     "chainValueZat": 31920491576486,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 78695.68681884,
+     "chainValueZat": 7869568681884,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4130880.64266957,
+     "chainValueZat": 413088064266957,
+     "monitored": true,
+     "valueDelta": -0.06985,
+     "valueDeltaZat": -6985000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 391.79765165,
+    "chainValueZat": 39179765165,
+    "monitored": true,
+    "valueDelta": 0.00015,
+    "valueDeltaZat": 15000
+   }
+  },
+  {
+   "height": 3614976,
+   "hash": "00000000005403055123b25387b465c4f1a0aff70f28ef11cba1c54760f959ed",
+   "time": 1795726249,
+   "chainSupply": {
+    "chainValue": 17063453.77578124,
+    "chainValueZat": 1706345377578124,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12101935.59100673,
+     "chainValueZat": 1210193559100673,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 306667.41976214,
+     "chainValueZat": 30666741976214,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 319167.85561534,
+     "chainValueZat": 31916785561534,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 78911.68678428,
+     "chainValueZat": 7891168678428,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4244547.01166329,
+     "chainValueZat": 424454701166329,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 393.61981352,
+    "chainValueZat": 39361981352,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3618432,
+   "hash": "0000000000988fe343403baea1094c78897e5033cf09dc6e4c34a4002301b54f",
+   "time": 1795812545,
+   "chainSupply": {
+    "chainValue": 17065252.94437626,
+    "chainValueZat": 1706525294437626,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12105419.32456746,
+     "chainValueZat": 1210541932456746,
+     "monitored": true,
+     "valueDelta": 0.45777654,
+     "valueDeltaZat": 45777654
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 306584.22185173,
+     "chainValueZat": 30658422185173,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 318971.60846599,
+     "chainValueZat": 31897160846599,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 79127.68674972,
+     "chainValueZat": 7912768674972,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4242925.8917919,
+     "chainValueZat": 424292589179190,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 394.45120698,
+    "chainValueZat": 39445120698,
+    "monitored": true,
+    "valueDelta": 0.0005568,
+    "valueDeltaZat": 55680
+   }
+  },
+  {
+   "height": 3621888,
+   "hash": "0000000000ff062187ced77c878b8fd04947670c8378bd09faef98a838a9f023",
+   "time": 1795899194,
+   "chainSupply": {
+    "chainValue": 17067052.24769525,
+    "chainValueZat": 1706705224769525,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12105788.24645247,
+     "chainValueZat": 1210578824645247,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 305399.60892292,
+     "chainValueZat": 30539960892292,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 318960.17452184,
+     "chainValueZat": 31896017452184,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 79343.68671516,
+     "chainValueZat": 7934368671516,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4245336.3201334,
+     "chainValueZat": 424533632013340,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 395.14787647,
+    "chainValueZat": 39514787647,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3625344,
+   "hash": "000000000015726cc77e595417ee5366f2b76a326e6dd0591872fb28d1309143",
+   "time": 1795985899,
+   "chainSupply": {
+    "chainValue": 17068851.54234942,
+    "chainValueZat": 1706885154234942,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12119430.33147405,
+     "chainValueZat": 1211943033147405,
+     "monitored": true,
+     "valueDelta": 0.13210795,
+     "valueDeltaZat": 13210795
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 285474.00247065,
+     "chainValueZat": 28547400247065,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 318947.41382168,
+     "chainValueZat": 31894741382168,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 79559.6866806,
+     "chainValueZat": 7955968668060,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4253215.89695298,
+     "chainValueZat": 425321589695298,
+     "monitored": true,
+     "valueDelta": 0.32613539,
+     "valueDeltaZat": 32613539
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 395.85321078,
+    "chainValueZat": 39585321078,
+    "monitored": true,
+    "valueDelta": 9e-05,
+    "valueDeltaZat": 9000
+   }
+  },
+  {
+   "height": 3628800,
+   "hash": "000000000062d4a6957f69ed9eab3244d5a0bddf1ada53d1e09e0bf0961275ef",
+   "time": 1796072216,
+   "chainSupply": {
+    "chainValue": 17070650.4191101,
+    "chainValueZat": 1707065041911010,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12116195.89628129,
+     "chainValueZat": 1211619589628129,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 265306.90559515,
+     "chainValueZat": 26530690559515,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 318585.79869999,
+     "chainValueZat": 31858579869999,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 79775.68664604,
+     "chainValueZat": 7977568664604,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4278561.92093817,
+     "chainValueZat": 427856192093817,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 396.97643858,
+    "chainValueZat": 39697643858,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3632256,
+   "hash": "0000000000ef67448ea8b92bb98568289a403dc8ac4ff7a0359efc0801047bc9",
+   "time": 1796158779,
+   "chainSupply": {
+    "chainValue": 17072448.53266405,
+    "chainValueZat": 1707244853266405,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12118686.50068858,
+     "chainValueZat": 1211868650068858,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 265091.57247066,
+     "chainValueZat": 26509157247066,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 312922.37767423,
+     "chainValueZat": 31292237767423,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 79991.68661148,
+     "chainValueZat": 7999168661148,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4283532.18426964,
+     "chainValueZat": 428353218426964,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 398.86287311,
+    "chainValueZat": 39886287311,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3635712,
+   "hash": "000000000140d33ac63653a4f5edce9da7421ae2abbf8520338622e4520c700d",
+   "time": 1796245387,
+   "chainSupply": {
+    "chainValue": 17074246.98796985,
+    "chainValueZat": 1707424698796985,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12119786.265549,
+     "chainValueZat": 1211978626554900,
+     "monitored": true,
+     "valueDelta": -0.37488482,
+     "valueDeltaZat": -37488482
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 258401.81895155,
+     "chainValueZat": 25840181895155,
+     "monitored": true,
+     "valueDelta": 0.83329816,
+     "valueDeltaZat": 83329816
+    },
+    {
+     "id": "orchard",
+     "chainValue": 312908.31717901,
+     "chainValueZat": 31290831717901,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 80207.68657692,
+     "chainValueZat": 8020768657692,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4290718.68876391,
+     "chainValueZat": 429071868876391,
+     "monitored": true,
+     "valueDelta": -0.0005,
+     "valueDeltaZat": -50000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 400.40755579,
+    "chainValueZat": 40040755579,
+    "monitored": true,
+    "valueDelta": 0.00042,
+    "valueDeltaZat": 42000
+   }
+  },
+  {
+   "height": 3639168,
+   "hash": "0000000000242f2f59bc2b9224ae81baf776e96b22e66cada684a269ae2b7995",
+   "time": 1796331423,
+   "chainSupply": {
+    "chainValue": 17076045.10764205,
+    "chainValueZat": 1707604510764205,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12129681.58493798,
+     "chainValueZat": 1212968158493798,
+     "monitored": true,
+     "valueDelta": -6.00330774,
+     "valueDeltaZat": -600330774
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256376.31457437,
+     "chainValueZat": 25637631457437,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 312540.88997128,
+     "chainValueZat": 31254088997128,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 80423.68654236,
+     "chainValueZat": 8042368654236,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4284798.4206666,
+     "chainValueZat": 428479842066660,
+     "monitored": true,
+     "valueDelta": 6.45935,
+     "valueDeltaZat": 645935000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 402.28787207,
+    "chainValueZat": 40228787207,
+    "monitored": true,
+    "valueDelta": 0.00229108,
+    "valueDeltaZat": 229108
+   }
+  },
+  {
+   "height": 3642624,
+   "hash": "00000000009b77742a455db87166e829d6c1f8e3cefd22f9412eacc78846a4ae",
+   "time": 1796418171,
+   "chainSupply": {
+    "chainValue": 17077842.424661,
+    "chainValueZat": 1707784242466100,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12135393.94903648,
+     "chainValueZat": 1213539394903648,
+     "monitored": true,
+     "valueDelta": 0.45818439,
+     "valueDeltaZat": 45818439
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256527.8272926,
+     "chainValueZat": 25652782729260,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 312262.35735744,
+     "chainValueZat": 31226235735744,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 80639.6865078,
+     "chainValueZat": 8063968650780,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4280794.39351722,
+     "chainValueZat": 428079439351722,
+     "monitored": true,
+     "valueDelta": -0.0003,
+     "valueDeltaZat": -30000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 404.9708416,
+    "chainValueZat": 40497084160,
+    "monitored": true,
+    "valueDelta": 0.00044895,
+    "valueDeltaZat": 44895
+   }
+  },
+  {
+   "height": 3646080,
+   "hash": "0000000000bfd7eeac4274b1ae5e7b072fac43cfd612609a98763c48e30a8971",
+   "time": 1796504827,
+   "chainSupply": {
+    "chainValue": 17079641.10052018,
+    "chainValueZat": 1707964110052018,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12069447.37159739,
+     "chainValueZat": 1206944737159739,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256333.24516878,
+     "chainValueZat": 25633324516878,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 311442.39892289,
+     "chainValueZat": 31144239892289,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 80855.68647324,
+     "chainValueZat": 8085568647324,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4349338.18740842,
+     "chainValueZat": 434933818740842,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 406.2949709,
+    "chainValueZat": 40629497090,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3649536,
+   "hash": "0000000000e0feb2299c356499c1c11c69adb01209827ecd8567e8469e290008",
+   "time": 1796590217,
+   "chainSupply": {
+    "chainValue": 17081440.24910102,
+    "chainValueZat": 1708144024910102,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12068895.94862515,
+     "chainValueZat": 1206889594862515,
+     "monitored": true,
+     "valueDelta": 0.45834134,
+     "valueDeltaZat": 45834134
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256209.31909582,
+     "chainValueZat": 25620931909582,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 311297.72169917,
+     "chainValueZat": 31129772169917,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 81071.68643868,
+     "chainValueZat": 8107168643868,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4351741.36229274,
+     "chainValueZat": 435174136229274,
+     "monitored": true,
+     "valueDelta": -2e-05,
+     "valueDeltaZat": -2000
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 407.14637854,
+    "chainValueZat": 40714637854,
+    "monitored": true,
+    "valueDelta": 1.2e-05,
+    "valueDeltaZat": 1200
+   }
+  },
+  {
+   "height": 3652992,
+   "hash": "0000000000c5e294717a181888938d8b64afd860d74c3264a273fb9b9a5334f0",
+   "time": 1796677150,
+   "chainSupply": {
+    "chainValue": 17083239.16943601,
+    "chainValueZat": 1708323916943601,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12076121.5709928,
+     "chainValueZat": 1207612157099280,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256111.68529384,
+     "chainValueZat": 25611168529384,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 310447.38980186,
+     "chainValueZat": 31044738980186,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 81287.68640412,
+     "chainValueZat": 8128768640412,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4347046.62599393,
+     "chainValueZat": 434704662599393,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 408.22603203,
+    "chainValueZat": 40822603203,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3656448,
+   "hash": "000000000063837ba991e0210479394b5ac3bbe0be737bfc059dedbbd07239bf",
+   "time": 1796763906,
+   "chainSupply": {
+    "chainValue": 17085038.24121835,
+    "chainValueZat": 1708503824121835,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12030537.79900009,
+     "chainValueZat": 1203053779900009,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256095.45594999,
+     "chainValueZat": 25609545594999,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 310340.47527851,
+     "chainValueZat": 31034047527851,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 81503.68636956,
+     "chainValueZat": 8150368636956,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4394336.61367074,
+     "chainValueZat": 439433661367074,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 409.15423817,
+    "chainValueZat": 40915423817,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3659904,
+   "hash": "000000000119448aafaa925de9a39929f65c03a7147e9318be2cd54e934c1ff9",
+   "time": 1796849837,
+   "chainSupply": {
+    "chainValue": 17086837.37112138,
+    "chainValueZat": 1708683737112138,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12067376.59646655,
+     "chainValueZat": 1206737659646655,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 255738.11964724,
+     "chainValueZat": 25573811964724,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 309751.03779422,
+     "chainValueZat": 30975103779422,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 81719.686335,
+     "chainValueZat": 8171968633500,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4360027.71992891,
+     "chainValueZat": 436002771992891,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 410.02432362,
+    "chainValueZat": 41002432362,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3663360,
+   "hash": "0000000000b721ce5b0c843eb46d2df0bcb05ebb56d42402c0f4441e07d4e841",
+   "time": 1796936586,
+   "chainSupply": {
+    "chainValue": 17088636.20881693,
+    "chainValueZat": 1708863620881693,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12067265.36785016,
+     "chainValueZat": 1206726536785016,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 255920.82139541,
+     "chainValueZat": 25592082139541,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 297427.54431104,
+     "chainValueZat": 29742754431104,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 81935.68630044,
+     "chainValueZat": 8193568630044,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4373862.57801042,
+     "chainValueZat": 437386257801042,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 411.18661655,
+    "chainValueZat": 41118661655,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3666816,
+   "hash": "00000000003d9eadf7cd6020c219528e6f0e50586a51ac8e612fc2f355cbc6ed",
+   "time": 1797023109,
+   "chainSupply": {
+    "chainValue": 17090435.20781546,
+    "chainValueZat": 1709043520781546,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12075903.63032879,
+     "chainValueZat": 1207590363032879,
+     "monitored": true,
+     "valueDelta": -17.4061795,
+     "valueDeltaZat": -1740617950
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 255918.05612858,
+     "chainValueZat": 25591805612858,
+     "monitored": true,
+     "valueDelta": 0.83324467,
+     "valueDeltaZat": 83324467
+    },
+    {
+     "id": "orchard",
+     "chainValue": 264857.40840542,
+     "chainValueZat": 26485740840542,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 82151.68626588,
+     "chainValueZat": 8215168626588,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4399380.21573733,
+     "chainValueZat": 439938021573733,
+     "monitored": true,
+     "valueDelta": 17.02919817,
+     "valueDeltaZat": 1702919817
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 412.1876065,
+    "chainValueZat": 41218760650,
+    "monitored": true,
+    "valueDelta": 0.00207,
+    "valueDeltaZat": 207000
+   }
+  },
+  {
+   "height": 3670272,
+   "hash": "0000000000e66e5d6148df3bdcb93602630a3be5d6f41d3aa321066cec562e92",
+   "time": 1797109318,
+   "chainSupply": {
+    "chainValue": 17092234.38968237,
+    "chainValueZat": 1709223438968237,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12078177.87537443,
+     "chainValueZat": 1207817787537443,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256177.38726029,
+     "chainValueZat": 25617738726029,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 263881.22118886,
+     "chainValueZat": 26388122118886,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 82367.68623132,
+     "chainValueZat": 8236768623132,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4399406.00867801,
+     "chainValueZat": 439940600867801,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 413.00572807,
+    "chainValueZat": 41300572807,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3673728,
+   "hash": "0000000001009f31286dd2f8702a1d2c825a63b905be63fd33e914aad3f92bdb",
+   "time": 1797195130,
+   "chainSupply": {
+    "chainValue": 17094033.69024175,
+    "chainValueZat": 1709403369024175,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12079104.1048502,
+     "chainValueZat": 1207910410485020,
+     "monitored": true,
+     "valueDelta": 0.09621644,
+     "valueDeltaZat": 9621644
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256116.43424227,
+     "chainValueZat": 25611643424227,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 243832.39108078,
+     "chainValueZat": 24383239108078,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 82583.68619676,
+     "chainValueZat": 8258368619676,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4420172.86292228,
+     "chainValueZat": 442017286292228,
+     "monitored": true,
+     "valueDelta": 0.3613351,
+     "valueDeltaZat": 36133510
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 413.70515717,
+    "chainValueZat": 41370515717,
+    "monitored": true,
+    "valueDelta": 0.0007818,
+    "valueDeltaZat": 78180
+   }
+  },
+  {
+   "height": 3677184,
+   "hash": "000000000029ece1c458cf49f6b330924646830f020a859dfe8fae784db28ce2",
+   "time": 1797282519,
+   "chainSupply": {
+    "chainValue": 17095832.74415707,
+    "chainValueZat": 1709583274415707,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12086713.5025683,
+     "chainValueZat": 1208671350256830,
+     "monitored": true,
+     "valueDelta": 0.45813639,
+     "valueDeltaZat": 45813639
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 256017.8044303,
+     "chainValueZat": 25601780443030,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 243818.70776279,
+     "chainValueZat": 24381870776279,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 82799.6861622,
+     "chainValueZat": 8279968616220,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4414258.83228402,
+     "chainValueZat": 441425883228402,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 414.65123033,
+    "chainValueZat": 41465123033,
+    "monitored": true,
+    "valueDelta": 0.00019695,
+    "valueDeltaZat": 19695
+   }
+  },
+  {
+   "height": 3680640,
+   "hash": "000000000067227af08eaa78e9b112a735aac8716675b86d59c319c1038ae12c",
+   "time": 1797368421,
+   "chainSupply": {
+    "chainValue": 17097631.78952265,
+    "chainValueZat": 1709763178952265,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12097862.22244673,
+     "chainValueZat": 1209786222244673,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 253511.18572225,
+     "chainValueZat": 25351118572225,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 240867.2616647,
+     "chainValueZat": 24086726166470,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 83015.68612764,
+     "chainValueZat": 8301568612764,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4410151.22261187,
+     "chainValueZat": 441015122261187,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 415.60585323,
+    "chainValueZat": 41560585323,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3684096,
+   "hash": "00000000011e55ba07512c927f61037bb75a4b699e7e29bf6b1deed4873e56e2",
+   "time": 1797455477,
+   "chainSupply": {
+    "chainValue": 17099430.93936227,
+    "chainValueZat": 1709943093936227,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12101155.41602725,
+     "chainValueZat": 1210115541602725,
+     "monitored": true,
+     "valueDelta": 0.45833334,
+     "valueDeltaZat": 45833334
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 252348.81004972,
+     "chainValueZat": 25234881004972,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 235696.71326756,
+     "chainValueZat": 23569671326756,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 83231.68609308,
+     "chainValueZat": 8323168609308,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4414774.1029752,
+     "chainValueZat": 441477410297520,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 0.0,
+     "chainValueZat": 0,
+     "monitored": false,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 416.45600209,
+    "chainValueZat": 41645600209,
+    "monitored": true,
+    "valueDelta": 0.0,
+    "valueDeltaZat": 0
+   }
+  },
+  {
+   "height": 3687552,
+   "hash": "0000000000f4e88c38109b755aebebc53a97bb5c1b5abffdf5a51ee240c2be88",
+   "time": 1797541236,
+   "chainSupply": {
+    "chainValue": 17101230.23856707,
+    "chainValueZat": 1710123023856707,
+    "monitored": true
+   },
+   "valuePools": [
+    {
+     "id": "transparent",
+     "chainValue": 12102782.2321372,
+     "chainValueZat": 1210278223213720,
+     "monitored": true,
+     "valueDelta": 1.00739275,
+     "valueDeltaZat": 100739275
+    },
+    {
+     "id": "sprout",
+     "chainValue": 12224.21094946,
+     "chainValueZat": 1222421094946,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "sapling",
+     "chainValue": 247895.49662606,
+     "chainValueZat": 24789549662606,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "orchard",
+     "chainValue": 235647.14221731,
+     "chainValueZat": 23564714221731,
+     "monitored": true,
+     "valueDelta": 0.0,
+     "valueDeltaZat": 0
+    },
+    {
+     "id": "lockbox",
+     "chainValue": 83447.68605852,
+     "chainValueZat": 8344768605852,
+     "monitored": true,
+     "valueDelta": 0.06249999,
+     "valueDeltaZat": 6249999
+    },
+    {
+     "id": "ironwood",
+     "chainValue": 4419127.09559554,
+     "chainValueZat": 441912709559554,
+     "monitored": true,
+     "valueDelta": -0.59105607,
+     "valueDeltaZat": -59105607
+    },
+    {
+     "id": "fdldf",
+     "chainValue": 106.37498298,
+     "chainValueZat": 10637498298,
+     "monitored": true,
+     "valueDelta": 0.04166666,
+     "valueDeltaZat": 4166666
+    }
+   ],
+   "nsmValueBalance": {
+    "id": "nsm",
+    "chainValue": 417.15678577,
+    "chainValueZat": 41715678577,
+    "monitored": true,
+    "valueDelta": 0.00033,
+    "valueDeltaZat": 33000
+   }
+  }
+ ]
+}

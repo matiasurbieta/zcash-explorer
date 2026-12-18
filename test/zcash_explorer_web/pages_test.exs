@@ -2704,4 +2704,275 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert response(get(conn, "/api/v1/supply?q=circulatingSupply"), 200) == "17011808.64541117"
     end
   end
+
+  # Phase 15. Blocks.Stats is empty in tests, so every page above is the
+  # page "without the data"; here each element is checked both ways. The
+  # day StubDay gives ends at the tip #3,674,520: 3,455 intervals of 10, 20,
+  # 30 or 40 s (mean 25.0, median 30, 9 in 10 within 40), 1,728 transactions
+  # besides the coinbases, half of them fully shielded.
+  describe "the last 3,456 blocks (Blocks.Stats)" do
+    alias ZcashExplorer.StubDay
+
+    defp calls do
+      receive do
+        {:rpc, method, _params} -> [method | calls()]
+      after
+        0 -> []
+      end
+    end
+
+    test "Home: the lane's caption, the mix over the day and the slow end of the interval", %{
+      conn: conn
+    } do
+      warm()
+      ZcashExplorerWeb.StubNode.serve([])
+      without = text(html_response(get(conn, "/"), 200))
+
+      refute without =~ "24 h"
+      assert without =~ "Last 1 block Transactions by kind"
+      assert without =~ "Block interval Not available"
+
+      StubDay.fill(3_674_520)
+      html = html_response(get(conn, "/"), 200)
+      text = text(html)
+
+      assert html =~ ~s(<p class="lane-cap num">24 h mean 25 s · median 30 s</p>)
+
+      assert text =~
+               "Last 3,456 blocks (24 h) Transactions by kind getblock · 1,728 non-coinbase · exact"
+
+      assert html =~
+               ~s(aria-label="Last 3,456 blocks \(24 h\), 1,728 non-coinbase transactions: fully shielded 864 \(50.0%\), pool migration 0 \(0.0%\))
+
+      assert text =~ "Fully shielded 864 · 50.0%"
+      assert text =~ "Block interval 40 s or less, 9 in 10 40 s longest Last 3,456 blocks"
+      # the mean and the median are the lane's: said once
+      assert count(text, "median") == 1
+      refute text =~ "s mean"
+      # read from memory
+      assert calls() == []
+    end
+
+    test "Mempool: next block in, from the measured spacing", %{conn: conn} do
+      warm()
+      ZcashExplorerWeb.StubNode.serve([])
+      refute text(html_response(get(conn, "/mempool"), 200)) =~ "Next block in"
+
+      StubDay.fill(3_674_520)
+      text = text(html_response(get(conn, "/mempool"), 200))
+
+      assert text =~
+               "Next block in 30 s median 40 s for 9 in 10 Mean 25 s over the last 3,456 blocks (24 h)"
+
+      assert calls() == []
+    end
+
+    test "Upgrades: the measured spacing beside NU7's target", %{conn: conn} do
+      warm_upgrades()
+      ZcashExplorerWeb.StubNode.serve([])
+      without = html_response(get(conn, "/upgrades"), 200)
+      assert row(without, "Target spacing") == " Target spacing 75 s 25 s "
+
+      StubDay.fill(3_674_520)
+      html = html_response(get(conn, "/upgrades"), 200)
+
+      assert row(html, "Target spacing") ==
+               " Target spacing 75 s 25 s measured over the last 3,456 blocks: " <>
+                 "mean 25 s, median 30 s, 9 in 10 within 40 s, longest 40 s "
+
+      assert calls() == []
+    end
+
+    test "a confirming transaction: the wait counts the day's mean, and says so", %{conn: conn} do
+      ZcashExplorerWeb.StubNode.serve([tx(@coinbase) |> Map.put("confirmations", 19)])
+      {_conn, html} = tx_page(conn, @coinbase, 200)
+      assert tx_text(html) =~ "Final in ≈ 34 min at 25 s per block when"
+      refute html =~ "24 h mean"
+
+      StubDay.fill(3_674_520)
+      {_conn, html} = tx_page(conn, @coinbase, 200)
+      text = tx_text(html)
+      assert text =~ "Final in ≈ 34 min at 25 s per block (24 h mean)"
+      assert count(text, "(24 h mean)") == 2
+    end
+
+    test "the wait follows the mean, not the target" do
+      tx = %{"confirmations" => 19, "height" => 100}
+      day = %{interval: %{mean: 31.4}}
+
+      # 81 blocks at 31.4 s are 42.39 min
+      assert {:confirmed, 19, 199, "42 min at 31.4 s per block (24 h mean)"} =
+               ZcashExplorerWeb.TransactionView.status(tx, day)
+
+      assert {:confirmed, 19, 199, "34 min at 25 s per block"} =
+               ZcashExplorerWeb.TransactionView.status(tx, nil)
+    end
+
+    test "a block: its size and interval against the 3,456 blocks before it", %{conn: conn} do
+      serve_block(block(19))
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+      without = calls()
+      refute html =~ "blocks before it"
+      refute html =~ ~s(class="g-t" style="--x:2.50")
+
+      # #3,671,046 to #3,674,501: three blocks of 50,000 B among 1,000 B ones.
+      StubDay.fill(3_674_501)
+      {conn, html} = block_page(conn, 3_674_502, 200)
+      text = tx_text(html)
+
+      assert text =~
+               "37.6× the mean of the 3,456 blocks before it (1,042 B); the largest was 50,000 B."
+
+      assert text =~
+               "Of the 3,456 blocks before it, half came within 20 s and 9 in 10 within 40 s."
+
+      # the largest, marked on the size gauge at 2.5% of 2 MB and named for screen readers
+      assert html =~ ~s(<span class="g-t" style="--x:2.50"></span>)
+
+      assert html =~
+               "39,215 of 2,000,000 bytes used, 1.96%. The largest of the 3,456 blocks before it used 50,000 bytes, 2.50%"
+
+      assert text =~ "≈ 34 min at 25 s per block (24 h mean)."
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      # no node call the page did not make without the store
+      assert calls() -- without == []
+    end
+
+    test "a final block keeps its day cache with the comparison, and without it", %{conn: conn} do
+      serve_block(block(120))
+      warm()
+      {conn, _html} = block_page(conn, 3_674_502, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+
+      StubDay.fill(3_674_501)
+      {conn, html} = block_page(build_conn(), 3_674_502, 200)
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
+      assert html =~ "blocks before it"
+      # a final page says nothing that moves
+      refute html =~ "24 h"
+    end
+
+    test "a block with fewer than 3,456 rows before it says nothing", %{conn: conn} do
+      serve_block(block(19))
+      # the store ends one block short of #3,674,501
+      StubDay.fill(3_674_500)
+      {_conn, html} = block_page(conn, 3_674_502, 200)
+      refute html =~ "blocks before it"
+    end
+  end
+
+  describe "GET /pools, Phase 15" do
+    alias ZcashExplorer.StubDay
+
+    @marks "../fixtures/chain/pool_history_3688552.json"
+           |> Path.expand(__DIR__)
+           |> File.read!()
+           |> Jason.decode!()
+           |> Map.fetch!("blocks")
+
+    defp warm_history(marks \\ @marks) do
+      fetch = fn h -> Enum.find_value(marks, :error, &(&1["height"] == h && {:ok, &1})) end
+
+      Cachex.put(
+        :app_cache,
+        "pool_history",
+        ZcashExplorer.Home.pool_history(%{}, 3_688_552, fetch)
+      )
+    end
+
+    test "no history section until all 31 samples are in", %{conn: conn} do
+      warm_pools()
+      refute html_response(get(conn, "/pools"), 200) =~ ~s(id="history")
+
+      warm_history(tl(@marks))
+      refute html_response(get(conn, "/pools"), 200) =~ ~s(id="history")
+    end
+
+    test "the history: two charts drawn on the server, and the same figures as a table", %{
+      conn: conn
+    } do
+      warm_pools()
+      warm_history()
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/pools")
+      html = html_response(conn, 200)
+      text = text(html)
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      # the samples were in the cache: the page asked the node nothing
+      refute_received {:rpc, _, _}
+
+      assert text =~
+               "History The shielded pools over 30 days getblock · 31 final samples, one every 3,456 blocks · exact"
+
+      assert text =~ "Shielded ZEC by pool · since Nov 17, 2026 Sprout 12,224 Orchard 235,641"
+
+      [_, history] = String.split(html, ~s(id="history"), parts: 2)
+      [history, _] = String.split(history, "</section>", parts: 2)
+
+      # inline SVG, no script and no image request
+      assert count(history, "<svg viewBox=\"0 0 100 100\"") == 2
+      refute history =~ "<script"
+      refute history =~ "<img"
+
+      # one band per shielded pool the node lists, the largest at the bottom,
+      # each with its pool's mark (hatch, dots), not colour alone
+      assert Regex.scan(~r/<i class="pc-band ([^"]+)"/, history) |> Enum.map(&List.last/1) ==
+               ["p-ironwood", "p-sapling", "p-orchard hatch", "p-sprout dots"]
+
+      # every band is an outline of 32 points up and 32 back
+      [_, clip] =
+        Regex.run(~r/class="pc-band p-ironwood" style="--p:polygon\(([^)]*)\)"/, history)
+
+      assert length(String.split(clip, ",")) == 64
+
+      # Ironwood is tall enough to be named on the chart itself
+      assert history =~ ~r{<span class="pc-n" style="--y:[\d.]+">Ironwood</span>}
+      # NU8 activated inside these 30 days
+      assert history =~
+               ~r{<span class="pc-nu num[^"]*" style="--x:[\d.]+">NU8 · #3,685,000</span>}
+
+      # the charts' accessible names carry the first and last figures
+      assert history =~
+               ~r/aria-label="Stacked area chart of shielded ZEC by pool since Nov 17, 2026: Ironwood [\d,]+ then and 4,419,564 now; Sapling [\d,]+ then and 247,825 now; Orchard/
+
+      assert history =~
+               ~r/aria-label="Line chart of the shielded share of supply: \d\d\.\d\d% on Nov 17, 2026, 28\.74% now\."/
+
+      # the table: now, then the 31 samples, newest first, every pool listed
+      assert history =~ "<summary class=\"dd\">Show as table"
+      assert count(history, "<tr>") == 33
+
+      assert text =~
+               "Date (UTC) Block Ironwood Sapling Orchard Sprout Transparent Lockbox Future Dev and Legal Defense Fund Shielded share"
+
+      assert text =~
+               "Dec 17, 2026 #3,687,552 4,419,127 247,895 235,647 12,224 12,102,782 83,448 106 28.74%"
+    end
+
+    test "adoption: the last day's transactions by kind, only with the store's day", %{conn: conn} do
+      warm_pools()
+      ZcashExplorerWeb.StubNode.serve([])
+      without = text(html_response(get(conn, "/pools"), 200))
+      refute without =~ "touched a shielded pool"
+      assert without =~ "Transactions What each kind reveals Coinbase Reveals"
+
+      StubDay.fill(3_688_552)
+      html = html_response(get(conn, "/pools"), 200)
+      text = text(html)
+
+      assert text =~
+               "Transactions What each kind reveals getblock · last 3,456 blocks (24 h) · exact " <>
+                 "50.0% of the last day’s transactions touched a shielded pool: 864 of 1,728, coinbases aside."
+
+      assert html =~
+               ~s(<div class="pbar mixbar" role="img" aria-label="Last 3,456 blocks \(24 h\), 1,728 non-coinbase transactions:)
+
+      assert text =~ "Fully shielded 864 · 50.0% Reveals"
+      assert text =~ "Transparent 864 · 50.0% Reveals"
+      # a coinbase is not counted: no figure beside it
+      assert text =~ "Coinbase Reveals"
+      refute_received {:rpc, _, _}
+    end
+  end
 end

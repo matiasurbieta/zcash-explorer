@@ -59,6 +59,65 @@
     </div>
   </section>
 
+  <%= if @history do %>
+  <% c = ZcashExplorerWeb.PoolChart.build(@history, @tip, p, @as_of, @upgrades) %>
+  <% {_first, oldest} = hd(c.points) %>
+  <% whole = &Format.int(div(&1 + 50_000_000, 100_000_000)) %>
+  <% then = fn id -> Enum.find_value(oldest.pools, 0, fn {i, z} -> i == id && z end) end %>
+  <section class="sec" id="history" aria-labelledby="hist-h">
+    <.section_head id="hist-h" eyebrow="History" title="The shielded pools over 30 days" prov={"getblock · #{length(@history)} final samples, one every 3,456 blocks · exact"} />
+    <figure class="pc">
+      <figcaption>
+        <p class="eyebrow">Shielded <%= unit %> by pool · since <%= Format.date(c.from) %></p>
+        <ul class="legend num">
+          <%= for b <- Enum.reverse(c.stack.bands) do %><li><.sw id={b.id} /><%= pool_name(b.id) %> <%= whole.(b.zat) %></li><% end %>
+          <%= if c.marks != [] do %><li><span class="pc-k" aria-hidden="true"></span>Network upgrade</li><% end %>
+        </ul>
+      </figcaption>
+      <div class="pc-plot" role="img" aria-label={"Stacked area chart of shielded #{unit} by pool since #{Format.date(c.from)}: " <> Enum.map_join(c.stack.bands, "; ", &"#{pool_name(&1.id)} #{whole.(then.(&1.id))} then and #{whole.(&1.zat)} now") <> "."}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><%= for {_label, y} <- c.stack.ticks do %><path d={"M0 #{y}H100"}></path><% end %><%= for m <- c.marks do %><path class="nu" d={"M#{m.x} 0V100"}></path><% end %></svg>
+        <%= for b <- c.stack.bands do %><i class={["pc-band", swatch(b.id)]} style={"--p:#{b.clip}"}></i><% end %>
+        <%= for {label, y} <- c.stack.ticks do %><span class="pc-y num" style={"--y:#{y}"}><%= label %></span><% end %>
+        <%= for b <- c.stack.bands, b.tall >= 8 do %><span class="pc-n" style={"--y:#{b.mid}"}><%= pool_name(b.id) %></span><% end %>
+        <%= for m <- c.marks do %><span class={["pc-nu num", m.x > 60 && "end"]} style={"--x:#{m.x}"}><%= m.name %> · #<%= Format.int(m.height) %></span><% end %>
+      </div>
+      <p class="pc-x num" aria-hidden="true"><%= for {time, x} <- c.dates do %><span style={"--x:#{x}"}><%= Calendar.strftime(DateTime.from_unix!(time), "%b %-d") %></span><% end %><span class="end" style="--x:100">now</span></p>
+    </figure>
+    <figure class="pc pc-share">
+      <figcaption><p class="eyebrow">Shielded share of supply</p></figcaption>
+      <div class="pc-plot" role="img" aria-label={"Line chart of the shielded share of supply: #{elem(c.share.first, 0)} on #{Format.date(c.from)}, #{elem(c.share.now, 0)} now."}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><%= for {_label, y} <- c.share.ticks do %><path d={"M0 #{y}H100"}></path><% end %><%= for m <- c.marks do %><path class="nu" d={"M#{m.x} 0V100"}></path><% end %><path class="ln" d={c.share.d}></path></svg>
+        <%= for {label, y} <- c.share.ticks do %><span class="pc-y num" style={"--y:#{y}"}><%= label %></span><% end %>
+        <i class="pc-dot" style={"--y:#{elem(c.share.now, 1)}"}></i>
+        <span class="pc-n num" style={"--y:#{elem(c.share.now, 1)}"}><%= elem(c.share.now, 0) %></span>
+      </div>
+      <p class="pc-x num" aria-hidden="true"><%= for {time, x} <- c.dates do %><span style={"--x:#{x}"}><%= Calendar.strftime(DateTime.from_unix!(time), "%b %-d") %></span><% end %><span class="end" style="--x:100">now</span></p>
+    </figure>
+    <p class="small pl-note">Pools are stacked with the largest now at the bottom. The last point is the tip, inside the reorg window; the other <%= length(@history) %> are final blocks.</p>
+    <div class="tools">
+      <details>
+        <summary class="dd">Show as table<.chevron /></summary>
+        <div class="scroll-x">
+          <table class="t dense pc-t">
+            <caption class="sr">Value pools at each sample, in <%= unit %>, newest first</caption>
+            <thead><tr><th scope="col">Date (UTC)</th><th scope="col" class="r">Block</th><%= for {id, _zat} <- pools do %><th scope="col" class="r"><%= pool_name(id) %></th><% end %><th scope="col" class="r">Shielded share</th></tr></thead>
+            <tbody>
+              <%= for {{h, s}, i} <- c.points |> Enum.reverse() |> Enum.with_index() do %>
+              <tr>
+                <th scope="row" class="num"><%= if i == 0, do: "Now", else: Format.date(s.time) %></th>
+                <td class="r num"><a href={"/blocks/#{h}"}>#<%= Format.int(h) %></a></td>
+                <%= for {id, _zat} <- pools do %><td class="r num"><%= whole.(Enum.find_value(s.pools, 0, fn {i, z} -> i == id && z end)) %></td><% end %>
+                <td class="r num"><%= s.share %></td>
+              </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+  <% end %>
+
   <section class="sec" aria-labelledby="since-h">
     <%= if @then do %>
     <% rows = ZcashExplorer.Home.changes(@then, %{pools: pools}) %>
@@ -91,11 +150,18 @@
 <% end %>
 
   <section class="sec" id="kinds" aria-labelledby="kinds-h">
-    <.section_head id="kinds-h" eyebrow="Transactions" title="What each kind reveals" />
+    <%!-- Adoption: the last day's transactions by kind, once the store holds the day. --%>
+    <% mix = if @day && @day.mix.share, do: @day.mix %>
+    <.section_head id="kinds-h" eyebrow="Transactions" title="What each kind reveals" prov={if mix, do: "getblock · last #{Format.int(mix.blocks)} blocks (24 h) · exact"} />
+    <%= if mix do %>
+    <p class="standfirst num pl-adopt"><%= mix.share %> of the last day’s transactions touched a shielded pool: <%= Format.int(mix.shielded) %> of <%= Format.int(mix.total) %>, coinbases aside.</p>
+    <div class="mix"><.kinds_bar mix={mix} span={"Last #{Format.int(mix.blocks)} blocks (24 h)"} /></div>
+    <% end %>
     <ul class="kinds-key" role="list">
       <%= for kind <- Kind.all() do %>
       <% {lead, rest} = kind_key(kind) %>
-      <li><span class="kk"><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><span class="kk-v"><%= lead %> <%= rest %></span></span></span></li>
+      <% n = mix && mix.kinds[kind] %>
+      <li><span class="kk"><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><%= if n do %><span class="kk-c num"><%= Format.int(n) %> · <%= Format.percent(n, mix.total, 1) %></span><% end %><span class="kk-v"><%= lead %> <%= rest %></span></span></span></li>
       <% end %>
     </ul>
     <p class="small pl-note">No single privacy score: each kind hides something different.</p>

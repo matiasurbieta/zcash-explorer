@@ -1,7 +1,8 @@
 <.strip strip={@strip} live={true} />
 <section class="band lane-sec" aria-label="Chain lane">
   <div class="wrap lane-wrap">
-    <div class="lane-top"><p class="eyebrow">The chain · next block → newest → final</p></div>
+    <%!-- The strip gives the 25 s target; this is what the last day measured. --%>
+    <div class="lane-top"><p class="eyebrow">The chain · next block → newest → final</p><%= if d = @f.day do %><p class="lane-cap num">24 h mean <%= Format.secs(d.interval.mean) %> s · median <%= Format.secs(d.interval.median) %> s</p><% end %></div>
     <div class="lane-row">
       <ol class="lane" role="list" id="lane" phx-hook="Lane">
         <.next_block mempool={@mempool} />
@@ -24,5 +25,6 @@
   </div>
   <.privacy privacy={@f.privacy} since={@f.since_nu63} nu8={@f.nu8} pq={@f.post_quantum} unit={@unit} />
   <%!-- Only coinbases in the window: Recent transactions already says so. --%>
-  <%= if @f.mix.share do %><.mix mix={@f.mix} as_of={@as_of} /><% end %>
+  <% mix = if @f.day, do: @f.day.mix, else: @f.mix %>
+  <%= if mix.share do %><.mix mix={mix} day={@f.day != nil} as_of={@as_of} /><% end %>
 </main>

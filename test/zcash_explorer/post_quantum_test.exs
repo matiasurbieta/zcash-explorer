@@ -102,4 +102,83 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
     Cachex.put(:app_cache, "metrics", %{"blocks" => 3_684_000, "upgrades" => %{"x" => nu8}})
     assert PostQuantum.execute(nil) == :ignore
   end
+
+  describe "with Blocks.Stats" do
+    alias ZcashExplorer.Blocks.Stats
+    alias ZcashExplorerWeb.StubNode
+
+    @nu8 3_685_000
+    # The tip whose last final block is #3,685,100.
+    @tip 3_685_199
+
+    setup do
+      Cachex.clear(:app_cache)
+      on_exit(fn -> Cachex.clear(:app_cache) end)
+      on_exit(&ZcashExplorer.StubDay.empty/0)
+
+      nu8 = %{"name" => "NU8", "activationheight" => @nu8, "status" => "active"}
+      Cachex.put(:app_cache, "metrics", %{"blocks" => @tip, "upgrades" => %{"x" => nu8}})
+
+      # #3,685,100 holds 83f6, which creates one post-quantum coin.
+      created = tx(hd(@chain))
+
+      block = %{
+        "height" => 3_685_100,
+        "hash" => "h100",
+        "previousblockhash" => "h99",
+        "time" => 1_797_500_000,
+        "size" => 2_000,
+        "tx" => [created["txid"]]
+      }
+
+      StubNode.serve([created], [block])
+      %{txid: created["txid"]}
+    end
+
+    defp blocks_read(acc \\ []) do
+      receive do
+        {:rpc, "getblock", [h, 2]} -> blocks_read([String.to_integer(h) | acc])
+      after
+        0 -> Enum.sort(acc)
+      end
+    end
+
+    test "goes on from the count the store kept, and gives it back every 100 blocks", %{
+      txid: txid
+    } do
+      kept = %{"height" => 3_685_099, "final" => 3_685_099, "coins" => %{"old:0" => 7}}
+      Stats.keep("post_quantum", kept)
+      :sys.get_state(Stats)
+
+      assert {:ok, [{"post_quantum", state}]} = PostQuantum.execute(nil)
+
+      # one block read, not the hundred since NU8
+      assert blocks_read() == [3_685_100]
+      assert state["height"] == 3_685_100
+      assert state["coins"] == %{"old:0" => 7, "#{txid}:0" => 200_000}
+
+      # the count crossed a hundred: it is what a restart will find
+      :sys.get_state(Stats)
+      assert Stats.kept("post_quantum") == state
+    end
+
+    test "shows the store each block it reads, which keeps its row", %{txid: _txid} do
+      Stats.keep("post_quantum", %{"height" => 3_685_099, "coins" => %{}})
+      :sys.get_state(Stats)
+      assert {:ok, _} = PostQuantum.execute(nil)
+      :sys.get_state(Stats)
+
+      assert :ets.lookup(Stats, 3_685_100) ==
+               [{3_685_100, "h100", 1_797_500_000, 2_000, %{deshielding: 1}}]
+    end
+
+    test "a kept count from before NU8 is not this chain's: it counts from NU8" do
+      Stats.keep("post_quantum", %{"height" => 1_000, "coins" => %{"old:0" => 7}})
+      :sys.get_state(Stats)
+      assert {:ok, [{"post_quantum", state}]} = PostQuantum.execute(nil)
+
+      assert hd(blocks_read()) == @nu8
+      refute Map.has_key?(state["coins"], "old:0")
+    end
+  end
 end

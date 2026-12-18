@@ -114,6 +114,11 @@ config :zcash_explorer, Zcashex,
   vk_runnner_image: vk_runnner_image,
   zcash_network: zcash_network
 
+# A writable directory (a mounted volume) where the block statistics and the
+# post-quantum count are kept across restarts. Unset: they live in memory and
+# every start reads the last day of blocks from the node again.
+config :zcash_explorer, data_dir: System.get_env("DATA_DIR")
+
 IO.inspect("Setting up Logger configuration", label: "Configuration")
 config :zcash_explorer, ZcashExplorerWeb.Endpoint, server: true
 IO.inspect("configuration complete", label: "Configuration")

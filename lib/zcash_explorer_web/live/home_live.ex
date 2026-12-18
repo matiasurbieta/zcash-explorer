@@ -299,27 +299,18 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   defp mix(assigns) do
     m = assigns.mix
-    kinds = for {kind, n} <- m.kinds, n > 0, do: {kind, n}
-
-    assigns =
-      assign(assigns,
-        bar: for({kind, n} <- kinds, kind != :transparent, do: {kind, n}),
-        transparent: m.total - m.shielded
-      )
+    blocks = "#{Format.int(m.blocks)} #{if m.blocks == 1, do: "block", else: "blocks"}"
+    # The store's day (3,456 blocks) once it has it, else RecentBlocks' window.
+    assigns = assign(assigns, span: "Last #{blocks}#{if assigns.day, do: " (24 h)"}")
 
     ~H"""
     <section class="sec" aria-labelledby="mix-h">
       <div class="sh">
-        <div><p class="eyebrow">Last <%= @mix.blocks %> <%= if @mix.blocks == 1, do: "block", else: "blocks" %></p><h2 id="mix-h">Transactions by kind</h2></div>
+        <div><p class="eyebrow"><%= @span %></p><h2 id="mix-h">Transactions by kind</h2></div>
         <p class="prov num">getblock · <%= Format.int(@mix.total) %> non-coinbase · exact · as of <.clock unix={@as_of} /></p>
       </div>
       <div class="mix">
-        <p class="cap-l">Touched a shielded pool</p>
-        <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{@mix.shielded}"}></i><i style={"--w:#{@transparent}"}></i></div>
-        <div class="pbar mixbar" role="img" aria-label={"Last #{@mix.blocks} blocks, #{Format.int(@mix.total)} non-coinbase transactions: " <> Enum.map_join(@mix.kinds, ", ", fn {k, n} -> "#{String.downcase(Kind.label(k))} #{Format.int(n)} (#{Format.percent(n, @mix.total, 1)})" end)}>
-          <%= if @bar != [] do %><span class="pbar-g" style={"--w:#{@mix.shielded}"}><%= for {kind, n} <- @bar do %><span class={BlockView.tile_class(kind)} style={"--w:#{n}"}></span><% end %></span><% end %>
-          <%= if @transparent > 0 do %><span class="hollow" style={"--w:#{@transparent}"}><span>Transparent</span></span><% end %>
-        </div>
+        <.kinds_bar mix={@mix} span={@span} />
         <ul class="kinds-key" role="list">
           <%= for {kind, n} <- @mix.kinds do %>
           <li><.key_tip id={"kt-#{kind}"} key={kind_key(kind)}><span class="kk"><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><span class="kk-v num"><%= Format.int(n) %> · <%= Format.percent(n, @mix.total, 1) %></span></span></span></.key_tip></li>
@@ -446,7 +437,12 @@ defmodule ZcashExplorerWeb.HomeLive do
         <.figure label="Hashrate" caption="Equihash solutions per second"><%= if @f.hashrate do %><% {v, u} = solps(@f.hashrate) %><%= v %><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
         <.figure label="Difficulty"><%= if is_number(@f.difficulty) do %><span class="num"><%= tenths(@f.difficulty) %></span><% else %><span class="na">Not available</span><% end %></.figure>
         <.figure label="Chain on disk"><%= if is_integer(@f.size_on_disk) do %><% [v, u] = String.split(Format.gb(@f.size_on_disk)) %><span class="num"><%= v %></span><span class="fig-u"><%= u %></span><% else %><span class="na">Not available</span><% end %></.figure>
+        <%!-- The lane gives the day's mean and median; this gives its slow end. --%>
+        <%= if d = @f.day do %>
+        <.figure label="Block interval" caption={"Last #{Format.int(d.blocks)} blocks"}><span class="num"><%= d.interval.p90 %></span><span class="fig-u">s or less, 9 in 10</span><span class="num fig-2"><%= d.interval.max %></span><span class="fig-u">s longest</span></.figure>
+        <% else %>
         <.figure label="Block interval" caption={if @f.interval, do: "Last #{@f.mix.blocks} blocks"}><%= if i = @f.interval do %><span class="num"><%= one(i.mean) %></span><span class="fig-u">s mean</span><span class="num fig-2"><%= one(i.median) %></span><span class="fig-u">s median</span><% else %><span class="na">Not available</span><% end %></.figure>
+        <% end %>
         <.figure label="Next upgrade" caption={upgrade_caption(@f.next_upgrade)}><%= case @f.next_upgrade do %><% nil -> %><span class="na">Not available</span><% :none -> %>None scheduled<% u -> %><span class="fig-tag"><%= u.name %><%= unless u.height do %><span class="tag tag-planned">Height TBD</span><% end %></span><% end %></.figure>
       </div>
       <p class="prov glance-prov">networksolps · size_on_disk · getblock</p>

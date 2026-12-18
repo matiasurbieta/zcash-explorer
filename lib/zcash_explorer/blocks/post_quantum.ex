@@ -10,14 +10,20 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
   The count lives under "post_quantum" as `%{"height" => last block read,
   "final" => that tick's last final block, "coins" => %{"txid:n" => zat}}`.
 
-  ponytail: kept in memory, so a new container counts again from NU8 (about
-  3,456 blocks a day of chain, at most 500 per tick); move it to the Phase
-  15 store once that volume exists.
+  Every 100 blocks the count is also given to `Blocks.Stats` to keep, so
+  with a `DATA_DIR` a new container goes on from there; without one it counts
+  again from NU8 (about 3,456 blocks a day of chain, at most 500 per tick).
+  Each block read is also shown to the store, which keeps the rows of the
+  last day: blocks it then does not ask for.
+
+  ponytail: the whole coins map is written at once; give each coin its own
+  row if it grows to megabytes.
   """
   use Cachex.Warmer
   require Logger
 
   alias ZcashExplorer.{Cache, Upgrades}
+  alias ZcashExplorer.Blocks.Stats
 
   @batch 500
   @final 100
@@ -29,8 +35,13 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
 
     with tip when is_integer(tip) <- metrics["blocks"],
          %{height: nu8, status: :active} <- nu8(metrics) do
-      state = Cache.get("post_quantum") || %{"height" => nu8 - 1, "coins" => %{}}
-      {:ok, [{"post_quantum", advance(state, tip - @final + 1, &Zcashex.getblock(&1, 2))}]}
+      state = Cache.get("post_quantum") || kept(nu8) || %{"height" => nu8 - 1, "coins" => %{}}
+      counted = advance(state, tip - @final + 1, &read(&1, tip))
+
+      if div(counted["height"], 100) > div(state["height"], 100),
+        do: Stats.keep("post_quantum", counted)
+
+      {:ok, [{"post_quantum", counted}]}
     else
       _ -> :ignore
     end
@@ -40,6 +51,21 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
     do: Enum.find(Upgrades.list(metrics), &(&1.name == "NU8"))
 
   defp nu8(_metrics), do: nil
+
+  # The count a previous run kept: only final blocks are in it, so it stands.
+  defp kept(nu8) do
+    case Stats.kept("post_quantum") do
+      %{"height" => h, "coins" => %{}} = state when is_integer(h) and h >= nu8 - 1 -> state
+      _none -> nil
+    end
+  end
+
+  defp read(h, tip) do
+    with {:ok, %{"tx" => _} = block} = answer <- Zcashex.getblock(h, 2) do
+      Stats.note(block, tip)
+      answer
+    end
+  end
 
   @doc """
   Reads the blocks after `state`'s up to `final` (at most #{@batch}, 4 at a

@@ -298,6 +298,30 @@ defmodule ZcashExplorerWeb.Components do
     """
   end
 
+  @doc """
+  6.12 for `Home.mix/1`: the kinds that touched a shielded pool under one
+  bracket, transparent open beside them. `span` names the blocks counted
+  ("Last 3,456 blocks (24 h)"), for the bar's accessible name.
+  """
+  def kinds_bar(assigns) do
+    m = assigns.mix
+
+    assigns =
+      assign(assigns,
+        bar: for({kind, n} <- m.kinds, n > 0, kind != :transparent, do: {kind, n}),
+        transparent: m.total - m.shielded
+      )
+
+    ~H"""
+    <p class="cap-l">Touched a shielded pool</p>
+    <div class="pbar-bracket" aria-hidden="true"><i style={"--w:#{@mix.shielded}"}></i><i style={"--w:#{@transparent}"}></i></div>
+    <div class="pbar mixbar" role="img" aria-label={"#{@span}, #{Format.int(@mix.total)} non-coinbase transactions: " <> Enum.map_join(@mix.kinds, ", ", fn {k, n} -> "#{String.downcase(Kind.label(k))} #{Format.int(n)} (#{Format.percent(n, @mix.total, 1)})" end)}>
+      <%= if @bar != [] do %><span class="pbar-g" style={"--w:#{@mix.shielded}"}><%= for {kind, n} <- @bar do %><span class={ZcashExplorerWeb.BlockView.tile_class(kind)} style={"--w:#{n}"}></span><% end %></span><% end %>
+      <%= if @transparent > 0 do %><span class="hollow" style={"--w:#{@transparent}"}><span>Transparent</span></span><% end %>
+    </div>
+    """
+  end
+
   @doc ~S|6.6: computed by this explorer. `text` names an estimate's basis: "≈ 25 s/block".|
   def derived(assigns) do
     assigns = assign_new(assigns, :text, fn -> "derived" end)

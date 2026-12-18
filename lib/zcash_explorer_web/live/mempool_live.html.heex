@@ -18,6 +18,8 @@
   <div class="eq mp-figs">
     <.figure label="Fees offered"><.zec zat={Enum.sum(fees)} /><span class="fig-u"><%= @unit %></span></.figure>
     <%= if oldest do %><% {t, age} = oldest %><.figure label="Longest wait"><time class="num" datetime={iso(t)} data-age={age}><%= Format.age(age) %></time></.figure><% end %>
+    <%!-- Measured, not the 25 s target the strip gives. --%>
+    <%= if d = @day do %><.figure label="Next block in" caption={"Mean #{Format.secs(d.interval.mean)} s over the last #{Format.int(d.blocks)} blocks (24 h)"}><span class="num"><%= Format.secs(d.interval.median) %></span><span class="fig-u">s median</span><span class="num fig-2"><%= d.interval.p90 %></span><span class="fig-u">s for 9 in 10</span></.figure><% end %>
   </div>
 
   <% map = Treemap.layout(@rows, 1280, 120) %>

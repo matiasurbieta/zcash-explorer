@@ -22,7 +22,7 @@
     <%!-- A replaced block's banner, under the head, says what it means. --%>
     <%= case status do %>
       <% {:confirmed, _c, at, wait} -> %>
-      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small num">Final when the tip reaches <.height h={at} /><%= if target do %>, ≈ <%= wait %> at 25 s per block<% end %>.</p></div></aside>
+      <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small num">Final when the tip reaches <.height h={at} /><%= if target do %>, ≈ <%= wait %><% end %>.</p></div></aside>
       <% :final -> %>
       <aside class="blk-rail" aria-label="Block facts"><div class="blk-fin"><p class="eyebrow">Finality</p><p class="small">Final after 100 confirmations: the network can no longer replace this block.</p></div></aside>
       <% :replaced -> %>
@@ -216,10 +216,13 @@
         <p class="eyebrow">Size</p>
         <p class="fig-v num"><%= Format.int(size) %><span class="fig-u">B of 2,000,000 B</span></p>
         <div class="gauge">
-          <p class="g-top" aria-hidden="true"><b class="at0" style="--x:0"><%= Facts.full(@block) %></b></p>
-          <div class="g-bar" role="img" aria-label={"#{Format.int(size)} of 2,000,000 bytes used, #{Facts.full(@block)}"}><i style={"--w:#{pct(size, 2_000_000)}"}></i></div>
+          <%!-- The largest of the blocks before it: labelled where the label fits beside this block's. --%>
+          <% max_x = if @before, do: pct(@before.size.max, 2_000_000) %>
+          <p class="g-top" aria-hidden="true"><b class="at0" style="--x:0"><%= Facts.full(@block) %></b><%= if max_x && max_x >= 15 do %><span class={if max_x > 70, do: "end"} style={"--x:#{max_x}"}>largest before</span><% end %></p>
+          <div class="g-bar" role="img" aria-label={"#{Format.int(size)} of 2,000,000 bytes used, #{Facts.full(@block)}#{if @before, do: ". The largest of the #{Format.int(@before.blocks)} blocks before it used #{Format.int(@before.size.max)} bytes, #{Format.percent(@before.size.max, 2_000_000)}"}"}><i style={"--w:#{pct(size, 2_000_000)}"}></i><%= if max_x do %><span class="g-t" style={"--x:#{max_x}"}></span><% end %></div>
           <p class="g-x num" aria-hidden="true"><span>0</span><span>500 kB</span><span>1 MB</span><span>1.5 MB</span><span>2 MB</span></p>
         </div>
+        <%= if b = @before do %><p class="small num cap-before"><%= times(size, b.size.mean) %> the mean of the <%= Format.int(b.blocks) %> blocks before it (<%= Format.int(b.size.mean) %>&nbsp;B); the largest was <%= Format.int(b.size.max) %>&nbsp;B.</p><% end %>
         <%= if parts = size_parts(@block, @txs) do %><p class="small num">Transactions <%= Format.int(elem(parts, 0)) %>&nbsp;B, header <%= Format.int(elem(parts, 1)) %>&nbsp;B, transaction count&nbsp;<%= elem(parts, 2) %>&nbsp;B.</p><% end %>
       </div>
       <div class="fig">
@@ -234,6 +237,7 @@
           <%!-- The target (a fifth of the scale) takes the second quarter's place, so its number is always on the gauge. --%>
           <p class="g-x num" aria-hidden="true"><%= for q <- 0..4 do %><%= if q == 1 and target do %><span class="g-tx" style={"--x:#{pct(target, scale)}"}>target <%= target %> s</span><% else %><span><%= div(scale * q, 4) %> s</span><% end %><% end %></p>
         </div>
+        <%= if i = @before && @before.interval do %><p class="small num cap-before">Of the <%= Format.int(@before.blocks) %> blocks before it, half came within <%= Format.secs(i.median) %>&nbsp;s and 9 in 10 within <%= i.p90 %>&nbsp;s.</p><% end %>
         <% else %>
         <p class="fig-v"><%= if h == 0, do: "First block", else: "Not available" %></p>
         <% end %>

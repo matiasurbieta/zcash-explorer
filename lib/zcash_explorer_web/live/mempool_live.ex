@@ -3,7 +3,8 @@ defmodule ZcashExplorerWeb.MempoolLive do
   Mempool, the v2 Mempool board. One process per visitor and no timers: the
   page is drawn from what MempoolWarmer pushes on the `mempool` topic, and
   the strip also from `recent_blocks`, whose tip the expiry column counts
-  from. Everything comes from the cache, so a visit asks the node nothing.
+  from. Everything comes from the cache, and the block spacing from
+  `Blocks.Stats`' memory, so a visit asks the node nothing.
   """
   use ZcashExplorerWeb, :live_view
 
@@ -48,6 +49,8 @@ defmodule ZcashExplorerWeb.MempoolLive do
       txs: txs,
       rows: rows(txs),
       now: now,
+      # the last 3,456 blocks' spacing, once the store holds them
+      day: ZcashExplorer.Blocks.Stats.day(),
       strip: Strip.build(socket.assigns.blocks, Strip.mempool(txs), now)
     )
   end

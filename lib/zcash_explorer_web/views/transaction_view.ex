@@ -7,7 +7,8 @@ defmodule ZcashExplorerWeb.TransactionView do
   alias ZcashExplorerWeb.{CacheControl, Flow, SearchController}
 
   # zebra can reorg the last 99 blocks: a transaction is final at 100
-  # confirmations. Every "≈" counts NU7's 25 s target spacing.
+  # confirmations. Every "≈" counts the mean spacing of the last 3,456
+  # blocks when `Blocks.Stats` holds them, else NU7's 25 s target.
   @final 100
   @spacing 25
   # Rows each side of the From → To list shows before the rest fold.
@@ -15,9 +16,11 @@ defmodule ZcashExplorerWeb.TransactionView do
   @doc """
   Where `tx` stands: `:final`, `{:confirmed, n, final_at, wait}`, `:pending`
   (in the mempool) or `:replaced`: zebra found it only in a block a reorg took
-  off the best chain, and answers height -1 (with 0 confirmations).
+  off the best chain, and answers height -1 (with 0 confirmations). `wait`
+  names its basis: "34 min at 25 s per block", or "34 min at 25.2 s per block
+  (24 h mean)" with `day`, the store's last 3,456 blocks.
   """
-  def status(tx) do
+  def status(tx, day \\ ZcashExplorer.Blocks.Stats.day()) do
     n = tx["confirmations"]
 
     cond do
@@ -25,7 +28,7 @@ defmodule ZcashExplorerWeb.TransactionView do
         :final
 
       is_integer(n) and n > 0 ->
-        {:confirmed, n, tx["height"] + @final - 1, wait((@final - n) * @spacing)}
+        {:confirmed, n, tx["height"] + @final - 1, wait(@final - n, day)}
 
       tx["height"] == -1 ->
         :replaced
@@ -38,6 +41,11 @@ defmodule ZcashExplorerWeb.TransactionView do
   # The wait for the blocks left, to the nearest minute: 81 blocks at 25 s are
   # 33.75 min, so ≈ 34 min (Format.age, which ages count up with, cuts down).
   # At most 99 blocks are left, under an hour.
+  defp wait(blocks, %{interval: %{mean: mean}}),
+    do: "#{wait(round(blocks * mean))} at #{Format.secs(mean)} s per block (24 h mean)"
+
+  defp wait(blocks, _no_day), do: "#{wait(blocks * @spacing)} at #{@spacing} s per block"
+
   defp wait(s) when s < 60, do: "#{s} s"
   defp wait(s), do: "#{div(s + 30, 60)} min"
 

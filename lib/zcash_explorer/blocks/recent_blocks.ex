@@ -6,7 +6,8 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
 
   A tick costs one getbestblockhash while the tip stands still, and
   getblockcount plus one getblock for the tip and one per new block when it
-  moves.
+  moves. Each tick's window also goes to `Blocks.Stats`, which keeps a row
+  per block for the 24-hour figures: no call of its own.
 
   Blocks near the tip can be reverted by a reorg (zebra finalizes only beyond
   99 blocks), so cached blocks are re-checked every tick: walking down from the
@@ -18,6 +19,7 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
   use Cachex.Warmer
   require Logger
 
+  alias ZcashExplorer.Blocks.Stats
   alias ZcashExplorer.Cache
   alias ZcashExplorer.Transactions.{Kind, Summary}
 
@@ -42,6 +44,9 @@ defmodule ZcashExplorer.Blocks.RecentBlocks do
             "recent_blocks",
             {:recent_blocks, blocks}
           )
+
+      # Every tick, so the store also sees when it may start its backfill.
+      Stats.feed(blocks)
 
       # Rewritten every tick even when unchanged, so the cache's one-hour
       # expiry never drops it.

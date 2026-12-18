@@ -156,13 +156,13 @@ defmodule ZcashExplorer.HomeTest do
   describe "interval/1" do
     test "gives the mean and median of the window's 20 intervals" do
       # 507 s over 20 intervals; the middle two are 16 and 17 s.
-      assert Home.interval(window()) == %{count: 20, mean: 25.4, median: 16.5}
+      assert %{count: 20, mean: 25.4, median: 16.5} = Home.interval(window())
     end
 
     test "skips a gap in the window, and needs two consecutive blocks" do
       [a, b, c | _] = window()
       assert Home.interval([a, c]) == nil
-      assert Home.interval([a, b]) == %{count: 1, mean: 6.0, median: 6.0}
+      assert Home.interval([a, b]) == %{count: 1, mean: 6.0, median: 6.0, p90: 6, max: 6}
       assert Home.interval([]) == nil
     end
   end
@@ -287,7 +287,86 @@ defmodule ZcashExplorer.HomeTest do
       Cachex.put_many(:app_cache, pairs)
       assert {:ok, again} = warm()
       assert List.keyfind(again, "nu63_pools", 0) == List.keyfind(pairs, "nu63_pools", 0)
-      refute_received {:rpc, "getblock", _}
+      refute_received {:rpc, "getblock", ["3428143", 1]}
+    end
+
+    # The node's own getblock(h, 1) answers at the 31 day marks under #3,688,552.
+    defp marks, do: fixture("chain/pool_history_3688552.json")["blocks"]
+
+    defp getblocks(acc \\ []) do
+      receive do
+        {:rpc, "getblock", [h, 1]} -> getblocks([String.to_integer(h) | acc])
+      after
+        0 -> Enum.sort(acc)
+      end
+    end
+
+    test "reads the pools at the last 31 day marks once: 31 calls, then none, then one a day" do
+      Cachex.put(:app_cache, "metrics", %{@metrics | "blocks" => 3_688_552})
+      Cachex.put(:app_cache, "nu63_pools", Map.take(@nu63, ~w(height time valuePools)))
+      StubNode.serve([], marks())
+
+      assert {:ok, pairs} = warm()
+      {"pool_history", history} = List.keyfind(pairs, "pool_history", 0)
+      heights = for i <- 30..0//-1, do: 3_687_552 - i * 3_456
+      assert getblocks() == heights
+      assert Enum.sort(Map.keys(history)) == heights
+      # final at that tip, each a multiple of 3,456
+      assert Enum.all?(heights, &(rem(&1, 3_456) == 0 and &1 <= 3_688_552 - 99))
+
+      # A sample is the block's own pools, in integer zats.
+      assert history[3_687_552] == %{
+               time: 1_797_541_236,
+               supply: 1_710_123_023_856_707,
+               shielded: 491_489_394_538_837,
+               share: "28.74%",
+               pools: [
+                 {"transparent", 1_210_278_223_213_720},
+                 {"sprout", 1_222_421_094_946},
+                 {"sapling", 24_789_549_662_606},
+                 {"orchard", 23_564_714_221_731},
+                 {"lockbox", 8_344_768_605_852},
+                 {"ironwood", 441_912_709_559_554},
+                 {"fdldf", 10_637_498_298}
+               ]
+             }
+
+      assert [{3_583_872, _} | _] = samples = Home.history(history)
+      assert length(samples) == 31
+
+      Cachex.put_many(:app_cache, pairs)
+      assert {:ok, _again} = warm()
+      assert getblocks() == []
+
+      # The next mark (#3,691,008) is final from #3,691,107: the oldest goes.
+      next = marks() |> List.last() |> Map.merge(%{"height" => 3_691_008, "hash" => "next"})
+      later = Home.pool_history(history, 3_691_107, fn 3_691_008 -> {:ok, next} end)
+      assert Enum.sort(Map.keys(later)) == tl(heights) ++ [3_691_008]
+      assert Home.pool_history(history, 3_691_106, fn _ -> flunk("not final yet") end) == history
+    end
+
+    test "a mark the node did not give leaves the history incomplete, and is asked again" do
+      [_missing | rest] = marks()
+
+      fetch = fn h ->
+        Enum.find_value(rest, {:error, "timeout"}, &(&1["height"] == h && {:ok, &1}))
+      end
+
+      history = Home.pool_history(%{}, 3_688_552, fetch)
+      assert map_size(history) == 30
+      assert Home.history(history) == nil
+
+      test = self()
+
+      again =
+        Home.pool_history(history, 3_688_552, fn h ->
+          send(test, {:asked, h})
+          {:ok, hd(marks())}
+        end)
+
+      assert_received {:asked, 3_583_872}
+      refute_received {:asked, _}
+      assert length(Home.history(again)) == 31
     end
 
     test "does not keep an activation block inside the reorg window" do
@@ -328,8 +407,12 @@ defmodule ZcashExplorer.HomeTest do
       {"post_quantum", %{"height" => 3_674_421, "final" => 3_674_421, "coins" => %{"t:0" => 7}}}
     ])
 
+    # the day's rows, in the store's memory
+    ZcashExplorer.StubDay.fill(@tip)
+
     figures = Home.figures()
     assert figures.post_quantum == %{zat: 7, coins: 1, height: 3_674_421}
+    assert %{blocks: 3_456, to: @tip, mix: %{total: 1_728, share: "50.0%"}} = figures.day
 
     assert Enum.all?(figures, fn {_name, value} -> value not in [nil, []] end)
     assert figures.hashrate == 36_935_868_762
