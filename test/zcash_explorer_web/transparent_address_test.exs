@@ -212,7 +212,9 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
       # in at most 12 windows, asked once.
       assert length(rpcs("getaddressbalance")) == 1
       assert length(rpcs("getaddressutxos")) == 1
-      assert length(rpcs("getaddresstxids")) <= 12
+
+      # The walk's windows, plus one for the address's own txids (the net needs no strangers' inputs).
+      assert length(rpcs("getaddresstxids")) <= 13
     end
 
     test "the unspent total equals the balance when the list is whole" do

@@ -194,6 +194,9 @@ defmodule ZcashExplorerWeb.FormsTest do
 
   describe "viewing key" do
     setup do
+      # The form defaults to Canopy only without a cached tip, which another
+      # test or the metrics warmer may have left.
+      Cachex.del(:app_cache, "metrics")
       dir = Path.join(System.tmp_dir!(), "fake-docker-#{System.unique_integer([:positive])}")
       File.mkdir_p!(dir)
 

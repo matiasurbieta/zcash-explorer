@@ -76,7 +76,7 @@ defmodule ZcashExplorerWeb.AddressController do
   end
 
   defp csv(address, before, cursor?) do
-    with {:ok, rows, _older} <- History.page(address, before, @csv_rows) do
+    with {:ok, rows, _older} <- History.page(address, before, @csv_rows, own_inputs: true) do
       rows = Enum.take(rows, @csv_rows)
       # This route runs no pipeline, so no ConfigInjector assign.
       network = Application.get_env(:zcash_explorer, Zcashex)[:zcash_network]
@@ -172,7 +172,7 @@ defmodule ZcashExplorerWeb.AddressController do
     # One walk from the tip counts the transactions; the first page lists
     # from the same walk.
     walk = History.walk(address, tip1, @count_cap)
-    opts = if before == tip1, do: [walk: walk], else: []
+    opts = if before == tip1, do: [walk: walk, own_inputs: true], else: [own_inputs: true]
 
     with {:ok, %{"balance" => balance, "received" => received}} <- Task.await(balance, 35_000),
          {:ok, ids, whole?} <- walk,

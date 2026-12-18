@@ -168,4 +168,44 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert {:ok, ids, false} = History.walk(@addr, 3_001, 50, txids: txids)
     assert hd(ids) == "3000-300"
   end
+
+  test "own_inputs resolves only the inputs the address could have owned, and the net stays exact" do
+    parent = self()
+
+    # #200 spends this address's 50,000 from "mine" plus two strangers' outputs, paying it 1,000 back.
+    spend = %{
+      "txid" => "spend",
+      "height" => 200,
+      "vin" => [
+        %{"txid" => "s1", "vout" => 0},
+        %{"txid" => "mine", "vout" => 0},
+        %{"txid" => "s2", "vout" => 0}
+      ],
+      "vout" => [%{"n" => 0, "valueZat" => 1_000, "scriptPubKey" => %{"addresses" => [@addr]}}]
+    }
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, ["mine", "spend"]} end,
+      tx: fn "spend" -> {:ok, spend} end,
+      outputs: fn txid ->
+        send(parent, {:outputs, txid})
+
+        [
+          %{
+            "n" => 0,
+            "valueZat" => 50_000,
+            "value" => 0.0005,
+            "scriptPubKey" => %{"addresses" => [@addr]}
+          }
+        ]
+      end,
+      walk: {:ok, ["spend"], true},
+      own_inputs: true
+    ]
+
+    assert {:ok, [row], nil} = History.page(@addr, 300, 50, opts)
+    assert row["delta_zat"] == 1_000 - 50_000
+    assert_received {:outputs, "mine"}
+    refute_received {:outputs, "s" <> _}
+  end
 end

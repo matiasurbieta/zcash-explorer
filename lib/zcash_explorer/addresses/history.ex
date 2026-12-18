@@ -30,6 +30,11 @@ defmodule ZcashExplorer.Addresses.History do
   (outputs to the address minus inputs from it; nil when an input could not be
   resolved) and `fee_zat` (`Fee.zat/1`).
 
+  `own_inputs: true` (the address page and its CSV, which show no fee)
+  resolves only the inputs funded by the address's own transactions, as wide
+  rows always do: the net stays exact and `fee_zat` may read nil. Without it
+  (the API, which returns fees) every input of a row is resolved.
+
   Tests replace the node with `txids: fn addr, start, stop`, `tx: fn txid` and
   `outputs: fn txid` in `opts`. `walk:` hands over a `walk/4` already made
   from the same `before`, so the address page counts and lists with one walk.
@@ -171,10 +176,12 @@ defmodule ZcashExplorer.Addresses.History do
         _ -> []
       end)
 
-    mine = if Enum.any?(raws, &wide?/1), do: own_txids(addr, raws, opts)
+    own? = Keyword.get(opts, :own_inputs, false)
+    spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
+    mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
     raws
-    |> Task.async_stream(&row(&1, addr, outputs, mine),
+    |> Task.async_stream(&row(&1, addr, outputs, mine, own?),
       max_concurrency: @concurrency,
       timeout: 30_000,
       on_timeout: :kill_task
@@ -185,8 +192,11 @@ defmodule ZcashExplorer.Addresses.History do
     end)
   end
 
-  defp row(raw, addr, outputs, mine) do
-    if wide?(raw) do
+  # A page that wants only the net, with the address's history at hand,
+  # skips the funding transactions of strangers' inputs. Without that history
+  # (more than zebra's 100,000-match cap) it resolves them as the API does.
+  defp row(raw, addr, outputs, mine, own?) do
+    if wide?(raw) or (own? and mine != nil) do
       # Without the address's history (the node did not answer), nothing is resolved and the net is unknown.
       own = fn txid -> if mine && MapSet.member?(mine, txid), do: outputs.(txid), else: [] end
       raw = Prevouts.enrich(raw, own)
@@ -210,7 +220,7 @@ defmodule ZcashExplorer.Addresses.History do
   # Every txid of the address up to the newest row: a funding transaction is never newer than its spend.
   defp own_txids(addr, raws, opts) do
     txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
-    top = raws |> Enum.map(&(&1["height"] || 0)) |> Enum.max()
+    top = raws |> Enum.map(&(&1["height"] || 0)) |> Enum.max(fn -> 0 end)
 
     case top > 0 && txids.(addr, 1, top) do
       {:ok, ids} -> MapSet.new(ids)
