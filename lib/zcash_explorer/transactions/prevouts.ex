@@ -11,6 +11,11 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   `valueSat` that `Fee` needs. An input that cannot be resolved (a timeout, a
   failed fetch) is left as it was, and the fee then reads as unknown.
 
+  Lookups stop starting after 15 seconds: a sweep of 888 inputs took 25 s
+  and others passed nginx's 36 s, which then answered 504. The inputs not
+  reached read "Not available" and the page is not kept for a day, so a
+  reload, with the outputs already resolved cached for an hour, finishes it.
+
   Only the funding transaction's outputs are cached. They are fixed by its txid,
   so a reorg can move the transaction but never change them, and they are a
   fraction of the full transaction with its raw hex.
@@ -20,17 +25,27 @@ defmodule ZcashExplorer.Transactions.Prevouts do
 
   @concurrency 8
   @timeout 12_000
+  @budget 15_000
 
-  @doc "`outputs` maps a funding txid to its outputs (vout, then pqvout); tests pass a stub."
-  def enrich(%{} = tx, outputs \\ &outputs/1) do
-    tx = Map.put(tx, "vin", resolve(tx["vin"] || [], outputs))
+  @doc """
+  `outputs` maps a funding txid to its outputs (vout, then pqvout); tests
+  pass a stub, and a shorter `budget` in ms.
+  """
+  def enrich(%{} = tx, outputs \\ &outputs/1, budget \\ @budget) do
+    deadline = System.monotonic_time(:millisecond) + budget
+    tx = Map.put(tx, "vin", resolve(tx["vin"] || [], outputs, deadline))
     # Post-quantum inputs (v7, ZIP 273) spend a pqvout, whose n follows the vout numbering.
-    if pqvin = tx["pqvin"], do: Map.put(tx, "pqvin", resolve(pqvin, outputs)), else: tx
+    if pqvin = tx["pqvin"], do: Map.put(tx, "pqvin", resolve(pqvin, outputs, deadline)), else: tx
   end
 
-  defp resolve(inputs, outputs) do
+  defp resolve(inputs, outputs, deadline) do
     inputs
-    |> Task.async_stream(&enrich_input(&1, outputs),
+    |> Task.async_stream(
+      fn input ->
+        if System.monotonic_time(:millisecond) < deadline,
+          do: enrich_input(input, outputs),
+          else: input
+      end,
       max_concurrency: @concurrency,
       timeout: @timeout,
       on_timeout: :kill_task

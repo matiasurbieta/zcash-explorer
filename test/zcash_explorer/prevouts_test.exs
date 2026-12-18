@@ -48,4 +48,28 @@ defmodule ZcashExplorer.Transactions.PrevoutsTest do
     tx = %{"vin" => [%{"coinbase" => "0332243300"}]}
     assert Prevouts.enrich(tx, &outputs/1) == tx
   end
+
+  test "lookups stop starting at the budget; the inputs not reached stay unresolved" do
+    inputs = for i <- 1..40, do: %{"txid" => "f#{i}", "vout" => 0}
+
+    outputs = fn _txid ->
+      Process.sleep(50)
+
+      [
+        %{
+          "n" => 0,
+          "value" => 0.0001,
+          "valueZat" => 10_000,
+          "scriptPubKey" => %{"addresses" => ["t1A"]}
+        }
+      ]
+    end
+
+    {micros, tx} = :timer.tc(fn -> Prevouts.enrich(%{"vin" => inputs}, outputs, 120) end)
+    resolved = Enum.count(tx["vin"], &is_integer(&1["valueSat"]))
+
+    assert resolved >= 8 and resolved < 40
+    assert length(tx["vin"]) == 40
+    assert micros < 400_000, "took #{div(micros, 1000)} ms for a 120 ms budget"
+  end
 end
