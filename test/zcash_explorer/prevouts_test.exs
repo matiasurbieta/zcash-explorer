@@ -72,4 +72,16 @@ defmodule ZcashExplorer.Transactions.PrevoutsTest do
     assert length(tx["vin"]) == 40
     assert micros < 400_000, "took #{div(micros, 1000)} ms for a 120 ms budget"
   end
+
+  test "a cached funding transaction keeps n, zats and address, and reads back as outputs" do
+    key = "vouts:packed-#{System.unique_integer([:positive])}"
+    Cachex.put(:app_cache, key, [{3, 23_670_635, ["t1A"]}])
+    on_exit(fn -> Cachex.del(:app_cache, key) end)
+
+    assert [output] = Prevouts.outputs(String.replace_prefix(key, "vouts:", ""))
+    assert output["n"] == 3 and output["valueZat"] == 23_670_635 and output["value"] == 0.23670635
+
+    tx = Prevouts.enrich(%{"vin" => [%{"txid" => "f", "vout" => 3}]}, fn "f" -> [output] end)
+    assert [%{"address" => "t1A", "valueSat" => 23_670_635}] = tx["vin"]
+  end
 end

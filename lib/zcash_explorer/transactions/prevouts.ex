@@ -72,27 +72,46 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   defp enrich_input(input, _outputs), do: input
 
   @doc """
-  The outputs of funding transaction `txid`, kept for an hour: only what an
-  input needs from each (n, value, address). Whole outputs, with their
-  scripts, filled the cache with a gigabyte in two hours.
+  The outputs of funding transaction `txid`, kept for ten minutes, long
+  enough for a reload to finish a page the budget cut. Only what an input
+  needs is kept, as `{n, zat, addresses}`: whole outputs filled the cache with
+  a gigabyte in two hours, and maps of n, value and address still took 986 MB
+  for 7,108 funding transactions (mining pools pay up to 2,501 outputs in one).
   """
   def outputs(txid) do
+    key = "vouts:" <> txid
+
     fallback = fn ->
       case Zcashex.getrawtransaction(txid, 1) do
-        {:ok, tx} -> {:commit, Enum.map(Kind.outputs(tx), &slim/1)}
+        {:ok, tx} -> {:commit, Enum.map(Kind.outputs(tx), &pack/1)}
         {:error, _reason} -> {:ignore, []}
       end
     end
 
-    case Cachex.fetch(:app_cache, "vouts:" <> txid, ZcashExplorer.SlowLog.carry(fallback)) do
-      {status, outputs} when status in [:ok, :commit] and is_list(outputs) -> outputs
-      _ -> []
+    case Cachex.fetch(:app_cache, key, ZcashExplorer.SlowLog.carry(fallback)) do
+      {:commit, packed} ->
+        Cachex.expire(:app_cache, key, :timer.minutes(10))
+        Enum.map(packed, &unpack/1)
+
+      {:ok, packed} when is_list(packed) ->
+        Enum.map(packed, &unpack/1)
+
+      _ ->
+        []
     end
   end
 
-  defp slim(output) do
-    output
-    |> Map.take(["n", "value", "valueZat"])
-    |> Map.put("scriptPubKey", %{"addresses" => get_in(output, ["scriptPubKey", "addresses"])})
+  defp pack(output) do
+    zat = output["valueZat"] || round(output["value"] * 100_000_000)
+    {output["n"], zat, get_in(output, ["scriptPubKey", "addresses"])}
+  end
+
+  defp unpack({n, zat, addresses}) do
+    %{
+      "n" => n,
+      "value" => zat / 100_000_000,
+      "valueZat" => zat,
+      "scriptPubKey" => %{"addresses" => addresses}
+    }
   end
 end
