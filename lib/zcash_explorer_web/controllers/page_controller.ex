@@ -65,10 +65,6 @@ defmodule ZcashExplorerWeb.PageController do
     |> render("disclosure.html", v21: true, page_title: "Payment disclosure · Zcash Explorer")
   end
 
-  def mempool(conn, _params) do
-    render(conn, "mempool.html", live: true, page_title: "Zcash Mempool")
-  end
-
   # Counts from the warmers' getpeerinfo, never the peers' addresses, and
   # the node's own getinfo and getblockchaininfo. The warmers refresh them
   # every 15 to 60 s.

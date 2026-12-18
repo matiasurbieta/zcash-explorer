@@ -29,7 +29,7 @@ defmodule ZcashExplorerWeb.Treemap do
 
     items =
       for {tx, n} <- Enum.with_index(txs, 1),
-          do: %{n: n, tx: tx, kind: Kind.of(tx), weight: max(bytes(tx), floor)}
+          do: %{n: n, tx: tx, kind: kind(tx), weight: max(bytes(tx), floor)}
 
     total = Enum.sum(Enum.map(items, & &1.weight))
     items = items |> Enum.map(&Map.put(&1, :area, &1.weight * w * h / total))
@@ -45,6 +45,10 @@ defmodule ZcashExplorerWeb.Treemap do
 
     %{left: left * 100 / w, floor: floor, tiles: tiles}
   end
+
+  # The mempool's entries carry their kind, nil until read (drawn last).
+  defp kind(%{"kind" => kind}), do: kind
+  defp kind(tx), do: Kind.of(tx)
 
   defp bytes(tx), do: tx["size"] || div(byte_size(tx["hex"] || ""), 2)
 

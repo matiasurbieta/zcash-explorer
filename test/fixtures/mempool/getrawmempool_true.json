@@ -1,0 +1,57 @@
+{
+ "016f3a1d42427edaba530f796f74160f9f06160c28ec5a2e7324ce647d8d5f28": {
+  "size": 9247,
+  "fee": 4.8e-05,
+  "modifiedfee": 4.8e-05,
+  "time": 1797567452,
+  "height": 3688574,
+  "descendantcount": 1,
+  "descendantsize": 9247,
+  "descendantfees": 4800,
+  "depends": []
+ },
+ "2d26f9131475264cf7e8a47096a3bd250cbda313329d3abe494336767f5d40e2": {
+  "size": 537,
+  "fee": 0.000537,
+  "modifiedfee": 0.000537,
+  "time": 1797567393,
+  "height": 3688571,
+  "descendantcount": 1,
+  "descendantsize": 537,
+  "descendantfees": 53700,
+  "depends": []
+ },
+ "0194b98ee6d44f3aab66bb53ea2afa5f9239640b16040eba7f758964f1ec5ff4": {
+  "size": 9314,
+  "fee": 3e-05,
+  "modifiedfee": 3e-05,
+  "time": 1797567364,
+  "height": 3688570,
+  "descendantcount": 1,
+  "descendantsize": 9314,
+  "descendantfees": 3000,
+  "depends": []
+ },
+ "4f3c21c81126b199594afe5765222bf2a9259737da4ba51321068349f7567e1d": {
+  "size": 384,
+  "fee": 0.0001,
+  "modifiedfee": 0.0001,
+  "time": 1797567413,
+  "height": 3688572,
+  "descendantcount": 1,
+  "descendantsize": 384,
+  "descendantfees": 10000,
+  "depends": []
+ },
+ "72eb1d2d7925964dc2fe0b1e36a423718b42a609cccbef8ee1441efa19ebed9b": {
+  "size": 241,
+  "fee": 0.0005,
+  "modifiedfee": 0.0005,
+  "time": 1797567375,
+  "height": 3688570,
+  "descendantcount": 1,
+  "descendantsize": 241,
+  "descendantfees": 50000,
+  "depends": []
+ }
+}

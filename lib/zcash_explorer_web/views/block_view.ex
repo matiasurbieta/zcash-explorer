@@ -343,7 +343,4 @@ defmodule ZcashExplorerWeb.BlockView do
     </a>
     """
   end
-
-  # Legacy helper: RawMempoolLive still reads it.
-  def mined_time_rel(timestamp), do: Format.age(System.os_time(:second) - timestamp) <> " ago"
 end

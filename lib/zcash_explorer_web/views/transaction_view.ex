@@ -12,7 +12,7 @@ defmodule ZcashExplorerWeb.TransactionView do
   @spacing 25
   # Rows each side of the From → To list shows before the rest fold.
   @io_shown 5
-  # Legacy pages (raw mempool, address, payment disclosure) still print floats.
+  # The legacy address page still prints floats.
   def format_zec(value) when value == nil do
     ""
   end

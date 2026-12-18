@@ -1,0 +1,63 @@
+<.strip strip={@strip} live={true} />
+<% bytes = Enum.sum(for tx <- @rows, do: tx["size"]) %>
+<% tip = tip(@blocks) %>
+<main class="wrap mp">
+  <div class="masthead">
+    <p class="eyebrow">Mempool</p>
+    <h1>Transactions waiting for a block</h1>
+    <%!-- The strip gives the count and the bytes; this says what they come to. --%>
+    <%= cond do %>
+    <% @txs == nil -> %><p class="standfirst">Not available</p>
+    <% @rows == [] -> %><p class="standfirst">No transactions waiting.</p>
+    <% true -> %><p class="standfirst num"><%= fit(@rows, bytes) %></p>
+    <% end %>
+  </div>
+  <%= if @rows != [] do %>
+  <% fees = for tx <- @rows, zat = fee_zat(tx), do: zat %>
+  <% oldest = @rows |> Enum.map(&waiting(&1, @now)) |> Enum.reject(&is_nil/1) |> Enum.min(fn -> nil end) %>
+  <div class="eq mp-figs">
+    <.figure label="Fees offered"><.zec zat={Enum.sum(fees)} /><span class="fig-u"><%= @unit %></span></.figure>
+    <%= if oldest do %><% {t, age} = oldest %><.figure label="Longest wait"><time class="num" datetime={iso(t)} data-age={age}><%= Format.age(age) %></time></.figure><% end %>
+  </div>
+
+  <% map = Treemap.layout(@rows, 1280, 120) %>
+  <% kinds = map.tiles |> Enum.map(& &1.kind) |> Enum.uniq() %>
+  <section class="sec" aria-labelledby="next-h">
+    <.section_head id="next-h" eyebrow="Next block" title="What is waiting, by size" prov={"getrawmempool true · as of #{Format.clock(@now)}"} />
+    <div class="map mp-map">
+      <div class="tiles" role="group" aria-label="Waiting transactions, area by size in bytes">
+        <%= for t <- map.tiles do %><.tile t={t} /><% end %>
+      </div>
+    </div>
+    <div class="map-foot">
+      <p class="small num">Area is size in bytes<%= if length(@rows) > 1 do %> (<%= Format.int(map.floor) %>&nbsp;B minimum)<% end %>. A projection: a miner may build its block before a transaction arrives.</p>
+      <ul class="legend">
+        <%= if :fully in kinds do %><li><span class="sw k-fully hatch" aria-hidden="true"></span>Hatched: amounts hidden by design</li><% end %>
+        <%= if :transparent in kinds do %><li><span class="sw hollow" aria-hidden="true"></span>Open: everything public</li><% end %>
+        <%= if nil in kinds do %><li><span class="sw k-none" aria-hidden="true"></span>Grey: kind not read yet</li><% end %>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="pending-h">
+    <.section_head id="pending-h" eyebrow="Largest first" title="Pending transactions" prov="getrawmempool true · getrawtransaction per tx" />
+    <div class="scroll-x mp-list">
+      <table class="t dense mp-t" aria-labelledby="pending-h">
+        <thead><tr><th scope="col">Txid</th><th scope="col">Kind</th><th scope="col" class="r">Size</th><th scope="col" class="r">Fee</th><th scope="col" class="r">Waiting</th><th scope="col">Expires</th></tr></thead>
+        <tbody>
+          <%= for tx <- @rows do %>
+          <tr id={"tx-#{tx["id"]}"}>
+            <th scope="row"><a class="mono" href={"/transactions/#{tx["id"]}"}><%= Format.short_hash(tx["id"]) %></a></th>
+            <td><%= if kind = tx["kind"] do %><.key_tip id={"kt-#{tx["id"]}"} key={kind_key(kind)}><.kind_stamp kind={kind} /></.key_tip><% end %></td>
+            <td class="r num"><%= Format.int(tx["size"]) %>&nbsp;B</td>
+            <td class="r num"><%= if zat = fee_zat(tx) do %><%= Format.int(zat) %><span class="unit">zats</span><% end %></td>
+            <td class="r num" data-l="Waiting"><%= case waiting(tx, @now) do %><% {t, age} -> %><time datetime={iso(t)} data-age={age}><%= Format.age(age) %></time><% nil -> %><% end %></td>
+            <td class="num" data-l="Expires"><%= expires(tx, tip) %></td>
+          </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <% end %>
+</main>

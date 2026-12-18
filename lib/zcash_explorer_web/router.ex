@@ -54,13 +54,13 @@ defmodule ZcashExplorerWeb.Router do
   scope "/", ZcashExplorerWeb do
     pipe_through :browser
 
-    # Home is a LiveView: never publicly cached, its band pushed live.
+    # Home and Mempool are LiveViews: never publicly cached, pushed live.
     live "/", HomeLive
+    live "/mempool", MempoolLive
     get "/broadcast", PageController, :broadcast
     post "/broadcast", PageController, :do_broadcast
     get "/address/:address", AddressController, :get_address
     get "/search", SearchController, :search
-    get "/mempool", PageController, :mempool
     get "/vk", PageController, :vk
     post "/vk", PageController, :do_import_vk
     get "/ua/:address", AddressController, :get_ua

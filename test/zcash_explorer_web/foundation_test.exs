@@ -72,8 +72,14 @@ defmodule ZcashExplorerWeb.FoundationTest do
   end
 
   describe "legacy.css" do
-    test "is linked before app.css on a page that has not moved to v2.1", %{conn: conn} do
-      html = html_response(get(conn, "/mempool"), 200)
+    # Only the transparent address page is left on it (Phase 12).
+    test "is linked before app.css on a page that has not moved to v2.1" do
+      html =
+        Phoenix.View.render_to_string(LayoutView, "root.html",
+          conn: ZcashExplorerWeb.Endpoint,
+          inner_content: ""
+        )
+
       assert html =~ ~r{href="/css/legacy.css".*href="/css/app.css"}s
     end
 
