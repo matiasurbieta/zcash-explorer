@@ -208,4 +208,55 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert_received {:outputs, "mine"}
     refute_received {:outputs, "s" <> _}
   end
+
+  test "an input funded by a transaction on the same page is read from the page, not the node" do
+    parent = self()
+
+    received = %{
+      "txid" => "in",
+      "height" => 100,
+      "vin" => [%{"txid" => "far", "vout" => 0}],
+      "vout" => [
+        %{
+          "n" => 0,
+          "value" => 0.00007,
+          "valueZat" => 7_000,
+          "scriptPubKey" => %{"addresses" => [@addr]}
+        }
+      ]
+    }
+
+    spent = %{
+      "txid" => "out",
+      "height" => 101,
+      "vin" => [%{"txid" => "in", "vout" => 0}],
+      "vout" => []
+    }
+
+    raws = %{"in" => received, "out" => spent}
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, ["in", "out"]} end,
+      tx: fn txid -> {:ok, raws[txid]} end,
+      outputs: fn txid ->
+        send(parent, {:outputs, txid})
+
+        [
+          %{
+            "n" => 0,
+            "value" => 0.00009,
+            "valueZat" => 9_000,
+            "scriptPubKey" => %{"addresses" => ["t1Other"]}
+          }
+        ]
+      end,
+      walk: {:ok, ["out", "in"], true}
+    ]
+
+    assert {:ok, [out, inn], nil} = History.page(@addr, 200, 50, opts)
+    assert out["delta_zat"] == -7_000
+    assert inn["delta_zat"] == 7_000
+    refute_received {:outputs, "in"}
+    assert_received {:outputs, "far"}
+  end
 end
