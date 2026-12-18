@@ -150,6 +150,7 @@ defmodule ZcashExplorerWeb.ShellTest do
         assert html =~ ~s(<header class="zx band")
         assert html =~ ~s(<a class="navlink" href="/blocks")
         assert html =~ ~s(<a class="navlink" href="/mempool")
+        assert html =~ ~s(<a class="navlink" href="/pools")
         assert html =~ ~s(<a class="navlink" href="/upgrades")
 
         for path <- ~w(/broadcast /vk /payment-disclosure /nodes),

@@ -162,8 +162,8 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 .zx .navlink:hover{color:var(--ink);text-decoration:none}
 .zx .navlink[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
 /* over the orange stale band the underline sits 4 px up, clear of it: from
-   900 px, where the nav row is the header's bottom edge */
-@media (min-width:900px){.zx header:has(.strip.stale) .navlink[aria-current="page"]{box-shadow:inset 0 -4px 0 var(--bg),inset 0 -7px 0 var(--gold)}}
+   980 px, where the nav row is the header's bottom edge */
+@media (min-width:980px){.zx header:has(.strip.stale) .navlink[aria-current="page"]{box-shadow:inset 0 -4px 0 var(--bg),inset 0 -7px 0 var(--gold)}}
 /* inside: the row is the top edge of the page */
 .zx .navlink:focus-visible{outline-offset:-2px}
 .menu{position:relative;display:flex}
@@ -183,11 +183,14 @@ html:not(.js) :is(.prefs,[data-copy],.strip:empty,.search>.keys){display:none}
 @container (max-width:279px){.search>.keys{display:none}.zx .search>input{padding-right:12px}}
 .zx .hdr>.tag{flex:none}
 /* a Testnet tag takes about 110 px: a narrower search keeps the row on one line */
-@media (min-width:900px){.hdr:has(>.tag) .search{flex-basis:110px}}
-/* 600-899: the search and Preferences on a line of their own under the logo
-   and nav, at the right (the 768 boards), never split between two lines.
+@media (min-width:980px){.hdr:has(>.tag) .search{flex-basis:110px}}
+/* 600-979: the search and Preferences on a line of their own under the logo
+   and nav, at the right (the 768 boards), never split between two lines:
+   at 360 px the search cannot stay beside the nav. From 980 the row fits on
+   one line (with "Pools" it needs 947 px, 971 with a Testnet tag); one more
+   nav link needs both measured again.
    iOS zooms into a field under 16 px when it takes focus: phones, sideways too. */
-@media (max-width:899px){.search{flex-basis:320px}.zx .search>input{font-size:16px}}
+@media (max-width:979px){.search{flex-basis:360px;max-width:360px}.zx .search>input{font-size:16px}}
 /* 5.2 Phone header, below 600 px (MobileTx). */
 @media (max-width:599px){
 header.band{position:sticky;top:0;z-index:20}
@@ -1286,6 +1289,55 @@ html:not(.js) .vk-form,html.js .vk-nojs{display:none}
 .ad-rx th[scope="col"]:first-child{width:32%}
 .ad-rx th[scope="row"] .ad-pool{flex-direction:column;align-items:flex-start}
 .ad-rx td>.mono{font-size:13px;overflow-wrap:anywhere}
+
+/* Pools (Shielded board): the supply table beside its check card, each row's
+   bar on a 0-100% track that ends in a tick; the changes on one scale either
+   side of zero. */
+.pl{display:flex;flex-wrap:wrap;align-items:flex-start;gap:48px 133px;margin-top:32px}
+.pl-main{flex:1 1 560px;min-width:0}
+.pl-side{flex:0 1 302px}
+.pl-t{min-width:600px}
+.pl-t .tag+.sub{margin-top:4px}
+.pl-sup th:last-child{width:18%}
+.pl-chg th:last-child{width:40%}
+.pl-note{max-width:760px;margin-top:8px}
+.pl-since{margin-top:32px}
+.scale{display:block;height:8px;background:var(--sunk);box-shadow:inset -1px 0 0 var(--edge)}
+.scale>i{display:block;width:calc(var(--w)*1%);min-width:2px;height:8px}
+.dv{position:relative;display:block;height:16px;background:linear-gradient(var(--ink),var(--ink)) 50% 0/1px 100% no-repeat}
+.dv>i{position:absolute;top:0;width:calc(var(--w)*.5%);min-width:2px;height:16px}
+.dv>.up{left:calc(50% + 1px)}
+.dv>.dn{right:50%}
+.checks{display:grid;gap:16px;margin-top:16px;padding:0;list-style:none}
+.checks>li{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:10px}
+.checks>li>.ic{margin-top:2px}
+.checks p:not(.small){font:500 14px/20px var(--sans)}
+.checks .small{margin-top:2px}
+.cap-bar{height:6px;margin-top:10px}
+.cap-bar>i{height:6px;background:var(--ink)}
+.zx .cap-ends{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;line-height:16px}
+/* phones: a row stacks, as /blocks does, so the amounts show without
+   scrolling sideways: the pool and its amount (its change), then the status
+   and share (the amount at NU6.3), then the bar */
+@media (max-width:599px){
+  .pl-t{min-width:0}
+  .pl-t,.pl-t tbody,.pl-t tfoot{display:block}
+  .pl-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pl-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding-block:12px;border-bottom:1px solid var(--rule)}
+  .pl-t tbody tr:last-child{border-bottom:0}
+  .pl-t tfoot tr{border-top:1px solid var(--ink)}
+  .zx .pl-t tr>*{display:block;padding:0;border:0;background:none}
+  .pl-t tr>:empty{display:none}
+  .pl-t th[scope="row"]{grid-area:1/1}
+  .pl-sup td:nth-child(2){grid-area:2/1}
+  .pl-sup td:nth-child(3),.pl-chg td:nth-child(3){grid-area:1/2}
+  .pl-sup td:nth-child(4){grid-area:2/2}
+  .pl-t td:last-child{grid-area:3/1/auto/-1}
+  .zx .pl-chg td:nth-child(2){grid-area:2/1/auto/-1;text-align:left;color:var(--ink-2)}
+  .pl-chg td[data-l]::before{content:attr(data-l) " · ";color:var(--muted)}
+}
+.tx-page .stamps>a{font:500 13px/18px var(--sans)}
+.supply-more{margin-top:24px;font:500 14px/20px var(--sans)}
 
 /* 3. Motion, only where the reader allows it: the live dot pulses over 2 s
    on LiveView pages, a new lane block slides in over 320 ms. Preferences'

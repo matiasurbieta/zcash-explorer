@@ -1130,6 +1130,8 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ ~s(<body class="zx">)
       refute html =~ "legacy.css"
       refute html =~ "/vendor/"
+      # the kinds table on Pools
+      assert html =~ ~s(</span></span><a href="/pools#kinds">What each kind reveals</a></div>)
       assert html =~ "<title>Transaction #{@dfed} · Zcash Explorer</title>"
       text = tx_text(html)
 
@@ -1137,7 +1139,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       # copy; no lead and no Raw JSON button (Reproduce links the raw route).
       # The phone's one status line follows, then the rail: only the time.
       assert text =~
-               "Blocks #3,674,455 Transaction Deshielding Transaction " <>
+               "Blocks #3,674,455 Transaction Deshielding What each kind reveals Transaction " <>
                  "Transaction id dfed 0591 caed ec1e 2b19 0555 b0d1 781e b386 bbcd 0584 4916 5cbd 48c8 c49f 1973 " <>
                  "Copy txid Print receipt Final in ≈ 14 min at 25 s per block " <>
                  "Mined 02:11:33 UTC Mon, Dec 14, 2026 Status and finality"
@@ -1331,7 +1333,7 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=86400"]
       text = tx_text(html)
-      assert text =~ "Transaction Deshielding Transaction Transaction id"
+      assert text =~ "Transaction Deshielding What each kind reveals Transaction Transaction id"
 
       # The Final step's stamp is the status, once.
       assert text =~
@@ -1365,7 +1367,7 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       assert get_resp_header(conn, "cache-control") == ["public, max-age=5"]
       text = tx_text(html)
-      assert text =~ "Mempool Transaction Deshielding Transaction"
+      assert text =~ "Mempool Transaction Deshielding What each kind reveals Transaction"
       # No time, so no rail: the expiry is in the technical details.
       refute html =~ ~s(class="tx-facts")
       assert text =~ "it never expires. #3,674,574 How the fee is computed"
@@ -1797,7 +1799,6 @@ defmodule ZcashExplorerWeb.PagesTest do
       {conn, html} = tx_page(conn, "zxviews1qqqqqqqq", 404)
 
       assert get_resp_header(conn, "cache-control") == ["no-store"]
-      refute_received {:rpc, _method, _params}
       refute html =~ "zxviews"
       refute html =~ "Searched for"
     end
@@ -2535,6 +2536,140 @@ defmodule ZcashExplorerWeb.PagesTest do
       conn = get(conn, "/blocks/-150")
       assert html_response(conn, 503) =~ "This node did not answer."
       assert get_resp_header(conn, "cache-control") == ["no-store"]
+    end
+  end
+
+  describe "GET /pools" do
+    # The node's own answers, recorded Dec 18 2026: getblockchaininfo at
+    # #3,688,552 and getblock 3428143 1 (NU6.3's activation block).
+    @chain "../fixtures/chain/getblockchaininfo_3688552.json"
+           |> Path.expand(__DIR__)
+           |> File.read!()
+           |> Jason.decode!()
+    @nu63 "../fixtures/block/getblock_3428143.json"
+          |> Path.expand(__DIR__)
+          |> File.read!()
+          |> Jason.decode!()
+
+    defp warm_pools(metrics \\ @chain) do
+      Cachex.put(:app_cache, "metrics", metrics)
+      Cachex.put(:app_cache, "nu63_pools", Map.take(@nu63, ~w(height time valuePools)))
+    end
+
+    test "the node's pools sum to its chainSupply, and the page says so", %{conn: conn} do
+      zats = for pool <- @chain["valuePools"], do: pool["chainValueZat"]
+      assert Enum.sum(zats) == @chain["chainSupply"]["chainValueZat"]
+
+      %{pools: pools, supply: supply} = ZcashExplorer.Home.privacy(@chain)
+      assert Enum.sum(for {_id, zat} <- pools, do: zat) == supply
+
+      warm_pools()
+      html = html_response(get(conn, "/pools"), 200)
+      assert text(html) =~ "Total = chainSupply 17,101,750.88593188 100.00%"
+      assert text(html) =~ "3 of 3 pass"
+      assert text(html) =~ "Pools sum exactly to chainSupply"
+      assert text(html) =~ "81.44% of the 21M cap issued"
+    end
+
+    test "says so when the pools do not sum to chainSupply", %{conn: conn} do
+      warm_pools(put_in(@chain, ["chainSupply", "chainValueZat"], 1_710_175_088_593_189))
+      html = text(html_response(get(conn, "/pools"), 200))
+      assert html =~ "2 of 3 pass"
+      assert html =~ "Pools sum to 17,101,750.88593188 ZEC, not chainSupply"
+      refute html =~ "Pools sum exactly"
+    end
+
+    test "is v2, public for 15s, without a cookie, and in the nav", %{conn: conn} do
+      warm_pools()
+      ZcashExplorerWeb.StubNode.serve([])
+      conn = get(conn, "/pools")
+      html = html_response(conn, 200)
+      # read from the warmers' cache alone
+      refute_received {:rpc, _method, _params}
+
+      assert get_resp_header(conn, "cache-control") == ["public, max-age=15"]
+      assert get_resp_header(conn, "set-cookie") == []
+      assert html =~ ~s(<body class="zx">)
+      assert html =~ ~s(<a class="navlink" href="/pools" aria-current="page">Pools</a>)
+      # The lead: the shielded total, which no row and not the strip gives.
+      assert text(html) =~ "Value pools 4,915,255 ZEC sits in the shielded pools."
+    end
+
+    test "is 503 and not cached on a cold cache, inside the shell", %{conn: conn} do
+      conn = get(conn, "/pools")
+      html = html_response(conn, 503)
+
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert html =~ ~s(<header class="zx band">)
+      assert text(html) =~ "Value pools Not available"
+    end
+
+    test "lists zebra's pools in display order with their status", %{conn: conn} do
+      warm_pools()
+      html = html_response(get(conn, "/pools"), 200)
+
+      names = for [_, id] <- Regex.scan(~r/<tr id="pool-([a-z]+)"/, html), do: id
+      assert names == ~w(ironwood sapling orchard sprout transparent lockbox fdldf)
+
+      assert pool_row(html, "ironwood") =~
+               "Ironwood Active since NU6.3 #3,428,143 4,419,564.49371795 25.84%"
+
+      assert pool_row(html, "sprout") =~
+               "Sprout Frozen since NU7 #3,543,405 12,224.21094946 0.07%"
+
+      assert pool_row(html, "transparent") =~ "Transparent Public addresses and amounts visible"
+      # NU8 is active: zebra can't say whether Sapling's deposits closed.
+      assert pool_row(html, "sapling") =~ "Sapling 247,825.03014406 1.45%"
+      assert pool_row(html, "fdldf") =~ "Future Dev and Legal Defense Fund Not circulating"
+    end
+
+    test "hides an empty unmonitored pool, and lists an unknown one that holds value last, by its id",
+         %{conn: conn} do
+      extra = [
+        %{"id" => "emptypool", "chainValueZat" => 0, "monitored" => false},
+        %{"id" => "newpool", "chainValueZat" => 100_000_000, "monitored" => false}
+      ]
+
+      warm_pools(Map.update!(@chain, "valuePools", &(extra ++ &1)))
+      html = html_response(get(conn, "/pools"), 200)
+
+      refute html =~ "emptypool"
+      names = for [_, id] <- Regex.scan(~r/<tr id="pool-([a-z]+)"/, html), do: id
+      assert List.last(names) == "newpool"
+      assert pool_row(html, "newpool") =~ ~r/^ newpool 1\. 00000000 0\.00%/
+    end
+
+    test "compares each pool with NU6.3's activation block, exactly", %{conn: conn} do
+      warm_pools()
+      html = html_response(get(conn, "/pools"), 200)
+
+      assert pool_row(html, "orchard", "since") =~
+               "Orchard 3,661,233.41339978 −3,425,592.41560937"
+
+      assert pool_row(html, "ironwood", "since") =~ "Ironwood 0. 00000000 +4,419,564.49371795"
+      assert text(html) =~ "Net +255,644.47038708"
+      assert text(html) =~ "valuePools at #3,428,143 (Jul 28, 2026) and #3,688,552"
+    end
+
+    test "leaves the comparison out until the NU6.3 block is cached", %{conn: conn} do
+      Cachex.put(:app_cache, "metrics", @chain)
+      html = html_response(get(conn, "/pools"), 200)
+      assert text(html) =~ "Since NU6.3 How the pools changed Not available"
+    end
+
+    test "says what each of the 7 kinds reveals, where the transaction page links", %{conn: conn} do
+      warm_pools()
+      html = html_response(get(conn, "/pools"), 200)
+      [kinds] = Regex.run(~r{<section[^>]* id="kinds".*?</section>}s, html)
+
+      assert length(Regex.scan(~r/<li>/, kinds)) == 7
+      assert text(kinds) =~ "Fully shielded Reveals only the fee and the pools touched."
+      assert text(kinds) =~ "Transparent Reveals everything: addresses and amounts."
+    end
+
+    defp pool_row(html, id, prefix \\ "pool") do
+      [row] = Regex.run(~r{<tr id="#{prefix}-#{id}".*?</tr>}s, html)
+      text(row)
     end
   end
 

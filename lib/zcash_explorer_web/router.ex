@@ -36,6 +36,7 @@ defmodule ZcashExplorerWeb.Router do
     get "/strip", PageController, :strip
     get "/privacy.html", PageController, :privacy
     get "/upgrades", PageController, :upgrades
+    get "/pools", PageController, :pools
     get "/nodes", PageController, :nodes
     get "/payment-disclosure", PageController, :disclosure
   end
@@ -77,8 +78,7 @@ defmodule ZcashExplorerWeb.Router do
     get "/index/recent_blocks", PageController, :moved, assigns: %{to: "/"}
     get "/index/recent_transactions", PageController, :moved, assigns: %{to: "/"}
     get "/live/raw_mempool", PageController, :moved, assigns: %{to: "/mempool"}
-    # Phase 10 sends it to /pools.
-    get "/live/orchard_pool", PageController, :moved, assigns: %{to: "/"}
+    get "/live/orchard_pool", PageController, :moved, assigns: %{to: "/pools"}
     get "/live/nodes", PageController, :moved, assigns: %{to: "/nodes"}
     get "/vkdetails", PageController, :moved, assigns: %{to: "/vk"}
     get "/blockchain-info-live", PageController, :moved, assigns: %{to: "/upgrades"}

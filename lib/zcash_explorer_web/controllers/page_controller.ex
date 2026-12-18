@@ -200,6 +200,35 @@ defmodule ZcashExplorerWeb.PageController do
     end
   end
 
+  # Read from the cache alone, as Home reads it: getblockchaininfo's pools
+  # (MetricsWarmer) and NU6.3's activation block (Home's warmer), so a visit
+  # asks the node nothing. 15s: the pools are the tip's.
+  def pools(conn, _params) do
+    metrics = ZcashExplorer.Cache.get("metrics") || %{}
+    privacy = ZcashExplorer.Home.privacy(metrics)
+    title = "Zcash value pools"
+
+    if privacy && is_integer(metrics["blocks"]) do
+      conn
+      |> ZcashExplorerWeb.CacheControl.recent()
+      |> render("pools.html",
+        v21: true,
+        page_title: title,
+        privacy: privacy,
+        tip: metrics["blocks"],
+        upgrades: if(metrics["upgrades"], do: Upgrades.list(metrics), else: []),
+        nu8: Upgrades.nu8(metrics),
+        then: ZcashExplorer.Cache.get("nu63_pools"),
+        as_of: System.os_time(:second)
+      )
+    else
+      conn
+      |> ZcashExplorerWeb.CacheControl.no_store()
+      |> put_status(503)
+      |> render("pools.html", v21: true, page_title: title, privacy: nil)
+    end
+  end
+
   # Activation dates come from block headers and the next halving from a
   # search over getblocksubsidy; both are cached, so most renders read only
   # the cache. 15s: statuses, estimates and the tip follow the chain.

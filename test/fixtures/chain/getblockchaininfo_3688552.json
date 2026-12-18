@@ -1,0 +1,134 @@
+{
+ "chain": "main",
+ "blocks": 3688552,
+ "headers": 3688552,
+ "difficulty": 120153485.93702789,
+ "verificationprogress": 0.999999728890977,
+ "chainwork": 0,
+ "pruned": false,
+ "size_on_disk": 284855914499,
+ "commitments": 0,
+ "bestblockhash": "00000000006960b54077f79601ae10be8f30659076816217e84728a1150ace01",
+ "estimatedheight": 3688553,
+ "chainSupply": {
+  "chainValue": 17101750.88593188,
+  "chainValueZat": 1710175088593188,
+  "monitored": true
+ },
+ "valuePools": [
+  {
+   "id": "transparent",
+   "chainValue": 12102837.9256385,
+   "chainValueZat": 1210283792563850,
+   "monitored": true
+  },
+  {
+   "id": "sprout",
+   "chainValue": 12224.21094946,
+   "chainValueZat": 1222421094946,
+   "monitored": true
+  },
+  {
+   "id": "sapling",
+   "chainValue": 247825.03014406,
+   "chainValueZat": 24782503014406,
+   "monitored": true
+  },
+  {
+   "id": "orchard",
+   "chainValue": 235640.99779041,
+   "chainValueZat": 23564099779041,
+   "monitored": true
+  },
+  {
+   "id": "lockbox",
+   "chainValue": 83510.18604852,
+   "chainValueZat": 8351018604852,
+   "monitored": true
+  },
+  {
+   "id": "ironwood",
+   "chainValue": 4419564.49371795,
+   "chainValueZat": 441956449371795,
+   "monitored": true
+  },
+  {
+   "id": "fdldf",
+   "chainValue": 148.04164298,
+   "chainValueZat": 14804164298,
+   "monitored": true
+  }
+ ],
+ "nsmValueBalance": {
+  "id": "nsm",
+  "chainValue": 417.34275096,
+  "chainValueZat": 41734275096,
+  "monitored": true
+ },
+ "upgrades": {
+  "5ba81b19": {
+   "name": "Overwinter",
+   "activationheight": 347500,
+   "status": "active"
+  },
+  "76b809bb": {
+   "name": "Sapling",
+   "activationheight": 419200,
+   "status": "active"
+  },
+  "2bb40e60": {
+   "name": "Blossom",
+   "activationheight": 653600,
+   "status": "active"
+  },
+  "f5b9230b": {
+   "name": "Heartwood",
+   "activationheight": 903000,
+   "status": "active"
+  },
+  "e9ff75a6": {
+   "name": "Canopy",
+   "activationheight": 1046400,
+   "status": "active"
+  },
+  "c2d6d0b4": {
+   "name": "NU5",
+   "activationheight": 1687104,
+   "status": "active"
+  },
+  "c8e71055": {
+   "name": "NU6",
+   "activationheight": 2726400,
+   "status": "active"
+  },
+  "4dec4df0": {
+   "name": "NU6.1",
+   "activationheight": 3146400,
+   "status": "active"
+  },
+  "5437f330": {
+   "name": "NU6.2",
+   "activationheight": 3364600,
+   "status": "active"
+  },
+  "37a5165b": {
+   "name": "NU6.3",
+   "activationheight": 3428143,
+   "status": "active"
+  },
+  "77190ad9": {
+   "name": "NU7",
+   "activationheight": 3543405,
+   "status": "active"
+  },
+  "42e13092": {
+   "name": "NU8",
+   "activationheight": 3685000,
+   "status": "active"
+  }
+ },
+ "consensus": {
+  "chaintip": "42e13092",
+  "nextblock": "42e13092"
+ }
+}

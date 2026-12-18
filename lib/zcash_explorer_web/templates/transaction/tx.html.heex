@@ -26,7 +26,7 @@
         <li><span aria-current="page">Transaction</span></li>
       </ol>
     </nav>
-    <div class="stamps"><.key_tip id="kt-kind" key={kind_key(kind)}><.kind_stamp kind={kind} /></.key_tip></div>
+    <div class="stamps"><.key_tip id="kt-kind" key={kind_key(kind)}><.kind_stamp kind={kind} /></.key_tip><a href="/pools#kinds">What each kind reveals</a></div>
     <h1 id="tx-h1">Transaction</h1>
     <div class="txid">
       <p class="mono hash"><span class="sr">Transaction id </span><%= for line <- Enum.chunk_every(Format.chunks(txid), 8) do %><span class="hl"><%= for chunk <- line do %><span class="chunk"><%= chunk %></span><% end %></span><% end %></p>

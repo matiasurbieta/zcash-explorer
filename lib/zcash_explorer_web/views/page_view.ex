@@ -2,6 +2,8 @@ defmodule ZcashExplorerWeb.PageView do
   use ZcashExplorerWeb, :view
 
   alias ZcashExplorer.Format
+  alias ZcashExplorer.Transactions.Kind
+  alias ZcashExplorerWeb.BlockView
 
   # price/0 lived here reading a :price_cache that is never started, so it
   # raised on every call. Nothing referenced it.
@@ -221,6 +223,51 @@ defmodule ZcashExplorerWeb.PageView do
   defp date(assigns) do
     ~H"""
     <time datetime={@unix |> DateTime.from_unix!() |> DateTime.to_iso8601()} data-date><%= Format.date(@unix) %></time>
+    """
+  end
+
+  # The 21 million coin cap, in zats.
+  @cap 2_100_000_000_000_000
+
+  @doc """
+  /pools' supply checks on `Home.privacy/1`'s figures: `sum` of the pools
+  against the supply (`exact`), no pool below zero (ZIP 209), and the supply
+  within the cap, with the share `issued` of it.
+  """
+  def supply_checks(%{pools: pools, supply: supply}) do
+    sum = Enum.sum(for {_id, zat} <- pools, do: zat)
+
+    %{
+      sum: sum,
+      exact: sum == supply,
+      positive: Enum.all?(pools, fn {_id, zat} -> zat >= 0 end),
+      capped: supply <= @cap,
+      issued: Format.percent(supply, @cap),
+      issued_w: BlockView.pct(supply, @cap)
+    }
+  end
+
+  @doc """
+  The line under a pool's status tag on /pools: the height of the upgrade the
+  tag names ("Frozen since NU7", from `Upgrades.list/1`), or a few words; nil
+  for none.
+  """
+  def pool_note("transparent", _tag, _upgrades), do: "addresses and amounts visible"
+  def pool_note(id, _tag, _upgrades) when id in ~w(lockbox fdldf), do: elem(pool_key(id), 1)
+
+  def pool_note(_id, tag, upgrades) do
+    with [_, name] <- Regex.run(~r/ since (\S+)$/, tag || ""),
+         %{height: height} when is_integer(height) <- Enum.find(upgrades, &(&1.name == name)) do
+      height
+    else
+      _ -> nil
+    end
+  end
+
+  # A supply check's mark: a tick, or a cross when it fails.
+  defp check_mark(assigns) do
+    ~H"""
+    <svg class="ic" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={if @ok, do: "Pass", else: "Fail"}><path d={if @ok, do: "M3 8.5l3 3L13 4.5", else: "M4 4l8 8M12 4l-8 8"}></path></svg>
     """
   end
 

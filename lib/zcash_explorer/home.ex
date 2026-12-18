@@ -216,6 +216,17 @@ defmodule ZcashExplorer.Home do
 
   def since_nu63(_block, _metrics), do: nil
 
+  @doc """
+  Each of `privacy/1`'s pools against the block `nu63_pools` holds, in zats:
+  `[{id, then, change}]`, a pool zebra did not list then counting from 0.
+  """
+  def changes(%{"valuePools" => then}, %{pools: pools}) do
+    for {id, now} <- pools do
+      was = Enum.find_value(then, 0, &(&1["id"] == id && zat(&1)))
+      {id, was, now - was}
+    end
+  end
+
   defp orchard(pools), do: Enum.find_value(pools, &(&1["id"] == "orchard" && zat(&1)))
 
   @doc """

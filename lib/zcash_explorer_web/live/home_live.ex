@@ -15,9 +15,6 @@ defmodule ZcashExplorerWeb.HomeLive do
 
   # zebra can reorg the last 99 blocks (MAX_BLOCK_REORG_HEIGHT).
   @reorg_window 99
-  # Display order (spec 4.2), NU8's lockbox after the Lockbox; an id zebra
-  # adds later comes last.
-  @pools ~w(ironwood sapling orchard sprout transparent lockbox fdldf)
   # Not circulating: drawn dotted after the transparent segment.
   @not_circulating ~w(lockbox fdldf)
   @shielded ~w(ironwood sapling orchard sprout)
@@ -184,9 +181,7 @@ defmodule ZcashExplorerWeb.HomeLive do
 
     assigns =
       if p do
-        pools =
-          Enum.sort_by(p.pools, fn {id, _} -> Enum.find_index(@pools, &(&1 == id)) || 99 end)
-
+        pools = sort_pools(p.pools)
         zat = fn id -> Enum.find_value(pools, 0, fn {i, z} -> i == id && z end) end
         inside = for {id, z} <- pools, id in @shielded, do: {id, z}
 
@@ -261,6 +256,7 @@ defmodule ZcashExplorerWeb.HomeLive do
         <%= if @privacy.removed do %>
         <p class="num supply-out"><.key_tip id="kt-nsm" key={removed_key()}><span>Removed from supply</span></.key_tip> <.zec zat={@privacy.removed} group={true} /><span class="unit"><%= @unit %></span></p>
         <% end %>
+        <p class="supply-more"><a href="/pools">Pool details</a></p>
       </div>
       <% end %>
     </section>

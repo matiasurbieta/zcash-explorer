@@ -249,6 +249,10 @@ defmodule ZcashExplorerWeb.Components do
   def pool_name(id) when id in @pools, do: String.capitalize(id)
   def pool_name(id), do: id
 
+  @doc "`{id, zat}` pools in display order (spec 4.2, NU8's lockbox after the Lockbox); an id zebra adds later comes last."
+  def sort_pools(pools),
+    do: Enum.sort_by(pools, fn {id, _} -> Enum.find_index(@pools, &(&1 == id)) || 99 end)
+
   @doc """
   6.5: a pool's swatch and name, a raw id in mono, and its status tag when
   given (12 px after it, centred).

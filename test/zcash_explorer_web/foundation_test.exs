@@ -100,7 +100,7 @@ defmodule ZcashExplorerWeb.FoundationTest do
       "/index/recent_blocks" => "/",
       "/index/recent_transactions" => "/",
       "/live/raw_mempool" => "/mempool",
-      "/live/orchard_pool" => "/",
+      "/live/orchard_pool" => "/pools",
       "/live/nodes" => "/nodes",
       "/vkdetails" => "/vk",
       "/blockchain-info-live" => "/upgrades",

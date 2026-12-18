@@ -1,0 +1,103 @@
+<main class="wrap">
+  <div class="masthead">
+    <h1>Value pools</h1>
+    <%= if @privacy do %>
+    <%!-- The shielded total: no row below and not the strip (its share) gives it. --%>
+    <p class="standfirst num"><%= Format.int(div(@privacy.shielded + 50_000_000, 100_000_000)) %> <%= unit(@zcash_network) %> sits in the shielded pools.</p>
+    <% else %>
+    <p class="standfirst">Not available</p>
+    <% end %>
+  </div>
+<%= if p = @privacy do %>
+  <% unit = unit(@zcash_network) %>
+  <% pools = sort_pools(p.pools) %>
+  <% checks = supply_checks(p) %>
+  <section class="sec" aria-labelledby="supply-h">
+    <.section_head id="supply-h" eyebrow="Supply by pool" title="Where every coin sits" prov={"getblockchaininfo · valuePools + chainSupply · exact · as of #{Format.clock(@as_of)}"} />
+    <div class="pl">
+      <div class="pl-main">
+        <div class="scroll-x">
+          <table class="t pl-t pl-sup">
+            <caption class="sr"><%= unit %> by value pool</caption>
+            <thead><tr><th scope="col">Pool</th><th scope="col">Status</th><th scope="col" class="r"><%= unit %></th><th scope="col" class="r">% of supply</th><th scope="col" aria-hidden="true">To scale</th></tr></thead>
+            <tbody>
+              <%= for {id, zat} <- pools do %>
+              <% status = pool_status(id, @nu8) %>
+              <tr id={"pool-#{id}"}>
+                <th scope="row"><.pool id={id} /></th>
+                <td>
+                  <%= if status do %><span class={["tag", elem(status, 1)]}><%= elem(status, 0) %></span><% end %>
+                  <%= case pool_note(id, status && elem(status, 0), @upgrades) do %>
+                  <% nil -> %>
+                  <% height when is_integer(height) -> %><a class="sub num" href={"/blocks/#{height}"}>#<%= Format.int(height) %></a>
+                  <% words -> %><span class="sub"><%= words %></span>
+                  <% end %>
+                </td>
+                <td class="r num"><.zec zat={zat} group={true} /></td>
+                <td class="r num"><%= Format.percent(max(zat, 0), p.supply) %></td>
+                <td aria-hidden="true"><span class="scale"><i class={swatch(id)} style={"--w:#{BlockView.pct(zat, p.supply)}"}></i></span></td>
+              </tr>
+              <% end %>
+            </tbody>
+            <tfoot><tr><th scope="row">Total</th><td><span class="mono z">= chainSupply</span></td><td class="r num"><.zec zat={p.supply} group={true} /></td><td class="r num">100.00%</td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <p class="small pl-note">Shares are of chainSupply. A bar narrower than 2 px is drawn at 2 px, so it stays visible.</p>
+      </div>
+      <section class="card pl-side" aria-labelledby="check-h">
+        <div class="card-h"><h3 id="check-h">Supply check</h3><span class="stamp"><%= Enum.count([checks.exact, checks.positive, checks.capped], & &1) %> of 3 pass</span></div>
+        <ul class="checks" role="list">
+          <li><.check_mark ok={checks.exact} /><div><p><%= if checks.exact do %>Pools sum exactly to chainSupply<% else %><span class="num">Pools sum to <.zec zat={checks.sum} group={true} /> <%= unit %>, not chainSupply</span><% end %></p></div></li>
+          <li><.check_mark ok={checks.positive} /><div><p><%= if checks.positive, do: "Every pool ≥ 0", else: "A pool is below 0" %></p><p class="small">ZIP 209 turnstile: no pool may be negative</p></div></li>
+          <li><.check_mark ok={checks.capped} /><div>
+            <p class="num"><%= checks.issued %> of the 21M cap issued <.key_tip id="kt-cap" key={derived_key()}><.derived /></.key_tip></p>
+            <span class="scale cap-bar" role="img" aria-label={"#{checks.issued} of the 21,000,000 #{unit} cap issued"}><i style={"--w:#{checks.issued_w}"}></i></span>
+            <p class="small cap-ends num" aria-hidden="true"><span>0</span><span>21M <%= unit %></span></p>
+          </div></li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="since-h">
+    <%= if @then do %>
+    <% rows = ZcashExplorer.Home.changes(@then, %{pools: pools}) %>
+    <% most = rows |> Enum.map(fn {_id, _then, change} -> abs(change) end) |> Enum.max() %>
+    <% net = Enum.sum(for {_id, _then, change} <- rows, do: change) %>
+    <.section_head id="since-h" eyebrow="Since NU6.3" title="How the pools changed" prov={"valuePools at ##{Format.int(@then["height"])} (#{Format.date(@then["time"])}) and ##{Format.int(@tip)} · exact"} />
+    <div class="scroll-x pl-since">
+      <table class="t pl-t pl-chg">
+        <caption class="sr">Each pool at NU6.3's activation block, and its change since, in <%= unit %></caption>
+        <thead><tr><th scope="col">Pool</th><th scope="col" class="r">At NU6.3</th><th scope="col" class="r">Change since</th><th scope="col" aria-hidden="true">To scale</th></tr></thead>
+        <tbody>
+          <%= for {id, then, change} <- rows do %>
+          <tr id={"since-#{id}"}>
+            <th scope="row"><.pool id={id} /></th>
+            <td class="r num" data-l="At NU6.3"><.zec zat={then} group={true} /></td>
+            <td class="r num"><%= if change > 0, do: "+" %><.zec zat={change} group={true} /></td>
+            <td aria-hidden="true"><span class="dv"><%= if change != 0 do %><i class={[swatch(id), if(change > 0, do: "up", else: "dn")]} style={"--w:#{BlockView.pct(abs(change), most)}"}></i><% end %></span></td>
+          </tr>
+          <% end %>
+        </tbody>
+        <tfoot><tr><th scope="row">Net</th><td></td><td class="r num"><%= if net > 0, do: "+" %><.zec zat={net} group={true} /></td><td><.key_tip id="kt-net" key={derived_key()}><.derived /></.key_tip></td></tr></tfoot>
+      </table>
+    </div>
+    <p class="small pl-note">The net is the coins issued since then, less what the protocol removed from supply. A change is not a flow: a fall in one pool and a rise in another do not prove value moved between them.</p>
+    <% else %>
+    <.section_head id="since-h" eyebrow="Since NU6.3" title="How the pools changed" />
+    <p class="na">Not available</p>
+    <% end %>
+  </section>
+<% end %>
+
+  <section class="sec" id="kinds" aria-labelledby="kinds-h">
+    <.section_head id="kinds-h" eyebrow="Transactions" title="What each kind reveals" />
+    <ul class="kinds-key" role="list">
+      <%= for kind <- Kind.all() do %>
+      <% {lead, rest} = kind_key(kind) %>
+      <li><span class="kk"><.kind_glyph kind={kind} size={2} /><span><span class="kk-n"><%= Kind.label(kind) %></span><span class="kk-v"><%= lead %> <%= rest %></span></span></span></li>
+      <% end %>
+    </ul>
+    <p class="small pl-note">No single privacy score: each kind hides something different.</p>
+  </section>
+</main>

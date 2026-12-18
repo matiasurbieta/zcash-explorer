@@ -38,8 +38,7 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       assert html =~ ~s(<input id="nf-q" name="q" type="search")
 
       # only pages that exist
-      for page <- ~w(blocks mempool upgrades), do: assert(html =~ ~s(<a href="/#{page}">))
-      refute html =~ ~s(href="/pools")
+      for page <- ~w(blocks mempool pools upgrades), do: assert(html =~ ~s(<a href="/#{page}">))
       refute html =~ ~s(href="/api")
 
       assert header(headers, "content-security-policy") == [@csp]
