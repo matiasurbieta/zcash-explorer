@@ -280,10 +280,12 @@ defmodule ZcashExplorerWeb.AddressController do
   # On 2026-12-19 a crawler rotating through ~200 IPs an hour asked for a
   # different address each time, past every cache: pages of sweeps piled up,
   # the node's load passed 20 and pages timed out. At most @busy_max histories
-  # are computed at once per host; past that a page answers 503 at once. The
+  # are computed at once per host (4 still left 4 timeouts in 10 min: the
+  # explorer's JSON decoding of sweeps took the CPU zebra needed); past that
+  # a page answers 503 at once. The
   # slot belongs to the process computing (Registry drops it when it ends),
   # so a visitor who leaves early does not keep it.
-  @busy_max 4
+  @busy_max 2
 
   @doc false
   def busy? do

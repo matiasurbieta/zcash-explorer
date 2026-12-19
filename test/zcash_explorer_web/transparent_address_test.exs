@@ -422,13 +422,13 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
   end
 
   describe "load shedding" do
-    test "with four histories computing, the next page answers 503 at once; a slot frees when its process ends",
+    test "with the histories at the cap, the next page answers 503 at once; a slot frees when its process ends",
          %{conn: conn} do
       serve()
       parent = self()
 
       holders =
-        for _ <- 1..4 do
+        for _ <- 1..2 do
           spawn(fn ->
             false = ZcashExplorerWeb.AddressController.busy?()
             send(parent, :holding)
