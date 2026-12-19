@@ -228,7 +228,8 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
       end,
       walk: {:ok, ["spend"], true},
       own_inputs: true,
-      deadline: System.monotonic_time(:millisecond) - 1
+      # The page's own limit, already passed (fetching its rows took it all).
+      page_end: System.monotonic_time(:millisecond) - 1
     ]
 
     assert {:ok, [row], nil} = History.page(@addr, 300, 50, opts)

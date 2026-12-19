@@ -26,6 +26,9 @@ defmodule ZcashExplorer.Addresses.History do
   # 1,119 node calls and passed nginx's 36 s. Rows not reached read "Not
   # available"; the funding outputs already resolved stay cached for a reload.
   @budget 15_000
+  # And no later than this after the page starts: fetching 50 sweeps can take
+  # 20 s on a busy node, and with the lookups a page passed nginx's 36 s.
+  @page_budget 20_000
 
   @doc """
   Rows below height `before` (exclusive), newest first, with `next_before` for
@@ -46,6 +49,7 @@ defmodule ZcashExplorer.Addresses.History do
   """
   def page(addr, before, limit, opts \\ []) do
     txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
+    opts = Keyword.put_new(opts, :page_end, System.monotonic_time(:millisecond) + @page_budget)
 
     with {:ok, ids, exhausted?} <- opts[:walk] || walk(addr, before, limit, opts),
          rows when rows != [] or ids == [] <- fetch(Enum.take(ids, limit), addr, opts) do
@@ -185,7 +189,8 @@ defmodule ZcashExplorer.Addresses.History do
     spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
     mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
-    deadline = Keyword.get(opts, :deadline, System.monotonic_time(:millisecond) + @budget)
+    lookups_end = System.monotonic_time(:millisecond) + @budget
+    deadline = Keyword.get(opts, :deadline, min(lookups_end, opts[:page_end] || lookups_end))
 
     # Each row gets the few of its own funding txids, not `mine`: a closure or
     # message carrying the address's whole history (up to 100,000 txids) was
