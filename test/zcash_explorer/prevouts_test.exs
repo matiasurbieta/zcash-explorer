@@ -84,4 +84,21 @@ defmodule ZcashExplorer.Transactions.PrevoutsTest do
     tx = Prevouts.enrich(%{"vin" => [%{"txid" => "f", "vout" => 3}]}, fn "f" -> [output] end)
     assert [%{"address" => "t1A", "valueSat" => 23_670_635}] = tx["vin"]
   end
+
+  test "past the budget, a funding transaction already cached is still read" do
+    key = "vouts:cached-#{System.unique_integer([:positive])}"
+    Cachex.put(:app_cache, key, [{0, 500, ["t1A"]}])
+    on_exit(fn -> Cachex.del(:app_cache, key) end)
+    txid = String.replace_prefix(key, "vouts:", "")
+
+    tx =
+      Prevouts.enrich(
+        %{"vin" => [%{"txid" => txid, "vout" => 0}, %{"txid" => "uncached", "vout" => 0}]},
+        fn _ -> flunk("no node call past the budget") end,
+        0
+      )
+
+    assert [%{"valueSat" => 500}, unresolved] = tx["vin"]
+    refute Map.has_key?(unresolved, "valueSat")
+  end
 end

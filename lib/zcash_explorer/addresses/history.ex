@@ -21,6 +21,11 @@ defmodule ZcashExplorer.Addresses.History do
   @first_window 1_000
   @max_calls 13
   @concurrency 8
+  # Input lookups stop starting this long after they start (the rows
+  # themselves are fetched first, uncached): a page of sweeps made
+  # 1,119 node calls and passed nginx's 36 s. Rows not reached read "Not
+  # available"; the funding outputs already resolved stay cached for a reload.
+  @budget 15_000
 
   @doc """
   Rows below height `before` (exclusive), newest first, with `next_before` for
@@ -180,8 +185,14 @@ defmodule ZcashExplorer.Addresses.History do
     spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
     mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
+    deadline = Keyword.get(opts, :deadline, System.monotonic_time(:millisecond) + @budget)
+
+    # Each row gets the few of its own funding txids, not `mine`: a closure or
+    # message carrying the address's whole history (up to 100,000 txids) was
+    # copied into every row and input Task.
     raws
-    |> Task.async_stream(&row(&1, addr, outputs, mine, own?),
+    |> Enum.map(fn raw -> {raw, mine && own_inputs(raw, mine)} end)
+    |> Task.async_stream(fn {raw, wanted} -> row(raw, addr, outputs, wanted, own?, deadline) end,
       max_concurrency: @concurrency,
       timeout: 30_000,
       on_timeout: :kill_task
@@ -195,14 +206,22 @@ defmodule ZcashExplorer.Addresses.History do
   # A page that wants only the net, with the address's history at hand,
   # skips the funding transactions of strangers' inputs. Without that history
   # (more than zebra's 100,000-match cap) it resolves them as the API does.
-  defp row(raw, addr, outputs, mine, own?) do
-    if wide?(raw) or (own? and mine != nil) do
+  # `wanted`: the row's funding txids that are the address's own, or nil
+  # without the address's history.
+  defp row(raw, addr, outputs, wanted, own?, deadline) do
+    budget = max(deadline - System.monotonic_time(:millisecond), 0)
+
+    if wide?(raw) or (own? and wanted != nil) do
       # Without the address's history (the node did not answer), nothing is resolved and the net is unknown.
-      own = fn txid -> if mine && MapSet.member?(mine, txid), do: outputs.(txid), else: [] end
-      raw = Prevouts.enrich(raw, own)
-      Map.merge(raw, %{"delta_zat" => mine && delta(raw, addr, mine), "fee_zat" => Fee.zat(raw)})
+      own = fn txid -> if wanted && MapSet.member?(wanted, txid), do: outputs.(txid), else: [] end
+      raw = Prevouts.enrich(raw, own, budget)
+
+      Map.merge(raw, %{
+        "delta_zat" => wanted && delta(raw, addr, wanted),
+        "fee_zat" => Fee.zat(raw)
+      })
     else
-      raw = Prevouts.enrich(raw, outputs)
+      raw = Prevouts.enrich(raw, outputs, budget)
       Map.merge(raw, %{"delta_zat" => delta(raw, addr, nil), "fee_zat" => Fee.zat(raw)})
     end
   end
@@ -215,6 +234,13 @@ defmodule ZcashExplorer.Addresses.History do
     |> Enum.uniq()
     |> length() >
       @max_funding
+  end
+
+  defp own_inputs(raw, mine) do
+    for %{"txid" => txid} <- Kind.inputs(raw),
+        MapSet.member?(mine, txid),
+        into: MapSet.new(),
+        do: txid
   end
 
   # Every txid of the address up to the newest row: a funding transaction is never newer than its spend.

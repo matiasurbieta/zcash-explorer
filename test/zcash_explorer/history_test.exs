@@ -208,4 +208,31 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert_received {:outputs, "mine"}
     refute_received {:outputs, "s" <> _}
   end
+
+  test "past the page's deadline no input is looked up and the net reads unknown" do
+    parent = self()
+
+    spend = %{
+      "txid" => "spend",
+      "height" => 200,
+      "vin" => [%{"txid" => "mine", "vout" => 0}],
+      "vout" => []
+    }
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, ["mine", "spend"]} end,
+      tx: fn "spend" -> {:ok, spend} end,
+      outputs: fn txid ->
+        send(parent, {:outputs, txid})
+        []
+      end,
+      walk: {:ok, ["spend"], true},
+      own_inputs: true,
+      deadline: System.monotonic_time(:millisecond) - 1
+    ]
+
+    assert {:ok, [row], nil} = History.page(@addr, 300, 50, opts)
+    assert row["delta_zat"] == nil
+    refute_received {:outputs, _}
+  end
 end

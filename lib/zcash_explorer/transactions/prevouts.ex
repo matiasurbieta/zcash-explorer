@@ -11,7 +11,7 @@ defmodule ZcashExplorer.Transactions.Prevouts do
   `valueSat` that `Fee` needs. An input that cannot be resolved (a timeout, a
   failed fetch) is left as it was, and the fee then reads as unknown.
 
-  Lookups stop starting after 15 seconds: a sweep of 888 inputs took 25 s
+  Node lookups stop starting after 15 seconds (cached outputs are still read): a sweep of 888 inputs took 25 s
   and others passed nginx's 36 s, which then answered 504. The inputs not
   reached read "Not available" and the page is not kept for a day, so a
   reload, with the outputs already resolved cached for an hour, finishes it.
@@ -42,9 +42,11 @@ defmodule ZcashExplorer.Transactions.Prevouts do
     inputs
     |> Task.async_stream(
       fn input ->
+        # Past the deadline only what is cached is read: a reload then
+        # finishes the page instead of stopping at the same rows each time.
         if System.monotonic_time(:millisecond) < deadline,
           do: enrich_input(input, outputs),
-          else: input
+          else: enrich_input(input, &cached/1)
       end,
       max_concurrency: @concurrency,
       timeout: @timeout,
@@ -98,6 +100,13 @@ defmodule ZcashExplorer.Transactions.Prevouts do
 
       _ ->
         []
+    end
+  end
+
+  defp cached(txid) do
+    case Cachex.get(:app_cache, "vouts:" <> txid) do
+      {:ok, packed} when is_list(packed) -> Enum.map(packed, &unpack/1)
+      _ -> []
     end
   end
 

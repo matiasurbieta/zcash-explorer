@@ -329,7 +329,10 @@ defmodule ZcashExplorerWeb.ApiController do
   def day_cacheable?(page, rows),
     do:
       page == :cursor and rows != [] and
-        Enum.all?(rows, &CacheControl.final?(&1["confirmations"]))
+        Enum.all?(
+          rows,
+          &(CacheControl.final?(&1["confirmations"]) and is_integer(&1["delta_zat"]))
+        )
 
   @doc false
   def esplora_tx(tx) do

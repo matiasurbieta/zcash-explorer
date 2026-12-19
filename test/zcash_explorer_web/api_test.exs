@@ -59,13 +59,16 @@ defmodule ZcashExplorerWeb.ApiTest do
       assert :counters.get(counter, 1) == 2
     end
 
-    test "only a cursor page whose rows are all final is cached for a day" do
-      final = %{"confirmations" => 100}
-      recent = %{"confirmations" => 99}
+    test "only a cursor page whose rows are all final and resolved is cached for a day" do
+      final = %{"confirmations" => 100, "delta_zat" => 5}
+      recent = %{"confirmations" => 99, "delta_zat" => 5}
+      # Its lookups ran out of time: a reload may resolve it.
+      unresolved = %{"confirmations" => 100, "delta_zat" => nil}
 
       refute ApiController.day_cacheable?(:first_page, [final, final])
       assert ApiController.day_cacheable?(:cursor, [final, final])
       refute ApiController.day_cacheable?(:cursor, [final, recent])
+      refute ApiController.day_cacheable?(:cursor, [final, unresolved])
       refute ApiController.day_cacheable?(:cursor, [])
     end
   end
