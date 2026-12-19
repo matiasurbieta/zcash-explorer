@@ -55,7 +55,7 @@ defmodule ZcashExplorerWeb.AddressController do
          before = cursor(params, tip1),
          {:ok, body, final?} <-
            ApiController.shared("address-csv:#{address}:#{before}", fn ->
-             csv(address, before, before < tip1)
+             if busy?(), do: {:error, :busy}, else: csv(address, before, before < tip1)
            end) do
       conn
       |> cache(final?)
@@ -118,7 +118,7 @@ defmodule ZcashExplorerWeb.AddressController do
          before = cursor(params, tip1),
          {:ok, page} <-
            ApiController.shared("address:#{address}:#{before}", fn ->
-             load(address, before, tip1)
+             if busy?(), do: {:error, :busy}, else: load(address, before, tip1)
            end) do
       conn
       |> CacheControl.recent()
@@ -274,6 +274,24 @@ defmodule ZcashExplorerWeb.AddressController do
       Map.put(row, :height, height)
     else
       _none -> nil
+    end
+  end
+
+  # On 2026-12-19 a crawler rotating through ~200 IPs an hour asked for a
+  # different address each time, past every cache: pages of sweeps piled up,
+  # the node's load passed 20 and pages timed out. At most @busy_max histories
+  # are computed at once per host; past that a page answers 503 at once. The
+  # slot belongs to the process computing (Registry drops it when it ends),
+  # so a visitor who leaves early does not keep it.
+  @busy_max 4
+
+  @doc false
+  def busy? do
+    if length(Registry.lookup(ZcashExplorer.Busy, :history)) >= @busy_max do
+      true
+    else
+      {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
+      false
     end
   end
 

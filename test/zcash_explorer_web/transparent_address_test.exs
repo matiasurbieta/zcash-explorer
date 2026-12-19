@@ -420,4 +420,30 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
       assert body =~ ",Coinbase,0.04166666,Final\r\n"
     end
   end
+
+  describe "load shedding" do
+    test "with four histories computing, the next page answers 503 at once; a slot frees when its process ends",
+         %{conn: conn} do
+      serve()
+      parent = self()
+
+      holders =
+        for _ <- 1..4 do
+          spawn(fn ->
+            false = ZcashExplorerWeb.AddressController.busy?()
+            send(parent, :holding)
+            receive do: (:go -> :ok)
+          end)
+        end
+
+      for _ <- holders, do: assert_receive(:holding)
+
+      assert html_response(get(conn, "/address/" <> @addr), 503)
+
+      send(hd(holders), :go)
+      Process.sleep(50)
+      assert html_response(get(build_conn(), "/address/" <> @addr), 200)
+      for pid <- tl(holders), do: send(pid, :go)
+    end
+  end
 end

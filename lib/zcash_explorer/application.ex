@@ -12,6 +12,8 @@ defmodule ZcashExplorer.Application do
       {Phoenix.PubSub, name: ZcashExplorer.PubSub},
       # Viewing-key containers whose page is open here (VkLive registers them)
       {Registry, keys: :unique, name: ZcashExplorer.VkRegistry},
+      # The address histories being computed (AddressController.busy?/0)
+      {Registry, keys: :duplicate, name: ZcashExplorer.Busy},
       # Start a worker by calling: ZcashExplorer.Worker.start_link(arg)
       %{
         id: Zcashex,
