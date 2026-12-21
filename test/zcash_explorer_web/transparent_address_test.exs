@@ -290,14 +290,14 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
 
       assert page =~ "Transactions Over 1,000"
       [_, body] = Regex.run(~r{<tbody id="ad-txs">(.*?)</tbody>}s, html)
-      assert length(String.split(body, "<tr")) - 1 == 50
+      assert length(String.split(body, "<tr")) - 1 == 25
       assert body =~ "Coinbase"
       assert body =~ "+0.04166666"
       # The dashed finality line sits under the last row a reorg can still
       # move: here the last of the page, as on the block list.
       assert length(Regex.scan(~r/<tr class="fin">/, body)) == 1
-      assert body =~ "Confirmed 50 of 100"
-      assert html =~ ~s(href="/address/#{@zcg}?before=3674471")
+      assert body =~ "Confirmed 25 of 100"
+      assert html =~ ~s(href="/address/#{@zcg}?before=3674496")
       assert html =~ ~s(href="/address/#{@zcg}/txs.csv")
 
       # Too many transactions to list its outputs: the node is not asked.
@@ -306,18 +306,21 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
       assert rpcs("getaddressutxos") == []
       # Two windows (1,000 and 2,000 blocks) and the boundary block.
       assert length(rpcs("getaddresstxids")) == 3
-      assert length(rpcs("getrawtransaction")) == 50
+      assert length(rpcs("getrawtransaction")) == 25
     end
 
     test "a page that crosses the reorg window draws the finality line", %{conn: conn} do
       serve_busy(1_500)
-      html = html_response(get(conn, "/address/#{@zcg}?before=3674471"), 200)
+      html = html_response(get(conn, "/address/#{@zcg}?before=3674431"), 200)
       [_, body] = Regex.run(~r{<tbody id="ad-txs">(.*?)</tbody>}s, html)
-      # #3,674,470 has 51 confirmations; #3,674,421 has 100, the first Final.
+      # #3,674,430 has 91 confirmations; #3,674,421 has 100, the first Final.
       assert length(Regex.scan(~r/<tr class="fin">/, body)) == 1
       assert body =~ "Final"
-      assert html =~ ~s(href="/address/#{@zcg}?before=3674421")
-      # 50 rows above this page: Newer is the first page.
+      assert html =~ ~s(href="/address/#{@zcg}?before=3674406")
+      assert html =~ ~s(href="/address/#{@zcg}?before=3674456")
+
+      # 25 rows above the second page: its Newer is the first page.
+      html = html_response(get(build_conn(), "/address/#{@zcg}?before=3674496"), 200)
       assert html =~ ~s(<a class="btn btn-secondary" href="/address/#{@zcg}">)
     end
 
@@ -422,28 +425,33 @@ defmodule ZcashExplorerWeb.TransparentAddressTest do
   end
 
   describe "load shedding" do
-    test "with the histories at the cap, the next page answers 503 at once; a slot frees when its process ends",
+    test "with every slot taken a page answers 503 at once; slots free when their processes end",
          %{conn: conn} do
       serve()
       parent = self()
 
       holders =
-        for _ <- 1..2 do
+        for _ <- 1..4 do
           spawn(fn ->
-            false = ZcashExplorerWeb.AddressController.busy?()
+            {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
             send(parent, :holding)
             receive do: (:go -> :ok)
           end)
         end
 
       for _ <- holders, do: assert_receive(:holding)
-
       assert html_response(get(conn, "/address/" <> @addr), 503)
 
-      send(hd(holders), :go)
+      for pid <- holders, do: send(pid, :go)
       Process.sleep(50)
       assert html_response(get(build_conn(), "/address/" <> @addr), 200)
-      for pid <- tl(holders), do: send(pid, :go)
+    end
+
+    test "four at once on an idle host, two on a busy or unreadable one" do
+      alias ZcashExplorerWeb.AddressController
+
+      assert Enum.map(["0.26", "7.99", "8.00", "23.09", "unknown"], &AddressController.busy_max/1) ==
+               [4, 4, 2, 2, 2]
     end
   end
 end

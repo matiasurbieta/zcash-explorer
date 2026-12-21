@@ -3,12 +3,12 @@ defmodule ZcashExplorerWeb.AddressController do
   require Logger
 
   alias ZcashExplorer.Addresses.History
-  alias ZcashExplorer.{Format, Home}
+  alias ZcashExplorer.{Format, Home, SlowLog}
   alias ZcashExplorer.Transactions.Kind
   alias ZcashExplorerWeb.{AddressView, ApiController, CacheControl, SearchController}
   alias ZcashExplorerWeb.TransactionView
 
-  @page 50
+  @page 25
   # Up to this many transactions an address is counted exactly and its
   # unspent outputs are asked for. Measured on the node, Dec 18 2026: the
   # Zcash Community Grants address has 72,610 of each; getaddressutxos took
@@ -279,21 +279,28 @@ defmodule ZcashExplorerWeb.AddressController do
 
   # On 2026-12-19 a crawler rotating through ~200 IPs an hour asked for a
   # different address each time, past every cache: pages of sweeps piled up,
-  # the node's load passed 20 and pages timed out. At most @busy_max histories
-  # are computed at once per host (4 still left 4 timeouts in 10 min: the
-  # explorer's JSON decoding of sweeps took the CPU zebra needed); past that
-  # a page answers 503 at once. The
+  # the node's load passed 20 and pages timed out. At most busy_max/1 histories
+  # are computed at once per host; past that a page answers 503 at once. The
   # slot belongs to the process computing (Registry drops it when it ends),
   # so a visitor who leaves early does not keep it.
-  @busy_max 2
-
   @doc false
   def busy? do
-    if length(Registry.lookup(ZcashExplorer.Busy, :history)) >= @busy_max do
+    if length(Registry.lookup(ZcashExplorer.Busy, :history)) >= busy_max(SlowLog.load()) do
       true
     else
       {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
       false
+    end
+  end
+
+  # Four while the host (8 cores, shared with zebra) has CPU to spare, two
+  # once it is busy or its load is unknown: under the crawl four still timed
+  # out, and a fixed two turned visitors away from an idle host.
+  @doc false
+  def busy_max(load) do
+    case Float.parse(load) do
+      {load, _} when load < 8 -> 4
+      _ -> 2
     end
   end
 

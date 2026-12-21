@@ -115,7 +115,8 @@ defmodule ZcashExplorer.SlowLog do
   end
 
   # The host's 1-minute load average (a container sees the host's).
-  defp load do
+  @doc false
+  def load do
     case File.read("/proc/loadavg") do
       {:ok, text} -> text |> String.split() |> hd()
       _ -> "unknown"
