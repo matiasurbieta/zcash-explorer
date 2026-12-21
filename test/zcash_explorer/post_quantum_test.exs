@@ -181,4 +181,27 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
       refute Map.has_key?(state["coins"], "old:0")
     end
   end
+
+  test "a batch is read a few blocks at a time, never all of it at once" do
+    parent = self()
+
+    fetch = fn h ->
+      send(parent, {:read, h})
+      {:error, "down"}
+    end
+
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert %{"height" => 0} =
+               ZcashExplorer.Blocks.PostQuantum.advance(
+                 %{"height" => 0, "coins" => %{}},
+                 500,
+                 fetch
+               )
+    end)
+
+    # It stops at the first block; the 500 full blocks of a batch held at
+    # once took testnet's explorer past its 2 GB (2026-12-21).
+    {:messages, read} = Process.info(self(), :messages)
+    assert length(read) <= 8
+  end
 end

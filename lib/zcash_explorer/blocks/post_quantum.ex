@@ -78,7 +78,8 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
 
     heights
     |> Task.async_stream(fetch, max_concurrency: 4, timeout: 30_000, on_timeout: :kill_task)
-    |> Enum.zip(heights)
+    # Lazy: Enum.zip would hold a whole batch of full blocks in memory.
+    |> Stream.zip(heights)
     |> Enum.reduce_while(state, fn
       {{:ok, {:ok, %{"tx" => txs}}}, h}, acc ->
         {:cont, %{acc | "height" => h, "coins" => fold(acc["coins"], txs)}}
