@@ -207,6 +207,19 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert row["delta_zat"] == 1_000 - 50_000
     assert_received {:outputs, "mine"}
     refute_received {:outputs, "s" <> _}
+
+    # The page keeps only what it prints: whole wide transactions filled 2 GB.
+    assert row == %{
+             "txid" => "spend",
+             "height" => 200,
+             "delta_zat" => -49_000,
+             "fee_zat" => nil,
+             "kind" => :transparent
+           }
+
+    # The API asks without own_inputs and still gets the whole transaction.
+    assert {:ok, [whole], nil} = History.page(@addr, 300, 50, Keyword.delete(opts, :own_inputs))
+    assert [_, _, _] = whole["vin"]
   end
 
   test "past the page's deadline no input is looked up and the net reads unknown" do

@@ -172,10 +172,11 @@ defmodule ZcashExplorer.Addresses.History do
   defp fetch(ids, addr, opts) do
     tx = Keyword.get(opts, :tx, &Zcashex.getrawtransaction(&1, 1))
     outputs = Keyword.get(opts, :outputs, &Prevouts.outputs/1)
+    own? = Keyword.get(opts, :own_inputs, false)
 
     raws =
       ids
-      |> Task.async_stream(tx,
+      |> Task.async_stream(fn id -> lean(tx.(id), own?) end,
         max_concurrency: @concurrency,
         timeout: 12_000,
         on_timeout: :kill_task
@@ -185,7 +186,6 @@ defmodule ZcashExplorer.Addresses.History do
         _ -> []
       end)
 
-    own? = Keyword.get(opts, :own_inputs, false)
     spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
     mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
@@ -197,7 +197,8 @@ defmodule ZcashExplorer.Addresses.History do
     # copied into every row and input Task.
     raws
     |> Enum.map(fn raw -> {raw, mine && own_inputs(raw, mine)} end)
-    |> Task.async_stream(fn {raw, wanted} -> row(raw, addr, outputs, wanted, own?, deadline) end,
+    |> Task.async_stream(
+      fn {raw, wanted} -> raw |> row(addr, outputs, wanted, own?, deadline) |> shown(own?) end,
       max_concurrency: @concurrency,
       timeout: 30_000,
       on_timeout: :kill_task
@@ -207,6 +208,33 @@ defmodule ZcashExplorer.Addresses.History do
       _ -> []
     end)
   end
+
+  # The page and its CSV (own_inputs) read only the fields `shown/2` keeps.
+  # The whole transactions, and every task's copy of them, held 150 to 376 MB
+  # per page on testnet's wide transactions, and the explorer was killed at
+  # its 2 GB limit (Dec 21). Both are cut in the task, before the copy.
+  defp lean({:ok, %{} = raw}, true) do
+    {:ok,
+     raw
+     |> Map.delete("hex")
+     |> Map.replace_lazy("vin", &Enum.map(&1, fn input -> Map.delete(input, "scriptSig") end))
+     |> Map.replace_lazy("vout", &Enum.map(&1, fn output -> lean_output(output) end))}
+  end
+
+  defp lean(result, _own?), do: result
+
+  defp lean_output(%{"scriptPubKey" => %{} = script} = output),
+    do: %{output | "scriptPubKey" => Map.take(script, ["addresses"])}
+
+  defp lean_output(output), do: output
+
+  defp shown(row, true) do
+    row
+    |> Map.take(~w(txid height confirmations blocktime time delta_zat fee_zat))
+    |> Map.put("kind", Kind.of(row))
+  end
+
+  defp shown(row, false), do: row
 
   # A page that wants only the net, with the address's history at hand,
   # skips the funding transactions of strangers' inputs. Without that history

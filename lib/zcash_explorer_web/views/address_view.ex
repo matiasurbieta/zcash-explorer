@@ -122,7 +122,7 @@ defmodule ZcashExplorerWeb.AddressView do
           tx["txid"],
           tx["height"],
           iso(tx["blocktime"] || tx["time"]),
-          Kind.label(Kind.of(tx)),
+          Kind.label(tx["kind"]),
           if(is_integer(tx["delta_zat"]), do: Format.zec_plain(tx["delta_zat"]), else: ""),
           if(CacheControl.final?(tx["confirmations"]), do: "Final", else: "Confirmed")
         ]

@@ -4,7 +4,6 @@ defmodule ZcashExplorerWeb.AddressController do
 
   alias ZcashExplorer.Addresses.History
   alias ZcashExplorer.{Format, Home, SlowLog}
-  alias ZcashExplorer.Transactions.Kind
   alias ZcashExplorerWeb.{AddressView, ApiController, CacheControl, SearchController}
   alias ZcashExplorerWeb.TransactionView
 
@@ -192,11 +191,11 @@ defmodule ZcashExplorerWeb.AddressController do
     end
   end
 
-  # What the table prints: the kept page holds no raw transaction.
+  # What the table prints, from History's trimmed row.
   defp row(tx) do
     tx
-    |> Map.take(~w(txid height confirmations delta_zat))
-    |> Map.merge(%{"time" => tx["blocktime"] || tx["time"], "kind" => Kind.of(tx)})
+    |> Map.take(~w(txid height confirmations delta_zat kind))
+    |> Map.put("time", tx["blocktime"] || tx["time"])
   end
 
   # The page lists the newest; a list the node did not give reads "Not available".
