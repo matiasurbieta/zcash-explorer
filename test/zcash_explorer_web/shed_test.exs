@@ -12,6 +12,26 @@ defmodule ZcashExplorerWeb.ShedTest do
     end)
   end
 
+  test "a request that grows past a quarter of the limit is killed, alone" do
+    # A quarter of this limit is 40 MB.
+    :persistent_term.put(Shed, 160_000_000)
+
+    request = fn elements ->
+      spawn_monitor(fn ->
+        Shed.call(conn(:get, "/address/t1"), [])
+        1 |> :lists.seq(elements) |> length()
+      end)
+    end
+
+    ExUnit.CaptureLog.capture_log(fn ->
+      {_, ref} = request.(10_000_000)
+      assert_receive {:DOWN, ^ref, :process, _, :killed}, 10_000
+    end)
+
+    {_, ref} = request.(100_000)
+    assert_receive {:DOWN, ^ref, :process, _, :normal}, 10_000
+  end
+
   test "an idle process's leftover heap is collected, not counted as load" do
     test = self()
 

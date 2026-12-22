@@ -16,7 +16,10 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   def init(opts), do: opts
 
   def call(conn, _opts) do
-    if over?(limit()) and over_after_collecting?(limit()) do
+    limit = limit()
+    cap(limit)
+
+    if over?(limit) and over_after_collecting?(limit) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header("retry-after", "30")
@@ -25,6 +28,16 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
     else
       conn
     end
+  end
+
+  # Refusing new requests cannot stop one already running: on Dec 22 a single
+  # testnet address page grew to 1.8 GB and the explorer swapped for minutes.
+  # So a request may hold a quarter of the limit; past that it alone is killed.
+  defp cap(nil), do: :ok
+
+  defp cap(limit) do
+    words = div(limit, 4 * :erlang.system_info(:wordsize))
+    Process.flag(:max_heap_size, %{size: words, kill: true, error_logger: true})
   end
 
   @doc false
