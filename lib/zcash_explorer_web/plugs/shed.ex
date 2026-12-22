@@ -16,7 +16,7 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   def init(opts), do: opts
 
   def call(conn, _opts) do
-    if over?(limit()) do
+    if over?(limit()) and over_after_collecting?(limit()) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header("retry-after", "30")
@@ -30,6 +30,34 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   @doc false
   def over?(nil), do: false
   def over?(limit), do: :erlang.memory(:total) > div(limit, 2)
+
+  # An idle process keeps the heap it grew to until it collects again. On
+  # Dec 22 Cachex's LRW hook, which is sent a copy of every value written,
+  # sat on 2.2 GB after a burst and host B answered everything 503 for five
+  # minutes. So collect every process before refusing, once per 10 seconds.
+  defp over_after_collecting?(limit) do
+    clock = clock()
+    last = :atomics.get(clock, 1)
+    now = System.os_time(:second)
+
+    if now - last >= 10 and :atomics.compare_exchange(clock, 1, last, now) == :ok do
+      Enum.each(Process.list(), &:erlang.garbage_collect/1)
+    end
+
+    over?(limit)
+  end
+
+  defp clock do
+    case :persistent_term.get({__MODULE__, :collected}, nil) do
+      nil ->
+        clock = :atomics.new(1, [])
+        :persistent_term.put({__MODULE__, :collected}, clock)
+        clock
+
+      clock ->
+        clock
+    end
+  end
 
   # Read once; nil without a limit (a laptop, a test).
   defp limit do
