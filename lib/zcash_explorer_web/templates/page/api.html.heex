@@ -105,6 +105,13 @@
         </ul>
         <p class="api-p">zebra’s <code>getrawtransaction</code>, verbose, as the node gives it. The one answer with <code>confirmations</code>: once final it is kept for a day, so the count is a lower bound.</p>
       </article>
+      <article class="card" aria-labelledby="priv-h">
+        <h3 id="priv-h">Private link</h3>
+        <ul class="api-routes" role="list">
+          <li><span class="stamp mono">GET</span><span class="mono api-path">/blocks/:height#tx-:txid</span></li>
+        </ul>
+        <p class="api-p">For wallets: the transaction’s block, scrolled to its row and highlighted. A browser never sends what follows <code>#</code>, so this server learns the block, not the transaction.</p>
+      </article>
     </div>
   </section>
 

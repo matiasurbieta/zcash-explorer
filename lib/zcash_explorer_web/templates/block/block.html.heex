@@ -66,7 +66,7 @@
             <%= for {tx, i} <- Enum.with_index(@txs, 1) do %>
             <% kind = Kind.of(tx) %>
             <% fee = elem(fees, i - 1) %>
-            <tr id={"tx-#{i}"} data-k={kind} data-p={Enum.join(Kind.pools(tx), " ")}>
+            <tr id={"tx-#{tx["txid"]}"} data-k={kind} data-p={Enum.join(Kind.pools(tx), " ")}>
               <th scope="row" class="num"><%= i %></th>
               <td><.key_tip id={"kt-k#{i}"} key={kind_key(kind)}><span class="kd"><.kind_glyph kind={kind} /><%= Kind.label(kind) %></span></.key_tip></td>
               <td><a class="mono" href={"/transactions/#{tx["txid"]}"}><%= Format.short_hash(tx["txid"]) %></a></td>
@@ -118,7 +118,7 @@
     <% else %>
     <.section_head id="inside-h" eyebrow="What's inside" title="Transactions" />
     <ol class="txids num">
-      <%= for {id, i} <- Enum.with_index(@block["tx"], 1) do %><li><span class="z"><%= i %></span><a class="mono" href={"/transactions/#{id}"}><%= Format.short_hash(id) %></a><%= if i == 1 do %><span class="z">coinbase</span><% end %></li><% end %>
+      <%= for {id, i} <- Enum.with_index(@block["tx"], 1) do %><li id={"tx-#{id}"}><span class="z"><%= i %></span><a class="mono" href={"/transactions/#{id}"}><%= Format.short_hash(id) %></a><%= if i == 1 do %><span class="z">coinbase</span><% end %></li><% end %>
     </ol>
     <p class="small txids-n">A block of more than 250 transactions is listed by txid; each transaction's page gives its kind, size and fee.</p>
     <p class="prov num txids-n">getblock <%= h %> 1 · exact</p>

@@ -983,6 +983,7 @@ body:has(.tabbar){padding-bottom:64px}
 .txids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));column-gap:24px;margin-top:24px;padding:0;list-style:none;border-top:1px solid var(--rule)}
 .txids>li{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font:400 13px/20px var(--sans)}
 .txids>li>.z:first-child{min-width:4ch;text-align:right}
+.txids>li:target{background:var(--hover)}
 .txids-n,.blk-nofee{margin-top:12px}
 /* the header, last: the hash and the difficulty, as narrow as the hash */
 .blk-hdr>:not(.sh){max-width:560px}

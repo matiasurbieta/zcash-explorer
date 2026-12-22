@@ -344,7 +344,7 @@ defmodule ZcashExplorerWeb.BlockView do
       )
 
     ~H"""
-    <a class={["tile", tile_class(@t.kind)]} href={"#tx-#{@t.n}"} data-k={@t.kind} data-p={Enum.join(Kind.pools(@t.tx), " ")} style={@style} aria-label={"Tx #{@t.n}, #{String.downcase(Kind.label(@t.kind))}"}>
+    <a class={["tile", tile_class(@t.kind)]} href={"#tx-#{@t.tx["txid"]}"} data-k={@t.kind} data-p={Enum.join(Kind.pools(@t.tx), " ")} style={@style} aria-label={"Tx #{@t.n}, #{String.downcase(Kind.label(@t.kind))}"}>
       <span class="plate" aria-hidden="true"><.kind_glyph kind={@t.kind} />Tx <%= @t.n %></span>
     </a>
     """

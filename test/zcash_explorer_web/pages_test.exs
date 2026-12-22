@@ -1990,9 +1990,16 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ ~s(style="--l:13.46")
       assert length(String.split(html, ~s(<a class="tile ))) == 11
 
-      # A tile is its glyph and number, and links to its row: the table holds the rest.
-      assert html =~
-               ~s(href="#tx-8" data-k="fully" data-p="ironwood" style="--x:13.46;--y:0.00;--w:21.80;--h:100.00" aria-label="Tx 8, fully shielded")
+      # A tile is its glyph and number, and links to its row by txid: the
+      # table holds the rest. A wallet links /blocks/<height>#tx-<txid> the
+      # same way, and the browser never sends the txid.
+      [_, txid] =
+        Regex.run(
+          ~r|href="#tx-([0-9a-f]{64})" data-k="fully" data-p="ironwood" style="--x:13.46;--y:0.00;--w:21.80;--h:100.00" aria-label="Tx 8, fully shielded"|,
+          html
+        )
+
+      assert html =~ ~s(<tr id="tx-#{txid}" data-k="fully" data-p="ironwood">)
 
       assert html =~ ~s(data-k="migration" data-p="ironwood orchard")
       refute html =~ ~s(<span class="card")
@@ -2028,8 +2035,6 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert html =~ ~s(<table class="t dense blk-t" aria-labelledby="inside-h">)
       # On phones a row stacks without its header, so its fee says "Fee".
       assert html =~ ~s(<td class="r num"><span class="ph-l">Fee </span>)
-
-      assert html =~ ~s(<tr id="tx-8" data-k="fully" data-p="ironwood">)
 
       assert html =~
                ~s(<a class="mono" href="/transactions/b8e9e1f1782e899db49b4c284b88de8d6298adfd1de82ee40f2f046f76f3703e")
@@ -2119,8 +2124,8 @@ defmodule ZcashExplorerWeb.PagesTest do
         ~s(class="small num blk-time"),
         ~s(id="inside-h"),
         ~s(id="f-all"),
-        ~s(<tr id="tx-1"),
-        ~s(<tr id="tx-10"),
+        ~s(<tr id="tx-#{@coinbase}"),
+        ~s(<tr id="tx-0a8aee4d7c13761a21cb00675869454614d30a559b58984ccdcb8e3342d4b99e"),
         ~s(class="map-h"),
         ~s(class="tiles"),
         ~s(id="reward-h"),
@@ -2292,7 +2297,7 @@ defmodule ZcashExplorerWeb.PagesTest do
       serve_block(Map.put(block(19), "tx", [@coinbase]), txs: [tx(@coinbase)])
       {_conn, html} = block_page(conn, 3_674_502, 200)
 
-      assert html =~ ~s(<tr id="tx-1")
+      assert html =~ ~s(<tr id="tx-#{@coinbase}")
       refute html =~ ~s(id="f-all")
       refute html =~ ~s(class="map-h")
       refute html =~ ~s(class="tile)
@@ -2339,6 +2344,8 @@ defmodule ZcashExplorerWeb.PagesTest do
 
       refute text =~ "Transactions 261"
       refute text =~ "261 transactions"
+      # A private link (#tx-<txid>) reaches its item here too.
+      assert html =~ ~s(<li id="tx-#{List.last(ids)}">)
 
       assert text =~
                "A block of more than 250 transactions is listed by txid; each transaction's page " <>
