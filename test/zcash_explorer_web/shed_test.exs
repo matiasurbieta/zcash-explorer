@@ -1,6 +1,7 @@
 defmodule ZcashExplorerWeb.ShedTest do
   # Not async: the limit is VM-wide and would shed other tests' requests.
   use ExUnit.Case, async: false
+  import Plug.Conn
   import Plug.Test
 
   alias ZcashExplorerWeb.ApiController
@@ -10,7 +11,46 @@ defmodule ZcashExplorerWeb.ShedTest do
     on_exit(fn ->
       :persistent_term.erase(Shed)
       :persistent_term.erase({Shed, :collected})
+      Application.delete_env(:zcash_explorer, :pow_requests)
     end)
+  end
+
+  # Through nginx, which sets x-real-ip on every request it forwards.
+  defp browser(method \\ :get, path \\ "/blocks"),
+    do: method |> conn(path) |> put_req_header("x-real-ip", "203.0.113.9")
+
+  test "hammered, a browser solves a proof of work once and then goes through" do
+    Application.put_env(:zcash_explorer, :pow_requests, 0)
+
+    conn = Shed.call(browser(), [])
+    assert conn.halted and conn.status == 503
+    assert get_resp_header(conn, "cache-control") == ["no-store"]
+    assert conn.resp_body =~ ~s(<script src="/js/pow.js" data-c=")
+    [_, token] = Regex.run(~r/data-c="([^"]+)"/, conn.resp_body)
+
+    nonce =
+      Enum.find(0..10_000_000, fn n ->
+        match?(<<0::14, _::bitstring>>, :crypto.hash(:sha256, "#{token}:#{n}"))
+      end)
+
+    refute Shed.call(put_req_cookie(browser(), "zx_pow", "#{token}:#{nonce}"), []).halted
+    # A pass this explorer did not sign is no pass.
+    assert Shed.call(put_req_cookie(browser(), "zx_pow", "x#{token}:#{nonce}"), []).halted
+  end
+
+  test "hammered, the API, form posts and Tor are never asked for one" do
+    Application.put_env(:zcash_explorer, :pow_requests, 0)
+
+    refute Shed.call(browser(:get, "/api/v1/blocks"), []).halted
+    refute Shed.call(browser(:get, "/transactions/ab/raw"), []).halted
+    refute Shed.call(browser(:post, "/broadcast"), []).halted
+    # No x-real-ip: it came straight to the app, as Tor does.
+    refute Shed.call(conn(:get, "/blocks"), []).halted
+  end
+
+  test "not hammered, nobody is asked" do
+    Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
+    refute Shed.call(browser(), []).halted
   end
 
   test "a request that grows past a quarter of the limit is killed, alone" do
