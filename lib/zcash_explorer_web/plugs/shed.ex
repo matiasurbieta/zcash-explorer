@@ -33,6 +33,9 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   # Refusing new requests cannot stop one already running: on Dec 22 a single
   # testnet address page grew to 1.8 GB and the explorer swapped for minutes.
   # So a request may hold a quarter of the limit; past that it alone is killed.
+  @doc "Caps the calling process as a request is (work a request hands to another process)."
+  def cap, do: cap(limit())
+
   defp cap(nil), do: :ok
 
   defp cap(limit) do

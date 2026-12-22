@@ -387,7 +387,7 @@ defmodule ZcashExplorerWeb.ApiController do
     fun = ZcashExplorer.SlowLog.carry(fun)
 
     case Cachex.fetch(:app_cache, key, fn ->
-           case fun.() do
+           case capped(fun) do
              result when elem(result, 0) == :ok -> {:commit, result}
              error -> {:ignore, error}
            end
@@ -398,6 +398,37 @@ defmodule ZcashExplorerWeb.ApiController do
 
       {_hit_or_ignored, result} ->
         result
+    end
+  end
+
+  # Cachex runs a fallback in a process no request's heap cap reaches: on
+  # Dec 22 a testnet address CSV grew there to 4 GB. The work runs in a
+  # capped child instead; killed, it is an error like a node failure. Not the
+  # fallback's own process: Cachex 3.4 would never answer its callers.
+  defp capped(fun) do
+    {parent, tag} = {self(), make_ref()}
+
+    {_pid, ref} =
+      spawn_monitor(fn ->
+        ZcashExplorerWeb.Plugs.Shed.cap()
+
+        result =
+          try do
+            fun.()
+          rescue
+            error -> {:error, Exception.message(error)}
+          end
+
+        send(parent, {tag, result})
+      end)
+
+    receive do
+      {^tag, result} ->
+        Process.demonitor(ref, [:flush])
+        result
+
+      {:DOWN, ^ref, :process, _pid, _killed} ->
+        {:error, :too_big}
     end
   end
 

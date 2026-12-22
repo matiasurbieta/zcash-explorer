@@ -3,6 +3,7 @@ defmodule ZcashExplorerWeb.ShedTest do
   use ExUnit.Case, async: false
   import Plug.Test
 
+  alias ZcashExplorerWeb.ApiController
   alias ZcashExplorerWeb.Plugs.Shed
 
   setup do
@@ -30,6 +31,17 @@ defmodule ZcashExplorerWeb.ShedTest do
 
     {_, ref} = request.(100_000)
     assert_receive {:DOWN, ^ref, :process, _, :normal}, 10_000
+  end
+
+  test "work shared through the cache is capped too, and its kill is an error" do
+    :persistent_term.put(Shed, 160_000_000)
+    big = fn -> {:ok, 1 |> :lists.seq(10_000_000) |> length()} end
+
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert ApiController.shared("shed-test-big", big) == {:error, :too_big}
+    end)
+
+    assert ApiController.shared("shed-test-small", fn -> {:ok, 1} end) == {:ok, 1}
   end
 
   test "an idle process's leftover heap is collected, not counted as load" do
