@@ -34,13 +34,13 @@ defmodule ZcashExplorer.Application do
         # Funding-transaction outputs (Transactions.Prevouts) and /blocks listings
         # pile up here. Raw transactions with their `hex` used to be cached too and
         # grew the cache until the OOM killer took the node down, so it stays
-        # bounded: 10k entries, and the warmers rewrite their keys every 15s so
-        # LRW never evicts them.
+        # bounded by CacheBound, and the warmers rewrite their keys every 15s so
+        # it never drops them.
         name: :app_cache,
-        limit: limit(size: 10_000, policy: Cachex.Policy.LRW, reclaim: 0.1),
         expiration: expiration(default: :timer.hours(1), interval: :timer.minutes(5)),
         warmers: warmers()
       },
+      ZcashExplorer.CacheBound,
       # Last: it serves only once the node client and :app_cache are up.
       ZcashExplorerWeb.Endpoint
     ]

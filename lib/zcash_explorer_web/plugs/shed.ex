@@ -165,8 +165,9 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
     end
   end
 
+  @doc false
   # Read once; nil without a limit (a laptop, a test).
-  defp limit do
+  def limit do
     case :persistent_term.get(__MODULE__, :unread) do
       :unread ->
         limit = Enum.find_value(@files, &parse(File.read(&1)))
