@@ -191,6 +191,28 @@ defmodule ZcashExplorerWeb.ApiV1Test do
       assert cache(conn) == @recent
     end
 
+    test "with every history slot taken, both history routes answer 503 at once" do
+      serve_address()
+      parent = self()
+
+      holders =
+        for _ <- 1..4 do
+          spawn(fn ->
+            {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
+            send(parent, :holding)
+            receive do: (:go -> :ok)
+          end)
+        end
+
+      for _ <- holders, do: assert_receive(:holding)
+      assert json_response(get(build_conn(), "/api/v1/address/#{@addr}/txs"), 503)
+      assert json_response(get(build_conn(), "/api/address/#{@addr}/txs"), 503)
+
+      for pid <- holders, do: send(pid, :go)
+      Process.sleep(50)
+      assert {_json, _conn} = ok("/api/v1/address/#{@addr}/txs")
+    end
+
     test "over all pages the net amounts add up to the balance" do
       a = serve_address()
 

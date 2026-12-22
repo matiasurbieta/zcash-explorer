@@ -74,9 +74,7 @@ defmodule ZcashExplorerWeb.ApiController do
          before = if(cursor && cursor < tip1, do: cursor, else: tip1),
          limit = min(limit, @txs_max),
          {:ok, rows, next_before} <-
-           shared("v1-txs:#{addr}:#{before}:#{limit}", fn ->
-             History.page(addr, before, limit)
-           end) do
+           shared("v1-txs:#{addr}:#{before}:#{limit}", fn -> history(addr, before, limit) end) do
       # Final rows are not enough: while a block under the cursor can still
       # be replaced, its replacement can bring this address a transaction.
       settled =
@@ -311,8 +309,14 @@ defmodule ZcashExplorerWeb.ApiController do
     end
   end
 
+  # The API's histories take the address page's slots: uncounted, any number
+  # could run at once, each allowed the memory a request may hold.
+  defp history(addr, before, limit) do
+    if AddressController.busy?(), do: {:error, :busy}, else: History.page(addr, before, limit)
+  end
+
   defp esplora_page(conn, addr, before, page) do
-    case shared("esplora:#{addr}:#{before}", fn -> History.page(addr, before, @esplora_page) end) do
+    case shared("esplora:#{addr}:#{before}", fn -> history(addr, before, @esplora_page) end) do
       {:ok, rows, _next_before} ->
         conn
         |> cache(day_cacheable?(page, rows))

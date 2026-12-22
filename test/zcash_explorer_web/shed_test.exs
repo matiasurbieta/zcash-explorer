@@ -55,23 +55,35 @@ defmodule ZcashExplorerWeb.ShedTest do
     refute Shed.call(browser(), []).halted
   end
 
-  test "a request that grows past a quarter of the limit is killed, alone" do
-    # A quarter of this limit is 40 MB.
+  test "a request that holds over an eighth of the limit is killed, alone, binaries counted" do
+    # An eighth of this limit is 20 MB.
     :persistent_term.put(Shed, 160_000_000)
 
-    request = fn elements ->
+    request = fn work ->
       spawn_monitor(fn ->
         Shed.call(conn(:get, "/address/t1"), [])
-        1 |> :lists.seq(elements) |> length()
+        work.()
       end)
     end
 
     ExUnit.CaptureLog.capture_log(fn ->
-      {_, ref} = request.(10_000_000)
+      {_, ref} = request.(fn -> 1 |> :lists.seq(10_000_000) |> length() end)
       assert_receive {:DOWN, ^ref, :process, _, :killed}, 10_000
+
+      # A node's answer is an off-heap binary: 30 MB of them, held.
+      {_, ref} =
+        request.(fn ->
+          answer = :binary.copy("x", 30_000_000)
+          :erlang.garbage_collect()
+          byte_size(answer)
+        end)
+
+      assert_receive {:DOWN, ^ref, :process, _, :killed}, 10_000
+      # The VM reports the kill through logger_proxy: wait for it inside the capture.
+      :sys.get_state(:logger_proxy)
     end)
 
-    {_, ref} = request.(100_000)
+    {_, ref} = request.(fn -> 1 |> :lists.seq(100_000) |> length() end)
     assert_receive {:DOWN, ^ref, :process, _, :normal}, 10_000
   end
 

@@ -112,15 +112,24 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
 
   # Refusing new requests cannot stop one already running: on Dec 22 a single
   # testnet address page grew to 1.8 GB and the explorer swapped for minutes.
-  # So a request may hold a quarter of the limit; past that it alone is killed.
+  # So a request may hold an eighth of the limit, the node's answers it holds
+  # included; past that it alone is killed. A quarter let four address
+  # histories (AddressController.busy_max/1) fill the limit, and the cache
+  # holds ~1 GB more: host B was killed at 4 GB twice on Dec 22 afternoon.
   @doc "Caps the calling process as a request is (work a request hands to another process)."
   def cap, do: cap(limit())
 
   defp cap(nil), do: :ok
 
   defp cap(limit) do
-    words = div(limit, 4 * :erlang.system_info(:wordsize))
-    Process.flag(:max_heap_size, %{size: words, kill: true, error_logger: true})
+    words = div(limit, 8 * :erlang.system_info(:wordsize))
+
+    Process.flag(:max_heap_size, %{
+      size: words,
+      kill: true,
+      error_logger: true,
+      include_shared_binaries: true
+    })
   end
 
   @doc false
