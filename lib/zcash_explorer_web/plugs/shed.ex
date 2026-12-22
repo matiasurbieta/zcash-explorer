@@ -69,12 +69,13 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
       Application.get_env(:zcash_explorer, :pow_requests, 200)
   end
 
-  # Never the API (its clients run no page), a form post, or a request that
-  # did not come through nginx, which sets x-real-ip on all it forwards: Tor
-  # reaches the app directly, and many browse it without JavaScript.
+  # Never the API (its clients run no page), the status strip (app.js fetches
+  # it without cookies), a form post, or a request that did not come through
+  # nginx, which sets x-real-ip on all it forwards: Tor reaches the app
+  # directly, and many browse it without JavaScript.
   defp challenge?(%{method: "GET", request_path: path} = conn) do
     not String.starts_with?(path, "/api/") and not String.ends_with?(path, "/raw") and
-      get_req_header(conn, "x-real-ip") != [] and not passed?(conn)
+      path != "/strip" and get_req_header(conn, "x-real-ip") != [] and not passed?(conn)
   end
 
   defp challenge?(_conn), do: false

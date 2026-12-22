@@ -43,6 +43,8 @@ defmodule ZcashExplorerWeb.ShedTest do
 
     refute Shed.call(browser(:get, "/api/v1/blocks"), []).halted
     refute Shed.call(browser(:get, "/transactions/ab/raw"), []).halted
+    # The page's script fetches the status strip without cookies, so with no pass.
+    refute Shed.call(browser(:get, "/strip"), []).halted
     refute Shed.call(browser(:post, "/broadcast"), []).halted
     # No x-real-ip: it came straight to the app, as Tor does.
     refute Shed.call(conn(:get, "/blocks"), []).halted
