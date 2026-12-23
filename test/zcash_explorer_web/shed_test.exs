@@ -50,6 +50,17 @@ defmodule ZcashExplorerWeb.ShedTest do
     refute Shed.call(conn(:get, "/blocks"), []).halted
   end
 
+  test "hammered, the hosts' own monitors are never asked for one; the internet is" do
+    Application.put_env(:zcash_explorer, :pow_requests, 0)
+    from = &(conn(:get, "/") |> put_req_header("x-real-ip", &1) |> Shed.call([]))
+
+    # Uptime Kuma, from a Docker network on host A; loopback; private v6.
+    for ip <- ~w(172.18.0.2 10.0.0.5 192.168.1.4 127.0.0.1 ::1 fd00::7),
+        do: refute(from.(ip).halted, ip)
+
+    for ip <- ~w(203.0.113.9 172.32.0.1 2001:db8::1), do: assert(from.(ip).halted, ip)
+  end
+
   test "not hammered, nobody is asked" do
     Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
     refute Shed.call(browser(), []).halted

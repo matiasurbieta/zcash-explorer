@@ -71,14 +71,31 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
 
   # Never the API (its clients run no page), the status strip (app.js fetches
   # it without cookies), a form post, or a request that did not come through
-  # nginx, which sets x-real-ip on all it forwards: Tor reaches the app
-  # directly, and many browse it without JavaScript.
+  # nginx from the internet. nginx sets x-real-ip on all it forwards: Tor
+  # reaches the app directly, and many browse it without JavaScript; Uptime
+  # Kuma comes from a Docker network on host A, and its two challenged checks
+  # on Dec 22-23 each counted as the explorer being down.
   defp challenge?(%{method: "GET", request_path: path} = conn) do
     not String.starts_with?(path, "/api/") and not String.ends_with?(path, "/raw") and
-      path != "/strip" and get_req_header(conn, "x-real-ip") != [] and not passed?(conn)
+      path != "/strip" and internet?(get_req_header(conn, "x-real-ip")) and not passed?(conn)
   end
 
   defp challenge?(_conn), do: false
+
+  defp internet?([ip]) do
+    case :inet.parse_address(String.to_charlist(ip)) do
+      {:ok, {a, b, _, _}} ->
+        a not in [10, 127] and {a, b} != {192, 168} and not (a == 172 and b in 16..31)
+
+      {:ok, {a, _, _, _, _, _, _, _} = v6} ->
+        v6 != {0, 0, 0, 0, 0, 0, 0, 1} and a not in 0xFC00..0xFDFF
+
+      {:error, _} ->
+        false
+    end
+  end
+
+  defp internet?(_none), do: false
 
   # The cookie is "token:nonce": a token this explorer signed within the hour
   # and a nonce whose SHA-256 of the whole value starts with @bits zero bits.
