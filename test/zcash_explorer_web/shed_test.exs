@@ -8,14 +8,10 @@ defmodule ZcashExplorerWeb.ShedTest do
   alias ZcashExplorerWeb.Plugs.Shed
 
   setup do
-    # Another module's test may have filled the history slots a moment ago.
-    :persistent_term.erase({Shed, :pressed})
-
     on_exit(fn ->
       :persistent_term.erase(Shed)
       :persistent_term.erase({Shed, :collected})
-      :persistent_term.erase({Shed, :pressed})
-      Application.delete_env(:zcash_explorer, :pow_requests)
+      :persistent_term.erase({Shed, :turns})
     end)
   end
 
@@ -23,9 +19,7 @@ defmodule ZcashExplorerWeb.ShedTest do
   defp browser(method \\ :get, path \\ "/blocks"),
     do: method |> conn(path) |> put_req_header("x-real-ip", "203.0.113.9")
 
-  test "hammered, a browser solves a proof of work once and then goes through" do
-    Application.put_env(:zcash_explorer, :pow_requests, 0)
-
+  test "a browser solves a proof of work once and then goes through" do
     conn = Shed.call(browser(), [])
     assert conn.halted and conn.status == 503
     assert get_resp_header(conn, "cache-control") == ["no-store"]
@@ -42,9 +36,7 @@ defmodule ZcashExplorerWeb.ShedTest do
     assert Shed.call(put_req_cookie(browser(), "zx_pow", "x#{token}:#{nonce}"), []).halted
   end
 
-  test "hammered, the API, form posts and Tor are never asked for one" do
-    Application.put_env(:zcash_explorer, :pow_requests, 0)
-
+  test "the API, form posts and Tor are never asked for one" do
     refute Shed.call(browser(:get, "/api/v1/blocks"), []).halted
     refute Shed.call(browser(:get, "/transactions/ab/raw"), []).halted
     # The page's script fetches the status strip without cookies, so with no pass.
@@ -54,8 +46,7 @@ defmodule ZcashExplorerWeb.ShedTest do
     refute Shed.call(conn(:get, "/blocks"), []).halted
   end
 
-  test "hammered, the hosts' own monitors are never asked for one; the internet is" do
-    Application.put_env(:zcash_explorer, :pow_requests, 0)
+  test "the hosts' own monitors are never asked for one; the internet is" do
     from = &(conn(:get, "/") |> put_req_header("x-real-ip", &1) |> Shed.call([]))
 
     # Uptime Kuma, from a Docker network on host A; loopback; private v6.
@@ -65,31 +56,33 @@ defmodule ZcashExplorerWeb.ShedTest do
     for ip <- ~w(203.0.113.9 172.32.0.1 2001:db8::1), do: assert(from.(ip).halted, ip)
   end
 
-  test "not hammered, nobody is asked" do
-    Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
-    refute Shed.call(browser(), []).halted
-  end
+  test "a bot that says so is never asked: it waits its turn, a well-known one in its own lane" do
+    bot =
+      &(browser()
+        |> put_req_header("user-agent", &1)
+        |> then(fn c -> :timer.tc(Shed, :call, [c, []]) end))
 
-  test "once a history is turned away for want of a slot, every page asks for a minute" do
-    Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
-    parent = self()
+    google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
-    holders =
-      for _ <- 1..4 do
-        spawn(fn ->
-          {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
-          send(parent, :holding)
-          receive do: (:go -> :ok)
-        end)
-      end
+    {first, conn} = bot.(google)
+    refute conn.halted
+    {second, conn} = bot.(google)
+    refute conn.halted
+    assert first < 100_000 and second > 400_000
+    # Bing does not wait behind Google.
+    {bing, conn} = bot.("Mozilla/5.0 (compatible; bingbot/2.0)")
+    assert bing < 100_000 and not conn.halted
 
-    for _ <- holders, do: assert_receive(:holding)
-    refute Shed.call(browser(:get, "/"), []).halted
-    assert ZcashExplorerWeb.AddressController.busy?()
-    for pid <- holders, do: send(pid, :go)
+    # Every other bot shares one lane, whatever it calls itself.
+    {_, conn} = bot.("whale-inflow-monitor")
+    refute conn.halted
+    {other, _} = bot.("Somebot/1.0")
+    assert other > 400_000
 
-    for path <- ~w(/ /blocks /address/t1x), do: assert(Shed.call(browser(:get, path), []).halted)
-    refute Shed.call(browser(:get, "/api/v1/blocks"), []).halted
+    # Booked over 10 s ahead, it is told to come back.
+    :atomics.put(:persistent_term.get({Shed, :turns}), 1, System.os_time(:millisecond) + 20_000)
+    {_, conn} = bot.(google)
+    assert conn.halted and conn.status == 503 and get_resp_header(conn, "retry-after") == ["30"]
   end
 
   test "a request that holds over an eighth of the limit is killed, alone, binaries counted" do

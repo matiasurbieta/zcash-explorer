@@ -1,10 +1,10 @@
 defmodule ZcashExplorerWeb.Plugs.Shed do
   @moduledoc """
-  What the explorer does when overwhelmed. While the VM holds more than half
-  its container's memory limit, it answers 503 at once, so the requests
-  already running can finish instead of the kernel killing the whole
-  explorer. While it is hammered with requests, or turns address histories
-  away, a browser must first solve a small proof of work (below).
+  What keeps the explorer up. While the VM holds more than half its
+  container's memory limit, it answers 503 at once, so the requests already
+  running can finish instead of the kernel killing the whole explorer. A
+  browser must solve a small proof of work before its first page, and a bot
+  that says it is one waits its turn instead (below).
 
   On Dec 21-22 a crawler sent testnet up to ~370 requests a second (ten
   clients sent 97% of them) and the explorer was killed at its 2 GB limit
@@ -20,13 +20,21 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   def call(conn, _opts) do
     limit = limit()
     cap(limit)
-    hammered? = hammered?() or pressed?()
 
     cond do
       over?(limit) and over_after_collecting?(limit) ->
         conn |> not_now() |> send_resp(503, "Busy, try again in a minute.") |> halt()
 
-      hammered? and challenge?(conn) ->
+      not challenge?(conn) ->
+        conn
+
+      lane = bot_lane(conn) ->
+        if turn?(lane),
+          do: conn,
+          else:
+            conn |> not_now() |> send_resp(503, "Crawling too fast, come back later.") |> halt()
+
+      true ->
         token = Phoenix.Token.sign(ZcashExplorerWeb.Endpoint, "pow", nil)
 
         conn
@@ -34,9 +42,6 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
         |> put_resp_content_type("text/html")
         |> send_resp(503, page(token))
         |> halt()
-
-      true ->
-        conn
     end
   end
 
@@ -46,40 +51,52 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
     |> put_resp_header("retry-after", "30")
   end
 
-  # Hammered: past :pow_requests (200) in this explorer's current or last 10
-  # seconds. Mainnet's day on Dec 22: a median of 10, 162 at most, except a
-  # Chrome/131 crawler's 436; testnet's crawl sent 4,569. Then a browser
-  # without a pass must find a hash first (~16,000 SHA-256, about a second),
-  # which a crawler that runs no JavaScript never does. A pass lasts an hour.
-  @window 10
+  # Without a pass a browser must find a hash first (~16,000 SHA-256, about a
+  # second), which a crawler that runs no JavaScript never does. A pass lasts
+  # an hour. Asked only under load, it let a crawler back in each time the
+  # load passed: from Dec 22 11:45 to Dec 23 14:50 one on ~5,000 IPs, one or
+  # two requests each, never looked hammered yet kept the address-history
+  # slots full, and 5,848 address pages answered busy.
   @bits 14
   @pass_age 3600
 
-  defp hammered? do
-    counts = atomics(:requests, 3)
-    window = div(System.os_time(:second), @window)
-    seen = :atomics.get(counts, 1)
+  # A bot that says it is one cannot pass (it runs no JavaScript or keeps no
+  # cookie), yet search engines and link previews must see pages. So it waits
+  # its turn: a request every half second for each well-known bot, and one
+  # more such lane shared by every other bot, whatever it calls itself (in
+  # those 27 hours a whale-inflow monitor read 23,495 pages; Googlebot 315,
+  # but 228 in one minute). Booked over 10 s ahead, it is told to come back.
+  # ponytail: the user agent is taken at its word, so a crawler calling itself
+  # Googlebot takes Googlebot's turns; check by reverse DNS if one ever does.
+  @bots ~w(googlebot bingbot applebot duckduckbot yandexbot baiduspider amazonbot
+           gptbot oai-searchbot claudebot perplexitybot bytespider semrushbot ahrefsbot
+           telegrambot twitterbot facebookexternalhit slackbot discordbot whatsapp linkedinbot)
+  @bot ~r/bot|crawl|spider|slurp|monitor|observer|facebookexternalhit|whatsapp/i
+  @turn 500
+  @max_wait 10_000
 
-    if seen != window and :atomics.compare_exchange(counts, 1, seen, window) == :ok do
-      last = :atomics.exchange(counts, 2, 0)
-      :atomics.put(counts, 3, if(seen == window - 1, do: last, else: 0))
+  defp bot_lane(conn) do
+    with [ua] <- get_req_header(conn, "user-agent"), true <- ua =~ @bot do
+      ua = String.downcase(ua)
+      (Enum.find_index(@bots, &String.contains?(ua, &1)) || length(@bots)) + 1
+    else
+      _not_a_bot -> nil
     end
-
-    max(:atomics.add_get(counts, 2, 1), :atomics.get(counts, 3)) >
-      Application.get_env(:zcash_explorer, :pow_requests, 200)
   end
 
-  # Or pressed: an address history was turned away for want of a slot in the
-  # last minute. From Dec 22 11:45 to Dec 23 14:50 a crawler on ~5,000 IPs, one
-  # or two requests each, never passed the request count but kept the history
-  # slots full: 5,848 address pages answered busy, 4,697 of them to it.
-  @pressed_for 60
+  # Books the lane's next turn and sleeps until it; false when that is too far.
+  defp turn?(lane) do
+    turns = atomics(:turns, length(@bots) + 1)
+    now = System.os_time(:millisecond)
+    next = :atomics.get(turns, lane)
+    at = max(now, next)
 
-  @doc "Notes that a history was turned away (AddressController.busy?/0)."
-  def pressed, do: :atomics.put(atomics(:pressed, 1), 1, System.os_time(:second))
-
-  defp pressed?,
-    do: System.os_time(:second) - :atomics.get(atomics(:pressed, 1), 1) < @pressed_for
+    cond do
+      at - now > @max_wait -> false
+      :atomics.compare_exchange(turns, lane, next, at + @turn) == :ok -> Process.sleep(at - now)
+      true -> turn?(lane)
+    end
+  end
 
   # Never the API (its clients run no page), the status strip (app.js fetches
   # it without cookies), a form post, or a request that did not come through
@@ -132,7 +149,7 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
     <meta name="robots" content="noindex"><title>One moment · Zcash Explorer</title>
     <style>body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:18vh auto;padding:0 20px}</style></head>
     <body><h1>One moment</h1>
-    <p>The explorer is getting more requests than it can answer. Your browser is doing a small calculation to show it is not a bot; this page loads by itself in a second or two, and you will not be asked again for an hour.</p>
+    <p>Crawlers ask this explorer for more than it can answer, so before your first page your browser does a small calculation to show it is not one. This page loads by itself in a second or two, and you will not be asked again for an hour.</p>
     <noscript><p>This check needs JavaScript. Without it, try again in a few minutes.</p></noscript>
     <script src="/js/pow.js" data-c="#{token}" data-bits="#{@bits}" data-age="#{@pass_age}"></script>
     </body></html>

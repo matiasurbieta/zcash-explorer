@@ -285,8 +285,6 @@ defmodule ZcashExplorerWeb.AddressController do
   @doc false
   def busy? do
     if length(Registry.lookup(ZcashExplorer.Busy, :history)) >= busy_max(SlowLog.load()) do
-      # Every page then asks for a proof of work for a minute.
-      ZcashExplorerWeb.Plugs.Shed.pressed()
       true
     else
       {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
