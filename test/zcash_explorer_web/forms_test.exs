@@ -281,7 +281,8 @@ defmodule ZcashExplorerWeb.FormsTest do
                | _
              ] = calls(dir)
 
-      Enum.find_value(1..50, fn _ ->
+      # Up to 5 s: with the suite split in parallel runs, 1 s was not always enough.
+      Enum.find_value(1..250, fn _ ->
         "start -a -i 0123456789ab" in calls(dir) || Process.sleep(20)
       end)
 
