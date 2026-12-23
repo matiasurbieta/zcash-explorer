@@ -3,8 +3,8 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   What the explorer does when overwhelmed. While the VM holds more than half
   its container's memory limit, it answers 503 at once, so the requests
   already running can finish instead of the kernel killing the whole
-  explorer. While it is hammered with requests, a browser must first solve a
-  small proof of work (below).
+  explorer. While it is hammered with requests, or turns address histories
+  away, a browser must first solve a small proof of work (below).
 
   On Dec 21-22 a crawler sent testnet up to ~370 requests a second (ten
   clients sent 97% of them) and the explorer was killed at its 2 GB limit
@@ -20,7 +20,7 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
   def call(conn, _opts) do
     limit = limit()
     cap(limit)
-    hammered? = hammered?()
+    hammered? = hammered?() or pressed?()
 
     cond do
       over?(limit) and over_after_collecting?(limit) ->
@@ -68,6 +68,18 @@ defmodule ZcashExplorerWeb.Plugs.Shed do
     max(:atomics.add_get(counts, 2, 1), :atomics.get(counts, 3)) >
       Application.get_env(:zcash_explorer, :pow_requests, 200)
   end
+
+  # Or pressed: an address history was turned away for want of a slot in the
+  # last minute. From Dec 22 11:45 to Dec 23 14:50 a crawler on ~5,000 IPs, one
+  # or two requests each, never passed the request count but kept the history
+  # slots full: 5,848 address pages answered busy, 4,697 of them to it.
+  @pressed_for 60
+
+  @doc "Notes that a history was turned away (AddressController.busy?/0)."
+  def pressed, do: :atomics.put(atomics(:pressed, 1), 1, System.os_time(:second))
+
+  defp pressed?,
+    do: System.os_time(:second) - :atomics.get(atomics(:pressed, 1), 1) < @pressed_for
 
   # Never the API (its clients run no page), the status strip (app.js fetches
   # it without cookies), a form post, or a request that did not come through

@@ -8,9 +8,13 @@ defmodule ZcashExplorerWeb.ShedTest do
   alias ZcashExplorerWeb.Plugs.Shed
 
   setup do
+    # Another module's test may have filled the history slots a moment ago.
+    :persistent_term.erase({Shed, :pressed})
+
     on_exit(fn ->
       :persistent_term.erase(Shed)
       :persistent_term.erase({Shed, :collected})
+      :persistent_term.erase({Shed, :pressed})
       Application.delete_env(:zcash_explorer, :pow_requests)
     end)
   end
@@ -64,6 +68,28 @@ defmodule ZcashExplorerWeb.ShedTest do
   test "not hammered, nobody is asked" do
     Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
     refute Shed.call(browser(), []).halted
+  end
+
+  test "once a history is turned away for want of a slot, every page asks for a minute" do
+    Application.put_env(:zcash_explorer, :pow_requests, 1_000_000_000)
+    parent = self()
+
+    holders =
+      for _ <- 1..4 do
+        spawn(fn ->
+          {:ok, _} = Registry.register(ZcashExplorer.Busy, :history, nil)
+          send(parent, :holding)
+          receive do: (:go -> :ok)
+        end)
+      end
+
+    for _ <- holders, do: assert_receive(:holding)
+    refute Shed.call(browser(:get, "/"), []).halted
+    assert ZcashExplorerWeb.AddressController.busy?()
+    for pid <- holders, do: send(pid, :go)
+
+    for path <- ~w(/ /blocks /address/t1x), do: assert(Shed.call(browser(:get, path), []).halted)
+    refute Shed.call(browser(:get, "/api/v1/blocks"), []).halted
   end
 
   test "a request that holds over an eighth of the limit is killed, alone, binaries counted" do
