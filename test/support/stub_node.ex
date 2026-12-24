@@ -15,8 +15,19 @@ defmodule ZcashExplorerWeb.StubNode do
     "p2pkh" => "t1MYuafbgYXktkNAJAPKLhh1yt5j5CZ7kvD"
   }
 
+  # A Revision 2 address with an Orchard and a post-quantum receiver (zebra
+  # 8.0.1's vector orchard_and_pq) and what zebra 8.0.1 answered for it on
+  # Dec 24 2026: the Orchard receiver alone, as it omits a post-quantum one.
+  @pq_ua "tu1dzxx3k83tgyatunps4l7ws0865phznk4yjs0hvsd4m5fkuclwsen2njhd0prsrxzd2w8hjns4em7yg2lyxneq2xn6t3jtaagj3jc9st2qlql2f2ksmpsdfg2ycarjd2k7wccx2pyg57fhspcr7skr7y5as5epver"
+  @pq_ua_receivers %{
+    "orchard" =>
+      "u1fyqq5fr7d6e78tag3qfv69ey3tw6rs7d5qpm8ge3uy2vrjgykhc5jyrkmz6d09kawzdagft7wxwe397zx8f4yaqa4mrkj8apl502mq4u"
+  }
+
   def ua, do: @ua
   def ua_receivers, do: @ua_receivers
+  def pq_ua, do: @pq_ua
+  def pq_ua_receivers, do: @pq_ua_receivers
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
@@ -33,7 +44,8 @@ defmodule ZcashExplorerWeb.StubNode do
   sendrawtransaction takes a served transaction's `hex` and answers its
   txid; any other hex gets zebra's error for bytes that are no transaction.
   z_listunifiedreceivers answers `ua/0` (Pages2's unified address) with
-  `ua_receivers/0`, and anything else with an error. `addresses` maps a
+  `ua_receivers/0`, `pq_ua/0` with `pq_ua_receivers/0`, and anything else
+  with an error. `addresses` maps a
   transparent address to its `%{"balance", "txids", "utxos"}` (the node's
   answers; getaddresstxids keeps the txids whose served transaction is in the
   asked range) or to the error message zebra gives for it.
@@ -177,6 +189,9 @@ defmodule ZcashExplorerWeb.StubNode do
 
         {"z_listunifiedreceivers", [@ua]} ->
           %{"result" => @ua_receivers, "error" => nil}
+
+        {"z_listunifiedreceivers", [@pq_ua]} ->
+          %{"result" => @pq_ua_receivers, "error" => nil}
 
         {"z_listunifiedreceivers", _params} ->
           %{"result" => nil, "error" => %{"code" => -5, "message" => "Invalid address"}}

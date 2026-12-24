@@ -59,6 +59,34 @@
     </div>
   </section>
 
+  <%!-- ZIP 233 (NU8): value a transaction removes from circulation. zebra
+       adds it to nsmValueBalance with the fees' share and lists none, so the
+       final blocks are read for them (Blocks.PostQuantum). ZIP 1018 obliges the
+       ZCG Committee to remove 50,000 ZEC this way within 30 days of NU8. --%>
+  <section class="sec" id="removed" aria-labelledby="removed-h">
+    <%= if r = @removals do %>
+    <.section_head id="removed-h" eyebrow="Removed from circulation" title="Transactions that removed value (ZIP 233)" prov={"getblock · valuePoolDeltas, bundle type 6 · from NU8 to ##{Format.int(r.height)}, the last final block · exact"} />
+    <p class="num"><%= if r.rows == [] do %>No transaction has removed value yet.<% else %><.zec zat={r.zat} group={true} /> <%= unit %> removed in <%= Format.int(length(r.rows)) %> transaction<%= if length(r.rows) != 1 do %>s<% end %>.<% end %></p>
+    <p class="small"><%= if @zcash_network == "mainnet" do %>ZIP 1018 asks the Zcash Community Grants Committee to remove 50,000 ZEC this way within 30 days of NU8 and to publish the transaction IDs. <% end %>Anyone can remove value, so this lists every removal, whoever made it.</p>
+    <%= if r.rows != [] do %>
+    <div class="scroll-x">
+      <table class="t">
+        <caption class="sr">Transactions that removed value from circulation</caption>
+        <thead><tr><th scope="col">Transaction</th><th scope="col">Block</th><th scope="col" class="r"><%= unit %></th></tr></thead>
+        <tbody>
+          <%= for [txid, height, zat] <- r.rows do %>
+          <tr><th scope="row"><a class="mono" href={"/transactions/#{txid}"}><%= Format.short(txid) %></a></th><td><a class="num" href={"/blocks/#{height}"}>#<%= Format.int(height) %></a></td><td class="r num"><.zec zat={zat} group={true} /></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% end %>
+    <% else %>
+    <.section_head id="removed-h" eyebrow="Removed from circulation" title="Transactions that removed value (ZIP 233)" />
+    <p>Counting from NU8: the list shows once the explorer has read every final block.</p>
+    <% end %>
+  </section>
+
   <%= if @history do %>
   <% c = ZcashExplorerWeb.PoolChart.build(@history, @tip, p, @as_of, @upgrades) %>
   <% {_first, oldest} = hd(c.points) %>

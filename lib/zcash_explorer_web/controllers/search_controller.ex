@@ -41,9 +41,10 @@ defmodule ZcashExplorerWeb.SearchController do
   # smaller); bech32 is one case throughout, so capitals read as lower case.
   # A base58 address or a key is never all capitals behind these prefixes.
   defp lower_bech32(q) do
-    if q == String.upcase(q) and q =~ ~r/^(ZS|ZTESTSAPLING|U|UTEST|TEX|TEXTEST)1[0-9A-Z]+$/,
-      do: String.downcase(q),
-      else: q
+    if q == String.upcase(q) and
+         q =~ ~r/^(ZS|ZTESTSAPLING|U|UTEST|TU|TUTEST|ZU|ZUTEST|TEX|TEXTEST)1[0-9A-Z]+$/,
+       do: String.downcase(q),
+       else: q
   end
 
   # The search dialog reads what is typed with a copy of lower_bech32/1, key/1
@@ -79,6 +80,9 @@ defmodule ZcashExplorerWeb.SearchController do
           {~r/^(zivks|zivktestsapling)/i, :viewing, "Sapling incoming viewing key"},
           {~r/^uview/i, :viewing, "unified viewing key"},
           {~r/^uivk/i, :viewing, "unified incoming viewing key"},
+          # ZIP 316 Revision 2's, which replace uview and uivk.
+          {~r/^(uvftest|uvf)(?=1)/i, :viewing, "unified full viewing key"},
+          {~r/^(uvitest|uvi)(?=1)/i, :viewing, "unified incoming viewing key"},
           {~r/^(ZiVK|ZiVt)/, :viewing, "Sprout viewing key"},
           {~r/^secret-extended-key-/i, :spending, "Sapling spending key"},
           {~r/^S[KT](?=[1-9A-HJ-NP-Za-km-z]{50,})/, :spending, "Sprout spending key"},
@@ -108,7 +112,9 @@ defmodule ZcashExplorerWeb.SearchController do
       q =~ ~r/^(zs1|ztestsapling1)[02-9ac-hj-np-z]+$/ or q =~ ~r/^z[ct][1-9A-HJ-NP-Za-km-z]{93}$/ ->
         :shielded
 
-      q =~ ~r/^(u1|utest1)[02-9ac-hj-np-z]+$/ ->
+      # Revision 2 (ZIP 316) adds tu (transparent receivers allowed, the
+      # post-quantum one among them) and zu (shielded only).
+      q =~ ~r/^(u1|utest1|tu1|tutest1|zu1|zutest1)[02-9ac-hj-np-z]+$/ ->
         :unified
 
       true ->

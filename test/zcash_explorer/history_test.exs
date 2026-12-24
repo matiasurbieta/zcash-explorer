@@ -249,4 +249,43 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert row["delta_zat"] == nil
     refute_received {:outputs, _}
   end
+
+  # NU8's first post-quantum coins on mainnet, as the node answered: 83f6 and
+  # 2b0b pay the receiver c53a... 200,000 and 100,000 zats, 8c28 spends the
+  # first and pays it 90,000 back, 309b spends the other two into Ironwood.
+  test "a post-quantum receiver's history counts its pqvin and pqvout, and adds up to its balance" do
+    fixtures = Path.expand("../fixtures/tx", __DIR__)
+
+    txs =
+      for name <- ~w(83f66776 8c28b3a8 309b61c5 2b0b16f3), into: %{} do
+        [file] = Path.wildcard(Path.join(fixtures, "v7_#{name}*.json"))
+        tx = file |> File.read!() |> Jason.decode!()
+        {tx["txid"], tx}
+      end
+
+    first = Enum.find_value(txs, fn {id, tx} -> String.starts_with?(id, "83f6") && tx end)
+    receiver = ZcashExplorer.Addresses.Unified.lookup(hd(first["pqvout"]), "mainnet")
+    own = for {id, tx} <- txs, do: {tx["height"], id}
+
+    opts = [
+      txids: fn ^receiver, start, stop ->
+        {:ok, for({h, id} <- Enum.sort(own), h in start..stop, do: id)}
+      end,
+      tx: fn id -> {:ok, txs[id]} end,
+      outputs: fn id -> ZcashExplorer.Transactions.Kind.outputs(txs[id]) end
+    ]
+
+    {:ok, rows, nil} = History.page(receiver, 3_685_006, 25, opts)
+
+    deltas = Map.new(rows, &{binary_part(&1["txid"], 0, 4), &1["delta_zat"]})
+
+    assert deltas == %{
+             "83f6" => 200_000,
+             "2b0b" => 100_000,
+             "8c28" => -110_000,
+             "309b" => -190_000
+           }
+
+    assert Enum.sum(Map.values(deltas)) == 0
+  end
 end

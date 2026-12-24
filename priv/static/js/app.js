@@ -130,6 +130,8 @@
     [/^(zivks|zivktestsapling)/i, "viewing"],
     [/^uview/i, "viewing"],
     [/^uivk/i, "viewing"],
+    [/^(uvftest|uvf)(?=1)/i, "viewing"],
+    [/^(uvitest|uvi)(?=1)/i, "viewing"],
     [/^(ZiVK|ZiVt)/, "viewing"],
     [/^secret-extended-key-/i, "spending"],
     [/^S[KT](?=[1-9A-HJ-NP-Za-km-z]{50,})/, "spending"],
@@ -146,13 +148,13 @@
       return "transparent";
     if (/^(zs1|ztestsapling1)[02-9ac-hj-np-z]+$/.test(q) || /^z[ct][1-9A-HJ-NP-Za-km-z]{93}$/.test(q))
       return "shielded";
-    if (/^(u1|utest1)[02-9ac-hj-np-z]+$/.test(q)) return "unified";
+    if (/^(u1|utest1|tu1|tutest1|zu1|zutest1)[02-9ac-hj-np-z]+$/.test(q)) return "unified";
     return "unknown";
   }
   // As the server reads it: trimmed, and a QR code's capitals in lower case.
   function typeOf(q) {
     q = q.trim();
-    var qr = q === q.toUpperCase() && /^(ZS|ZTESTSAPLING|U|UTEST|TEX|TEXTEST)1[0-9A-Z]+$/.test(q);
+    var qr = q === q.toUpperCase() && /^(ZS|ZTESTSAPLING|U|UTEST|TU|TUTEST|ZU|ZUTEST|TEX|TEXTEST)1[0-9A-Z]+$/.test(q);
     return classify(qr ? q.toLowerCase() : q);
   }
   // classify:end

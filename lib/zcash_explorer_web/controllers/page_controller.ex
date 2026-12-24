@@ -231,6 +231,8 @@ defmodule ZcashExplorerWeb.PageController do
         then: ZcashExplorer.Cache.get("nu63_pools"),
         history: ZcashExplorer.Home.history(),
         day: ZcashExplorer.Blocks.Stats.day(),
+        removals:
+          ZcashExplorer.Blocks.PostQuantum.removals(ZcashExplorer.Cache.get("post_quantum")),
         as_of: System.os_time(:second)
       )
     else

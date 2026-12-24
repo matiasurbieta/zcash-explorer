@@ -287,16 +287,19 @@ defmodule ZcashExplorer.Addresses.History do
     end
   end
 
-  # `mine` nil: every input must be resolved. Otherwise only those funded by the address's own transactions.
+  # `mine` nil: every input must be resolved. Otherwise only those funded by
+  # the address's own transactions. Post-quantum inputs and outputs count for
+  # the receiver's lookup string, which Kind gives them as their address.
   defp delta(tx, addr, mine) do
     inputs =
-      Enum.filter(tx["vin"] || [], fn input ->
+      Enum.filter(Kind.inputs(tx), fn input ->
         Map.has_key?(input, "txid") and (mine == nil or MapSet.member?(mine, input["txid"]))
       end)
 
     if Enum.all?(inputs, &is_integer(&1["valueSat"])) do
       received =
-        (tx["vout"] || [])
+        tx
+        |> Kind.outputs()
         |> Enum.filter(&match?(%{"scriptPubKey" => %{"addresses" => [^addr]}}, &1))
         |> Enum.map(&(&1["valueZat"] || 0))
         |> Enum.sum()

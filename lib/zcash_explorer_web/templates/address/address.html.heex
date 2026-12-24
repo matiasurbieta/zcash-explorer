@@ -11,7 +11,7 @@
 <% csv = "/address/#{@address}/txs.csv" <> if(@first_page, do: "", else: "?before=#{@before}") %>
 <main class="wrap ad">
   <div class="ad-main">
-    <h1>Transparent address</h1>
+    <h1><%= if @pq do %>Post-quantum address<% else %>Transparent address<% end %></h1>
     <.addr_id text={@address} />
     <%= if @stream do %>
     <p class="ad-stream"><span class="tag">Protocol-defined recipient</span><span><b><%= @stream.name %></b><%= if @stream.zip do %> · <a href={"https://zips.z.cash/zip-#{@stream.zip}"}>ZIP&nbsp;<%= @stream.zip %></a><% end %></span></p>
@@ -30,7 +30,7 @@
     <p class="ad-note">Anyone can see this address’s balance and every payment, and reusing it links those payments. Receive privately with a shielded or unified address.</p>
   </div>
   <aside class="ad-side" aria-label="QR code">
-    <.addr_qr text={@address} label="QR code for this transparent address" />
+    <.addr_qr text={@address} label={"QR code for this #{if @pq, do: "post-quantum", else: "transparent"} address"} />
     <%= if @stream do %>
     <dl class="ad-dl">
       <div><dt>Paid each block</dt><dd class="num"><.zec zat={@stream.zat} /><span class="unit"><%= unit %></span></dd></div>

@@ -44,6 +44,20 @@ defmodule ZcashExplorer.Transactions.Fee do
 
   def stated(_tx), do: nil
 
+  @doc """
+  What a v7 transaction removes from circulation (ZIP 233: valuePoolDeltas'
+  bundleType 6, which takes it from the transaction), in zats; nil when it
+  removes nothing.
+  """
+  def removed(%{"valuePoolDeltas" => deltas}) when is_list(deltas) do
+    case Enum.sum(for %{"bundleType" => 6, "valueZat" => zat} <- deltas, do: abs(zat)) do
+      0 -> nil
+      zat -> zat
+    end
+  end
+
+  def removed(_tx), do: nil
+
   defp sum(nil, _key), do: 0
   defp sum(list, key), do: Enum.reduce(list, 0, &(&2 + (&1[key] || 0)))
 

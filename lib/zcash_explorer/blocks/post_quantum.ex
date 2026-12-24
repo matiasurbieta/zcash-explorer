@@ -10,6 +10,10 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
   The count lives under "post_quantum" as `%{"height" => last block read,
   "final" => that tick's last final block, "coins" => %{"txid:n" => zat}}`.
 
+  The same blocks give the ZIP 233 removals, which zebra adds to
+  nsmValueBalance with the fees' share but never lists: `"removals" =>
+  [[txid, height, zat]]`, oldest first.
+
   Every 100 blocks the count is also given to `Blocks.Stats` to keep, so
   with a `DATA_DIR` a new container goes on from there; without one it counts
   again from NU8 (about 3,456 blocks a day of chain, at most 500 per tick).
@@ -24,6 +28,7 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
 
   alias ZcashExplorer.{Cache, Upgrades}
   alias ZcashExplorer.Blocks.Stats
+  alias ZcashExplorer.Transactions.Fee
 
   @batch 500
   @final 100
@@ -35,7 +40,10 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
 
     with tip when is_integer(tip) <- metrics["blocks"],
          %{height: nu8, status: :active} <- nu8(metrics) do
-      state = Cache.get("post_quantum") || kept(nu8) || %{"height" => nu8 - 1, "coins" => %{}}
+      state =
+        Cache.get("post_quantum") || kept(nu8) ||
+          %{"height" => nu8 - 1, "coins" => %{}, "removals" => []}
+
       counted = advance(state, tip - @final + 1, &read(&1, tip))
 
       if div(counted["height"], 100) > div(state["height"], 100),
@@ -53,10 +61,15 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
   defp nu8(_metrics), do: nil
 
   # The count a previous run kept: only final blocks are in it, so it stands.
+  # One kept before the removals were listed is counted again from NU8.
   defp kept(nu8) do
     case Stats.kept("post_quantum") do
-      %{"height" => h, "coins" => %{}} = state when is_integer(h) and h >= nu8 - 1 -> state
-      _none -> nil
+      %{"height" => h, "coins" => %{}, "removals" => rows} = state
+      when is_integer(h) and h >= nu8 - 1 and is_list(rows) ->
+        state
+
+      _none ->
+        nil
     end
   end
 
@@ -82,7 +95,10 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
     |> Stream.zip(heights)
     |> Enum.reduce_while(state, fn
       {{:ok, {:ok, %{"tx" => txs}}}, h}, acc ->
-        {:cont, %{acc | "height" => h, "coins" => fold(acc["coins"], txs)}}
+        {:cont,
+         acc
+         |> Map.merge(%{"height" => h, "coins" => fold(acc["coins"], txs)})
+         |> Map.update("removals", removed(txs, h), &(&1 ++ removed(txs, h)))}
 
       {other, h}, acc ->
         Logger.warning("post-quantum count stopped at ##{h}: #{inspect(other)}")
@@ -110,6 +126,20 @@ defmodule ZcashExplorer.Blocks.PostQuantum do
   end
 
   defp key(txid, n), do: "#{txid}:#{n}"
+
+  @doc "A block's ZIP 233 removals, as `[txid, height, zat]`."
+  def removed(txs, height),
+    do: for(tx <- txs, zat <- List.wrap(Fee.removed(tx)), do: [tx["txid"], height, zat])
+
+  @doc """
+  The removals read: `%{zat, rows, height}`, rows newest first, once the
+  count has caught up with the final blocks; nil before.
+  """
+  def removals(%{"height" => h, "final" => final, "removals" => rows})
+      when h >= final and is_list(rows),
+      do: %{zat: Enum.sum(for [_, _, zat] <- rows, do: zat), rows: Enum.reverse(rows), height: h}
+
+  def removals(_state), do: nil
 
   @doc """
   What a page shows: `%{zat, coins, height}`, once the count has caught up

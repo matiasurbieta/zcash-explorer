@@ -272,7 +272,7 @@ defmodule ZcashExplorerWeb.HomeLive do
   defp removed_key,
     do:
       {"Outside the supply:",
-       "value the protocol holds back (ZIP 234), not counted in the pools above. Since NU7 it receives 60% of each block's fees (ZIP 235)."}
+       "value the protocol holds back (ZIP 234), not counted in the pools above. Since NU7 it receives 60% of each block's fees (ZIP 235), and since NU8 what transactions remove from circulation (ZIP 233)."}
 
   defp aside("orchard"), do: " spend-only"
   defp aside("sprout"), do: " frozen"

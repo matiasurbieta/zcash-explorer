@@ -2612,6 +2612,45 @@ defmodule ZcashExplorerWeb.PagesTest do
       assert text(html) =~ "Value pools Not available"
     end
 
+    test "lists the ZIP 233 removals the final blocks hold, or says it is still counting",
+         %{conn: conn} do
+      warm_pools()
+      assert text(html_response(get(conn, "/pools"), 200)) =~ "Counting from NU8"
+
+      Cachex.put(:app_cache, "post_quantum", %{
+        "height" => 3_688_400,
+        "final" => 3_688_400,
+        "coins" => %{},
+        "removals" => []
+      })
+
+      html = html_response(get(conn, "/pools"), 200)
+      assert text(html) =~ "No transaction has removed value yet."
+
+      assert text(html) =~
+               "ZIP 1018 asks the Zcash Community Grants Committee to remove 50,000 ZEC"
+
+      rows = [
+        [String.duplicate("a", 64), 3_686_000, 2_500_000_000_000],
+        [String.duplicate("b", 64), 3_688_000, 7]
+      ]
+
+      Cachex.put(:app_cache, "post_quantum", %{
+        "height" => 3_688_400,
+        "final" => 3_688_400,
+        "coins" => %{},
+        "removals" => rows
+      })
+
+      html = html_response(get(conn, "/pools"), 200)
+
+      assert text(html) =~ "25,000.00000007 ZEC removed in 2 transactions."
+      assert html =~ ~s(href="/transactions/#{String.duplicate("b", 64)}")
+      # newest first
+      [first | _] = Regex.run(~r{href="/transactions/(\w)}, html, capture: :all_but_first)
+      assert first == "b"
+    end
+
     test "lists zebra's pools in display order with their status", %{conn: conn} do
       warm_pools()
       html = html_response(get(conn, "/pools"), 200)

@@ -146,7 +146,13 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
     test "goes on from the count the store kept, and gives it back every 100 blocks", %{
       txid: txid
     } do
-      kept = %{"height" => 3_685_099, "final" => 3_685_099, "coins" => %{"old:0" => 7}}
+      kept = %{
+        "height" => 3_685_099,
+        "final" => 3_685_099,
+        "coins" => %{"old:0" => 7},
+        "removals" => [["r", 3_685_050, 9]]
+      }
+
       Stats.keep("post_quantum", kept)
       :sys.get_state(Stats)
 
@@ -156,6 +162,7 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
       assert blocks_read() == [3_685_100]
       assert state["height"] == 3_685_100
       assert state["coins"] == %{"old:0" => 7, "#{txid}:0" => 200_000}
+      assert state["removals"] == [["r", 3_685_050, 9]]
 
       # the count crossed a hundred: it is what a restart will find
       :sys.get_state(Stats)
@@ -163,13 +170,22 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
     end
 
     test "shows the store each block it reads, which keeps its row", %{txid: _txid} do
-      Stats.keep("post_quantum", %{"height" => 3_685_099, "coins" => %{}})
+      Stats.keep("post_quantum", %{"height" => 3_685_099, "coins" => %{}, "removals" => []})
       :sys.get_state(Stats)
       assert {:ok, _} = PostQuantum.execute(nil)
       :sys.get_state(Stats)
 
       assert :ets.lookup(Stats, 3_685_100) ==
                [{3_685_100, "h100", 1_797_500_000, 2_000, %{deshielding: 1}}]
+    end
+
+    test "a count kept before the removals were listed is counted again from NU8" do
+      Stats.keep("post_quantum", %{"height" => 3_685_099, "coins" => %{"old:0" => 7}})
+      :sys.get_state(Stats)
+      assert {:ok, [{"post_quantum", state}]} = PostQuantum.execute(nil)
+
+      assert hd(blocks_read()) == @nu8
+      refute Map.has_key?(state["coins"], "old:0")
     end
 
     test "a kept count from before NU8 is not this chain's: it counts from NU8" do
@@ -203,5 +219,40 @@ defmodule ZcashExplorer.Blocks.PostQuantumTest do
     # once took testnet's explorer past its 2 GB (2026-12-21).
     {:messages, read} = Process.info(self(), :messages)
     assert length(read) <= 8
+  end
+
+  # No ZIP 233 removal had been mined by Dec 24 2026: this one is shaped as
+  # zebra 8.0.1's valuePoolDeltas, bundle type 6 taking the amount from the
+  # transaction as the fee's type 5 does.
+  defp removal(txid, zat) do
+    %{
+      "txid" => txid,
+      "valuePoolDeltas" => [
+        %{"bundleType" => 0, "bundleVariant" => 0, "valueZat" => zat + 10_000},
+        %{"bundleType" => 5, "bundleVariant" => 0, "valueZat" => -10_000},
+        %{"bundleType" => 6, "bundleVariant" => 0, "valueZat" => -zat}
+      ]
+    }
+  end
+
+  test "the blocks read also list the ZIP 233 removals, newest first once caught up" do
+    fetch = fn
+      11 -> {:ok, %{"tx" => [removal("a", 5_000_000_000_000)]}}
+      13 -> {:ok, %{"tx" => [tx(hd(@chain)), removal("b", 7)]}}
+      _h -> {:ok, %{"tx" => [%{"txid" => "plain", "vout" => []}]}}
+    end
+
+    state = PostQuantum.advance(%{"height" => 9, "coins" => %{}, "removals" => []}, 14, fetch)
+    assert state["removals"] == [["a", 11, 5_000_000_000_000], ["b", 13, 7]]
+
+    assert PostQuantum.removals(state) ==
+             %{
+               zat: 5_000_000_000_007,
+               rows: [["b", 13, 7], ["a", 11, 5_000_000_000_000]],
+               height: 14
+             }
+
+    assert PostQuantum.removals(%{state | "final" => 20}) == nil
+    assert PostQuantum.removed(Enum.map(@chain, &tx/1), 1) == []
   end
 end

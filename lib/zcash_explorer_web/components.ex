@@ -242,7 +242,8 @@ defmodule ZcashExplorerWeb.Components do
   end
 
   # The valuePools ids spec 4.2 names, and NU8's lockbox (ZIP 1018).
-  @pools ~w(ironwood sapling orchard sprout transparent lockbox fdldf)
+  # post-quantum: a unified address's PQ receiver (ZIP 273), a transparent one.
+  @pools ~w(ironwood sapling orchard sprout transparent post-quantum lockbox fdldf)
 
   @doc ~S|A pool's name: spec 4.2's for the ids it names, NU8's lockbox's, else zebra's raw id, never a guess.|
   def pool_name("fdldf"), do: "Future Dev and Legal Defense Fund"
@@ -270,6 +271,7 @@ defmodule ZcashExplorerWeb.Components do
   def swatch("sprout"), do: "p-sprout dots"
   def swatch("lockbox"), do: "p-lockbox dots"
   def swatch("fdldf"), do: "p-fdldf dots"
+  def swatch("post-quantum"), do: "p-transparent"
   def swatch(id), do: "p-#{id}"
 
   @doc "A block height as the boards print it outside headings: \"#3,674,455\" with the sign muted."

@@ -9,6 +9,8 @@ defmodule ZcashExplorer.Transactions.Kind do
   Sapling (the old classifier called it "unknown").
   """
 
+  alias ZcashExplorer.Addresses.Unified
+
   # Spec 4.3's fixed order, sealed to open. The ids are the board's class and
   # filter names (k-fully, value="migration").
   @kinds [:coinbase, :fully, :migration, :shielding, :deshielding, :mixed, :transparent]
@@ -32,7 +34,8 @@ defmodule ZcashExplorer.Transactions.Kind do
   def of(%{"coinbase" => %{}}), do: :coinbase
 
   def of(tx) do
-    case {pools(tx), inputs(tx) != [], outputs(tx) != []} do
+    # outputs/1 would write each post-quantum output's string, unused here.
+    case {pools(tx), inputs(tx) != [], (tx["vout"] || []) ++ (tx["pqvout"] || []) != []} do
       {[], _in, _out} -> :transparent
       {_pools, true, true} -> :mixed
       {_pools, true, false} -> :shielding
@@ -49,8 +52,22 @@ defmodule ZcashExplorer.Transactions.Kind do
   """
   def inputs(tx), do: (tx["vin"] || []) ++ (tx["pqvin"] || [])
 
-  @doc "The transparent outputs of `tx`, the post-quantum ones (`pqvout`) last, as zebra numbers them."
-  def outputs(tx), do: (tx["vout"] || []) ++ (tx["pqvout"] || [])
+  @doc """
+  The transparent outputs of `tx`, the post-quantum ones (`pqvout`) last, as
+  zebra numbers them. A post-quantum output's address is its receiver's lookup
+  string (`Unified.lookup/2`), as zebra's address index names it.
+  """
+  def outputs(tx) do
+    network = Application.get_env(:zcash_explorer, Zcashex)[:zcash_network]
+
+    (tx["vout"] || []) ++
+      for out <- tx["pqvout"] || [] do
+        case Unified.lookup(out, network) do
+          nil -> out
+          lookup -> Map.put_new(out, "scriptPubKey", %{"addresses" => [lookup]})
+        end
+      end
+  end
 
   @doc ~S|The pools `tx` touched, as valuePools ids in spec 4.2's order: `["ironwood"]`.|
   def pools(tx) do

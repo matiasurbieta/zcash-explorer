@@ -23,7 +23,7 @@
       </div>
       <div role="group" aria-labelledby="sd-g-fmt">
         <p class="eyebrow" id="sd-g-fmt">Recognized formats</p>
-        <% {t, z, u} = if testnet?(assigns), do: {~w(tm… t2… textest1…), ~w(ztestsapling1… zt…), "utest1…"}, else: {~w(t1… t3… tex1…), ~w(zs1… zc…), "u1…"} %>
+        <% {t, z, u} = if testnet?(assigns), do: {~w(tm… t2… textest1…), ~w(ztestsapling1… zt…), "utest1… tutest1… zutest1…"}, else: {~w(t1… t3… tex1…), ~w(zs1… zc…), "u1… tu1… zu1…"} %>
         <div class="sd-fmts">
           <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="height" data-open="Block"><span><b class="tag">Block height</b> <span class="mono num">3674520</span></span><span>Opens the block</span></div>
           <div class="sd-fmt" role="option" aria-disabled="true" aria-selected="false" data-fmt="hash" data-open="Block or transaction"><span><b class="tag">Hash or txid</b> 64 hex characters</span><span>Opens the block or the transaction</span></div>

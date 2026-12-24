@@ -204,4 +204,26 @@ defmodule ZcashExplorerWeb.FlowTest do
     assert Enum.map(g.strands, & &1.t) == [2, 48, 2]
     assert [%{kind: :pool, dir: :out, value: nil}] = g.mid
   end
+
+  # No ZIP 233 removal had been mined by Dec 24 2026: 8c28 (NU8's first
+  # post-quantum spend, 10,000 zats of fee) given one, shaped as zebra 8.0.1's
+  # valuePoolDeltas: bundle type 6 takes the amount from the transaction.
+  test "value removed from circulation is a row of its own after the outputs, before the fee" do
+    tx = tx("v7_8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1")
+
+    deltas = [
+      %{"bundleType" => 6, "bundleVariant" => 0, "valueZat" => -5_000} | tx["valuePoolDeltas"]
+    ]
+
+    tx = %{tx | "valuePoolDeltas" => deltas}
+
+    assert Fee.removed(tx) == 5_000
+    {_from, to} = Flow.sides(tx, Fee.zat(tx))
+
+    assert [:pq, :pq, :removed, :fee] == Enum.map(to, & &1.kind)
+    assert %{label: "Removed from circulation", value: 5_000} = Enum.at(to, 2)
+
+    assert Fee.removed(tx("v7_8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1")) ==
+             nil
+  end
 end

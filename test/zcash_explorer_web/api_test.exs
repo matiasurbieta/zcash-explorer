@@ -102,7 +102,7 @@ defmodule ZcashExplorerWeb.ApiTest do
       assert [%{is_coinbase: true, prevout: nil}] = ApiController.esplora_tx(raw).vin
     end
 
-    test "NU8: a post-quantum output is listed without an address, and the amounts add up" do
+    test "NU8: a post-quantum output is listed under its receiver's lookup string, and the amounts add up" do
       # #3,685,001: 1 transparent input, 2 transparent outputs, 1 post-quantum one
       name = "v7_5ac45d17ec2b68b8ec9f362bb053cce8593bcac37a219d961e9b864026eb2d29"
       raw = Path.join(@fixtures, "#{name}.json") |> File.read!() |> Jason.decode!()
@@ -117,7 +117,10 @@ defmodule ZcashExplorerWeb.ApiTest do
       json = ApiController.esplora_tx(Map.put(tx, "fee_zat", Fee.zat(tx)))
 
       assert json.fee == 5_000
-      assert [_, _, %{scriptpubkey_address: nil, value: 1_000_000}] = json.vout
+      # The string zebra's address index takes for it, and answers with.
+      lookup = ZcashExplorer.Addresses.Unified.lookup(hd(raw["pqvout"]), "mainnet")
+      assert "tu1" <> _ = lookup
+      assert [_, _, %{scriptpubkey_address: ^lookup, value: 1_000_000}] = json.vout
       assert [%{prevout: %{value: in_zat}}] = json.vin
       assert in_zat - Enum.sum(Enum.map(json.vout, & &1.value)) == 5_000
     end

@@ -16,12 +16,12 @@
           <%= for {{pool, a}, i} <- Enum.with_index(@receivers) do %>
           <tr>
             <th scope="row"><.pool_mark id={"kt-rx#{i}"} pool={pool} nu8={@nu8} /></th>
-            <td><%= if pool in ["sapling", "transparent"] do %><a class="mono" href={"/address/#{a}"}><%= a %></a><% else %><span class="mono"><%= a %></span><% end %></td>
+            <td><%= if pool in ["sapling", "transparent", "post-quantum"] do %><a class="mono" href={"/address/#{a}"}><%= a %></a><% else %><span class="mono"><%= a %></span><% end %></td>
           </tr>
           <% end %>
         </tbody>
       </table>
-      <p class="prov">z_listunifiedreceivers</p>
+      <p class="prov">z_listunifiedreceivers<%= if List.keymember?(@receivers, "post-quantum", 0) do %> · the post-quantum receiver read from the address<% end %></p>
     </section>
   </div>
   <aside class="ad-side" aria-label="QR code">

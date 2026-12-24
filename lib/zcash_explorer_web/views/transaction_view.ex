@@ -390,7 +390,7 @@ defmodule ZcashExplorerWeb.TransactionView do
   # An address in the drawings: linked when it is a transparent address.
   defp svg_party(assigns) do
     ~H"""
-    <%= cond do %><% is_nil(@n.label) -> %><text class="fl-mono fl-m" x={@x} y={@y}>Not available</text><% @n.kind == :pq -> %><text class="fl-b" x={@x} y={@y}><%= @n.label %></text><% SearchController.classify(@n.label) == :transparent -> %><a href={"/address/#{@n.label}"}><text class="fl-mono fl-a" x={@x} y={@y}><%= Format.short(@n.label) %></text></a><% true -> %><text class="fl-mono" x={@x} y={@y}><%= Format.short(@n.label) %></text><% end %>
+    <%= cond do %><% is_nil(@n.label) -> %><text class="fl-mono fl-m" x={@x} y={@y}>Not available</text><% @n.kind in [:pq, :removed] -> %><text class="fl-b" x={@x} y={@y}><%= @n.label %></text><% SearchController.classify(@n.label) == :transparent -> %><a href={"/address/#{@n.label}"}><text class="fl-mono fl-a" x={@x} y={@y}><%= Format.short(@n.label) %></text></a><% true -> %><text class="fl-mono" x={@x} y={@y}><%= Format.short(@n.label) %></text><% end %>
     """
   end
 

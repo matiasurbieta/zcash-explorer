@@ -592,7 +592,8 @@ defmodule ZcashExplorerWeb.ApiController do
   defp transparent(addr) do
     case SearchController.classify(addr) do
       :transparent -> :ok
-      kind when kind in [:shielded, :unified] -> :shielded_address
+      :unified -> if AddressController.lookup?(addr), do: :ok, else: :shielded_address
+      :shielded -> :shielded_address
       _ -> :invalid_address
     end
   end

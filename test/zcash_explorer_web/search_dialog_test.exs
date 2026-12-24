@@ -40,7 +40,7 @@ defmodule ZcashExplorerWeb.SearchDialogTest do
       in_js = Regex.scan(pattern.(""), js, capture: :all_but_first)
       in_ex = Regex.scan(pattern.("~r"), @controller, capture: :all_but_first)
 
-      assert length(in_ex) == 16
+      assert length(in_ex) == 18
       assert Enum.sort(in_js) == Enum.sort(in_ex)
       # The words a key is looked for in.
       assert js =~ "/[^0-9A-Za-z-]+/"

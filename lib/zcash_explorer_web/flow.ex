@@ -45,7 +45,8 @@ defmodule ZcashExplorerWeb.Flow do
   each row `%{kind, label, value, class}`; `fee` is `Fee.zat/1`. A pool row
   also has its `id`, an output its `n`, the fee `derived` (false when a v7
   transaction states it). A post-quantum input or output (v7, ZIP 273) is
-  `kind: :pq`: it has no address to name. A pool is one row valued by its
+  `kind: :pq`, and value removed from circulation (ZIP 233) `kind: :removed`
+  after the outputs: neither has an address to name. A pool is one row valued by its
   public net change, never by its notes: on the left when value left it (or
   it had no net change, and no value), on the right when value entered it.
   Every row is listed, so the From → To list on the page can use them too.
@@ -58,7 +59,9 @@ defmodule ZcashExplorerWeb.Flow do
       for(out <- tx["vout"] || [], do: row(:address, address(out), out["valueZat"])) ++
         for(out <- tx["pqvout"] || [], do: row(:pq, "Post-quantum output", out["valueZat"]))
 
-    outputs = Enum.zip_with(outputs, Kind.outputs(tx), &Map.put(&1, :n, &2["n"]))
+    outputs =
+      Enum.zip_with(outputs, Kind.outputs(tx), &Map.put(&1, :n, &2["n"])) ++
+        for zat <- List.wrap(Fee.removed(tx)), do: row(:removed, "Removed from circulation", zat)
 
     {inputs, fee} =
       if Kind.of(tx) == :coinbase do

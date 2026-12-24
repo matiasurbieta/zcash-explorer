@@ -98,7 +98,7 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
             "64 hex characters</th><td>Block or transaction",
             ~s(<span class="mono">tex1…</span></th><td>Transparent address),
             ~s(<span class="mono">zc…</span></th><td>Shielded address),
-            ~s(<span class="mono">u1…</span></th><td>Unified address)
+            ~s(<span class="mono">u1…</span>, <span class="mono">tu1…</span>, <span class="mono">zu1…</span></th><td>Unified address)
           ],
           do: assert(html =~ row)
     end
@@ -116,7 +116,10 @@ defmodule ZcashExplorerWeb.ErrorViewTest do
       html = html_response(get(conn, "/search?q=xyz"), 404)
       assert html =~ ~s(<span class="mono">textest1…</span></th><td>Transparent address)
       assert html =~ ~s(<span class="mono">zt…</span></th><td>Shielded address)
-      assert html =~ ~s(<span class="mono">utest1…</span></th><td>Unified address)
+
+      assert html =~
+               ~s(<span class="mono">utest1…</span>, <span class="mono">tutest1…</span>, <span class="mono">zutest1…</span></th><td>Unified address)
+
       refute html =~ ~s(<span class="mono">u1…</span>)
     end
   end

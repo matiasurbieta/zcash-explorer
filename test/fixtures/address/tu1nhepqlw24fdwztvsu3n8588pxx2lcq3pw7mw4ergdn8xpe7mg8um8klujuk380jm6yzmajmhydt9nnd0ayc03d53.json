@@ -1,0 +1,471 @@
+{
+  "_comment": "Answers of the production mainnet node (zebra 8.0.1) for a post-quantum receiver (NU8's first, from #3685000), by its lookup string, recorded Dec 24 2026: getaddressbalance, getaddresstxids over the whole chain (ascending), getaddressutxos, each transaction from getrawtransaction(txid, 1) without its hex and with fields longer than 80 characters cut, and, under funding, the vout and pqvout of each transaction an input spends.",
+  "address": "tu1nhepqlw24fdwztvsu3n8588pxx2lcq3pw7mw4ergdn8xpe7mg8um8klujuk380jm6yzmajmhydt9nnd0ayc03d53",
+  "balance": {
+    "balance": 50000,
+    "received": 440000
+  },
+  "funding": {
+    "657a8358dca0b3d8920a874c068ba4f49ec097043350d361c89a38535a1caa94": {
+      "pqvout": [
+        {
+          "commitment": "3bc4f4e4c70aa1bd440fa165b98b6d55a9d05250052ec6675a069de19901190a",
+          "format": 0,
+          "n": 0,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.001,
+          "valueZat": 100000
+        }
+      ],
+      "vout": []
+    }
+  },
+  "tip": 3710629,
+  "txids": [
+    "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024",
+    "2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6",
+    "8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1",
+    "309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45",
+    "fbfdd84177da557e5c7c93ebc51439c4cd60101c32c945a56a6b7b7e707b7026"
+  ],
+  "txs": [
+    {
+      "authdigest": "9111bcf244df2d763fd0bdda2a2349f41435b7580be6813806c2a53787357b74",
+      "blockhash": "0000000000b7cbadd508a206f88840f5236549458080ddb3f5c2bfc07c1c210d",
+      "blocktime": 1797478390,
+      "confirmations": 25630,
+      "expiryheight": 3685120,
+      "height": 3685000,
+      "in_active_chain": true,
+      "ironwood": {
+        "actions": [
+          {
+            "cmx": "22dc7be5b6035dcb7f0f41307753a7a79ee7728bfb80004f14c62def18d9160f",
+            "cv": "1340b21c1d9e7896f03bc9e8aa53b36d239a22d89f7d69b063872227460e5025",
+            "encCiphertext": "7e358b3b\u2026",
+            "ephemeralKey": "59484e9ef3daf2b482b831a39e94ea3a2aee8168ff94eaece1735bde6eb2bd8d",
+            "nullifier": "210321238f600664d1078fd796ccf61e6012edde19040a02c9c46bf09b720211",
+            "outCiphertext": "459973fa\u2026",
+            "rk": "7852bff76074bb23cdffc269b8eb857bdd514ed259e1d75b13af8db090fc40b1",
+            "spendAuthSig": "48d3dd03\u2026"
+          },
+          {
+            "cmx": "44dc25f8032993a6cd4802a0870aa88f28f9a6aba3c3fdbb238f6f5dd987ca23",
+            "cv": "dd524128f8066b00d01fe88c6037f9bed1df1bcea36ab6fc600364a67ea9bd30",
+            "encCiphertext": "5589b835\u2026",
+            "ephemeralKey": "1dc16d372890996444398e1a6ee9f3892b5a5b73228ce334b1a4881ddba8f211",
+            "nullifier": "0f0f9480358195943b3d3b34a60110639c33f72774168a98467604dd99f51b24",
+            "outCiphertext": "d74f4be7\u2026",
+            "rk": "e607b4f44a623efd0391bab48927784d343d3aa568c28d155b43e89efc58eb2e",
+            "spendAuthSig": "ad7c7246\u2026"
+          }
+        ],
+        "anchor": "186e339e1b1bd07e63c008779954e3ef2adb522b963838658e242595bcf62e41",
+        "bindingSig": "8a9b9b9e\u2026",
+        "flags": {
+          "enableOutputs": true,
+          "enableSpends": true
+        },
+        "proof": "ffc96127\u2026",
+        "valueBalance": 0.00204,
+        "valueBalanceZat": 204000
+      },
+      "locktime": 0,
+      "orchard": {
+        "actions": [],
+        "valueBalance": 0.0,
+        "valueBalanceZat": 0
+      },
+      "overwintered": true,
+      "pqvout": [
+        {
+          "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b",
+          "format": 0,
+          "n": 0,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.002,
+          "valueZat": 200000
+        }
+      ],
+      "size": 9247,
+      "time": 1797478390,
+      "txid": "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024",
+      "vShieldedOutput": [],
+      "vShieldedSpend": [],
+      "valueBalance": 0.0,
+      "valueBalanceZat": 0,
+      "valuePoolDeltas": [
+        {
+          "bundleType": 0,
+          "bundleVariant": 0,
+          "value": -0.002,
+          "valueZat": -200000
+        },
+        {
+          "bundleType": 4,
+          "bundleVariant": 0,
+          "value": 0.00204,
+          "valueZat": 204000
+        },
+        {
+          "bundleType": 5,
+          "bundleVariant": 0,
+          "value": -4e-05,
+          "valueZat": -4000
+        }
+      ],
+      "version": 7,
+      "versiongroupid": "8787a320",
+      "vin": [],
+      "vjoinsplit": [],
+      "vout": []
+    },
+    {
+      "authdigest": "e9c43eaa2da224866456e74e2e1c737d7a6f6602ed378721720ca9981aeef7c6",
+      "blockhash": "0000000000b7cbadd508a206f88840f5236549458080ddb3f5c2bfc07c1c210d",
+      "blocktime": 1797478390,
+      "confirmations": 25630,
+      "expiryheight": 3685120,
+      "height": 3685000,
+      "in_active_chain": true,
+      "ironwood": {
+        "actions": [
+          {
+            "cmx": "2135beed77c49ec8dd79984e2de28c8e11c0cb2718d151c298e784c7d199450d",
+            "cv": "fadf8465127d64a8068aee7328f7952eb163db1f8d0d4c58d3c6359fb6b51a17",
+            "encCiphertext": "68a1068b\u2026",
+            "ephemeralKey": "3d1db41cd201fb8b35d01b9f9a6607c7e784e9a4afd3d9bc8baedbd635f89f2a",
+            "nullifier": "b28e35cfd3385b210bca671565c4114da72e76ebab7704ec60dc6a88adb81534",
+            "outCiphertext": "c8c2d9c1\u2026",
+            "rk": "cf137e81da4a5d50d4dccbbe88d7b0f4713db5faffab3b230dc46eb90848cd8a",
+            "spendAuthSig": "9662a5f1\u2026"
+          },
+          {
+            "cmx": "22ebea8da2f4abbb8528a512415515afdb69049e5e09758d02fde2fc40de1b30",
+            "cv": "e1fa9c88c84ea3b6ebefd5c165b9d241f46a8ed427f51a894f015ac786d2400b",
+            "encCiphertext": "b2aa7f7f\u2026",
+            "ephemeralKey": "1e1fc1fae0e830337c290376f2ce095dc6bafd2247565ba8d2bbc5bc68b3fa32",
+            "nullifier": "046073353bc3b45feb6e60dff98cb197d116eb5411011bfd4dbe11365309a40c",
+            "outCiphertext": "5428cbf6\u2026",
+            "rk": "bb9647a141dbae0e467f729ed085011383cefa9575f2e0ca8a5f0e478f10feb5",
+            "spendAuthSig": "9012de6e\u2026"
+          }
+        ],
+        "anchor": "186e339e1b1bd07e63c008779954e3ef2adb522b963838658e242595bcf62e41",
+        "bindingSig": "16a3b8f8\u2026",
+        "flags": {
+          "enableOutputs": true,
+          "enableSpends": true
+        },
+        "proof": "baf6db2f\u2026",
+        "valueBalance": 0.00104,
+        "valueBalanceZat": 104000
+      },
+      "locktime": 0,
+      "orchard": {
+        "actions": [],
+        "valueBalance": 0.0,
+        "valueBalanceZat": 0
+      },
+      "overwintered": true,
+      "pqvout": [
+        {
+          "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b",
+          "format": 0,
+          "n": 0,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.001,
+          "valueZat": 100000
+        }
+      ],
+      "size": 9247,
+      "time": 1797478390,
+      "txid": "2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6",
+      "vShieldedOutput": [],
+      "vShieldedSpend": [],
+      "valueBalance": 0.0,
+      "valueBalanceZat": 0,
+      "valuePoolDeltas": [
+        {
+          "bundleType": 0,
+          "bundleVariant": 0,
+          "value": -0.001,
+          "valueZat": -100000
+        },
+        {
+          "bundleType": 4,
+          "bundleVariant": 0,
+          "value": 0.00104,
+          "valueZat": 104000
+        },
+        {
+          "bundleType": 5,
+          "bundleVariant": 0,
+          "value": -4e-05,
+          "valueZat": -4000
+        }
+      ],
+      "version": 7,
+      "versiongroupid": "8787a320",
+      "vin": [],
+      "vjoinsplit": [],
+      "vout": []
+    },
+    {
+      "authdigest": "0b9a57bf12116cd84c6c406b03b56b0ff64cad96783c018c2a5b634190bcd1e4",
+      "blockhash": "00000000001c5324e4bd7655bd7fdbf8ff25a01f36e1c3b9129080f9dd21a186",
+      "blocktime": 1797478597,
+      "confirmations": 25625,
+      "expiryheight": 3685123,
+      "height": 3685005,
+      "in_active_chain": true,
+      "locktime": 0,
+      "orchard": {
+        "actions": [],
+        "valueBalance": 0.0,
+        "valueBalanceZat": 0
+      },
+      "overwintered": true,
+      "pqvin": [
+        {
+          "scriptSig": {
+            "hex": "4d841e9c\u2026"
+          },
+          "sequence": 4294967295,
+          "txid": "83f66776cfa231520328e554f860648cc35b5fd8887a9dd87538803c9cc55024",
+          "vout": 0
+        }
+      ],
+      "pqvout": [
+        {
+          "commitment": "3bc4f4e4c70aa1bd440fa165b98b6d55a9d05250052ec6675a069de19901190a",
+          "format": 0,
+          "n": 0,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.001,
+          "valueZat": 100000
+        },
+        {
+          "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b",
+          "format": 0,
+          "n": 1,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.0009,
+          "valueZat": 90000
+        }
+      ],
+      "size": 8042,
+      "time": 1797478597,
+      "txid": "8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1",
+      "vShieldedOutput": [],
+      "vShieldedSpend": [],
+      "valueBalance": 0.0,
+      "valueBalanceZat": 0,
+      "valuePoolDeltas": [
+        {
+          "bundleType": 0,
+          "bundleVariant": 0,
+          "value": 0.0001,
+          "valueZat": 10000
+        },
+        {
+          "bundleType": 5,
+          "bundleVariant": 0,
+          "value": -0.0001,
+          "valueZat": -10000
+        }
+      ],
+      "version": 7,
+      "versiongroupid": "8787a320",
+      "vin": [],
+      "vjoinsplit": [],
+      "vout": []
+    },
+    {
+      "authdigest": "1e836dfe5486d2ddafdc48824324d31a1cec149b97188b0917b21fc878dd4291",
+      "blockhash": "00000000001c5324e4bd7655bd7fdbf8ff25a01f36e1c3b9129080f9dd21a186",
+      "blocktime": 1797478597,
+      "confirmations": 25625,
+      "expiryheight": 3685123,
+      "height": 3685005,
+      "in_active_chain": true,
+      "ironwood": {
+        "actions": [
+          {
+            "cmx": "b1e40b91bbb762bef361c966826fce64f2508397f9be33903e2d282dc4824a10",
+            "cv": "8c5e0c991230bd78b28e6b2663b0391b85b1417c5af50c760c108bd8a3d889b0",
+            "encCiphertext": "b0510214\u2026",
+            "ephemeralKey": "5b728818bb4224b98366de18547fe9bc7ab1af18c520555fdcc6ebe9e541dd90",
+            "nullifier": "e9f2b3659f54c9f70699db5cfc47ae26385d1168cb7829cf56e3a255525da327",
+            "outCiphertext": "5e1f7f84\u2026",
+            "rk": "22702781229116ba911e13ca5433a3585c01d4e112d62a5b89c4ffcd22fb4b0c",
+            "spendAuthSig": "6fda4bb9\u2026"
+          },
+          {
+            "cmx": "6e9e4b2bc6a4bab503a7c6680bc1e2c64a3a9bdcdb45e6236a555b66b67d6033",
+            "cv": "85d8fb0120304e326cfa1071d0eb2989fc00db041c7d8737f331abd9bb64a182",
+            "encCiphertext": "e6f42e9a\u2026",
+            "ephemeralKey": "4caaf4a95ac0a9dbc0ef57d9f02c6ad604572d2b04ba7183bcc3c4258dd30a21",
+            "nullifier": "309bc30157ce9bc66ed74d6ddaf5f569d7385f23c54bb7bfa865dde71340ac2d",
+            "outCiphertext": "766849ba\u2026",
+            "rk": "947133460705c7d60069daf4e191a1dc114c4194b10531132e5d22142608b896",
+            "spendAuthSig": "97c27c22\u2026"
+          }
+        ],
+        "anchor": "2e81e4af08ca66494436cb4db5ed8b71c59d9c93d2ba18f51e987f67a6499840",
+        "bindingSig": "70257447\u2026",
+        "flags": {
+          "enableOutputs": true,
+          "enableSpends": true
+        },
+        "proof": "3d4cc012\u2026",
+        "valueBalance": -0.00168,
+        "valueBalanceZat": -168000
+      },
+      "locktime": 0,
+      "orchard": {
+        "actions": [],
+        "valueBalance": 0.0,
+        "valueBalanceZat": 0
+      },
+      "overwintered": true,
+      "pqvin": [
+        {
+          "scriptSig": {
+            "hex": "4d841ef7\u2026"
+          },
+          "sequence": 4294967295,
+          "txid": "2b0b16f36501d4afbfc6cfa5ccc22f97e9aea8e880c344808933d3a9e736d3c6",
+          "vout": 0
+        },
+        {
+          "scriptSig": {
+            "hex": "4d841e36\u2026"
+          },
+          "sequence": 4294967295,
+          "txid": "8c28b3a8ca399e1d0a1943fe6710663a7e0c55e5704fc12d5cef29b11769efb1",
+          "vout": 1
+        }
+      ],
+      "size": 25020,
+      "time": 1797478597,
+      "txid": "309b61c56ad4a7c971dd8a902592eba8c5f7495fc9ce3610290fd090b1413b45",
+      "vShieldedOutput": [],
+      "vShieldedSpend": [],
+      "valueBalance": 0.0,
+      "valueBalanceZat": 0,
+      "valuePoolDeltas": [
+        {
+          "bundleType": 0,
+          "bundleVariant": 0,
+          "value": 0.0019,
+          "valueZat": 190000
+        },
+        {
+          "bundleType": 4,
+          "bundleVariant": 0,
+          "value": -0.00168,
+          "valueZat": -168000
+        },
+        {
+          "bundleType": 5,
+          "bundleVariant": 0,
+          "value": -0.00022,
+          "valueZat": -22000
+        }
+      ],
+      "version": 7,
+      "versiongroupid": "8787a320",
+      "vin": [],
+      "vjoinsplit": [],
+      "vout": []
+    },
+    {
+      "authdigest": "cab95a91b2a101e3cb309cdc6cfc18723529dbc31b72387dd784b762a8a78983",
+      "blockhash": "0000000001011de545c2c79ef1765b91609a0bf57e8131bca1852d21d7c140f4",
+      "blocktime": 1797478965,
+      "confirmations": 25607,
+      "expiryheight": 3685142,
+      "height": 3685023,
+      "in_active_chain": true,
+      "locktime": 0,
+      "orchard": {
+        "actions": [],
+        "valueBalance": 0.0,
+        "valueBalanceZat": 0
+      },
+      "overwintered": true,
+      "pqvin": [
+        {
+          "scriptSig": {
+            "hex": "4d841ed3\u2026"
+          },
+          "sequence": 4294967295,
+          "txid": "657a8358dca0b3d8920a874c068ba4f49ec097043350d361c89a38535a1caa94",
+          "vout": 0
+        }
+      ],
+      "pqvout": [
+        {
+          "commitment": "c53acae41809697f82991674a4cc0c103f3580bfc6252fb63a4c173cc3488d6b",
+          "format": 0,
+          "n": 0,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.0005,
+          "valueZat": 50000
+        },
+        {
+          "commitment": "3bc4f4e4c70aa1bd440fa165b98b6d55a9d05250052ec6675a069de19901190a",
+          "format": 0,
+          "n": 1,
+          "parameterSet": "bonsai",
+          "scheme": 1,
+          "value": 0.0004,
+          "valueZat": 40000
+        }
+      ],
+      "size": 8042,
+      "time": 1797478965,
+      "txid": "fbfdd84177da557e5c7c93ebc51439c4cd60101c32c945a56a6b7b7e707b7026",
+      "vShieldedOutput": [],
+      "vShieldedSpend": [],
+      "valueBalance": 0.0,
+      "valueBalanceZat": 0,
+      "valuePoolDeltas": [
+        {
+          "bundleType": 0,
+          "bundleVariant": 0,
+          "value": 0.0001,
+          "valueZat": 10000
+        },
+        {
+          "bundleType": 5,
+          "bundleVariant": 0,
+          "value": -0.0001,
+          "valueZat": -10000
+        }
+      ],
+      "version": 7,
+      "versiongroupid": "8787a320",
+      "vin": [],
+      "vjoinsplit": [],
+      "vout": []
+    }
+  ],
+  "utxos": [
+    {
+      "address": "tu1nhepqlw24fdwztvsu3n8588pxx2lcq3pw7mw4ergdn8xpe7mg8um8klujuk380jm6yzmajmhydt9nnd0ayc03d53",
+      "height": 3685023,
+      "outputIndex": 0,
+      "satoshis": 50000,
+      "script": "",
+      "txid": "fbfdd84177da557e5c7c93ebc51439c4cd60101c32c945a56a6b7b7e707b7026"
+    }
+  ]
+}

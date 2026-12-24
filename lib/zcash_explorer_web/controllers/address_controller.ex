@@ -2,7 +2,7 @@ defmodule ZcashExplorerWeb.AddressController do
   use ZcashExplorerWeb, :controller
   require Logger
 
-  alias ZcashExplorer.Addresses.History
+  alias ZcashExplorer.Addresses.{History, Unified}
   alias ZcashExplorer.{Format, Home, SlowLog}
   alias ZcashExplorerWeb.{AddressView, ApiController, CacheControl, SearchController}
   alias ZcashExplorerWeb.TransactionView
@@ -33,15 +33,27 @@ defmodule ZcashExplorerWeb.AddressController do
 
   # The shape decides the page before anything reaches the node: a shielded
   # or unified address has no transparent balance or history to ask for, and
-  # a string that is no address is the 404.
+  # a string that is no address is the 404. A post-quantum receiver's lookup
+  # string (a `tu` address holding only that receiver) has both: zebra 8.0
+  # indexes it as it does a transparent address.
   def get_address(conn, %{"address" => address} = params) do
     case SearchController.classify(address) do
-      :transparent -> transparent(conn, address, params)
-      :shielded -> render_z_address(conn, address)
-      :unified -> get_ua(conn, params)
-      _other -> invalid_address(conn)
+      :transparent ->
+        transparent(conn, address, params)
+
+      :shielded ->
+        render_z_address(conn, address)
+
+      :unified ->
+        if lookup?(address), do: transparent(conn, address, params), else: get_ua(conn, params)
+
+      _other ->
+        invalid_address(conn)
     end
   end
+
+  @doc "Whether `address` is a post-quantum receiver's canonical lookup string."
+  def lookup?(address), do: Unified.pq_receiver(address) == {:only, address}
 
   @doc """
   The page's transactions as CSV, from `?before=` down: at most
@@ -49,7 +61,7 @@ defmodule ZcashExplorerWeb.AddressController do
   row is final, as the API's pages are.
   """
   def txs_csv(conn, %{"address" => address} = params) do
-    with :transparent <- SearchController.classify(address),
+    with true <- SearchController.classify(address) == :transparent or lookup?(address),
          {:ok, tip1} <- ApiController.tip_before(),
          before = cursor(params, tip1),
          {:ok, body, final?} <-
@@ -89,14 +101,39 @@ defmodule ZcashExplorerWeb.AddressController do
   defp cache(conn, true), do: put_resp_header(conn, "cache-control", "public, max-age=86400")
   defp cache(conn, false), do: CacheControl.recent(conn)
 
-  def get_ua(conn, %{"address" => "u" <> _ = ua}) do
+  # z_listunifiedreceivers omits a post-quantum receiver, so it is read here:
+  # beside others it is listed with them, under its lookup string; alone, the
+  # address is another spelling of that string (capitals, an expiry), and zebra,
+  # which takes either, says whether it is a valid one.
+  def get_ua(conn, %{"address" => ua}) do
+    case {SearchController.classify(ua), Unified.pq_receiver(ua)} do
+      {:unified, {:only, ^ua}} ->
+        transparent(conn, ua, conn.params)
+
+      {:unified, {:only, lookup}} ->
+        case Zcashex.getaddressbalance(ua) do
+          {:ok, _} -> redirect(conn, to: "/address/#{lookup}")
+          error -> if node_failed?(error), do: unavailable(conn), else: invalid_address(conn)
+        end
+
+      {:unified, pq} ->
+        receivers(conn, ua, pq)
+
+      _not_unified ->
+        invalid_address(conn)
+    end
+  end
+
+  defp receivers(conn, ua, pq) do
     case Zcashex.z_listunifiedreceivers(ua) do
       {:ok, details} when is_map(details) ->
         conn
         |> CacheControl.recent()
         |> render("u_address.html",
           address: ua,
-          receivers: AddressView.receivers(details),
+          receivers:
+            AddressView.receivers(details) ++
+              for({:beside, lookup} <- [pq], do: {"post-quantum", lookup}),
           nu8: nu8(),
           page_title: "Unified address #{Format.short(ua)} · Zcash Explorer"
         )
@@ -105,8 +142,6 @@ defmodule ZcashExplorerWeb.AddressController do
         if node_failed?(error), do: unavailable(conn), else: invalid_address(conn)
     end
   end
-
-  def get_ua(conn, _params), do: invalid_address(conn)
 
   # The balance, the count, one page of the history and the unspent
   # outputs, computed once per address and cursor every 15 s for every
@@ -131,7 +166,9 @@ defmodule ZcashExplorerWeb.AddressController do
           cap: @count_cap,
           per_page: @page,
           csv_rows: @csv_rows,
-          page_title: "Transparent address #{Format.short(address)} · Zcash Explorer"
+          pq: lookup?(address),
+          page_title:
+            "#{if lookup?(address), do: "Post-quantum", else: "Transparent"} address #{Format.short(address)} · Zcash Explorer"
         })
       )
     else
