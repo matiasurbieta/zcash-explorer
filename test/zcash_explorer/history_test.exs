@@ -213,7 +213,6 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
              "txid" => "spend",
              "height" => 200,
              "delta_zat" => -49_000,
-             "fee_zat" => nil,
              "kind" => :transparent
            }
 
@@ -287,5 +286,63 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
            }
 
     assert Enum.sum(Map.values(deltas)) == 0
+  end
+
+  # Shaped as a mainnet payout address whose CSV the explorer refused (Dec 24):
+  # its 1,000 newest transactions had 397,772 inputs and 767,346 outputs, all
+  # but a few of them strangers'. The request runs under a cap as Shed.cap
+  # sets one; held at once, those rows passed it and the CSV answered 503.
+  test "a CSV's 1,000 wide rows fit under the request's memory cap" do
+    hex = &Base.encode16(:crypto.hash(:sha256, &1), case: :lower)
+    ids = for i <- 1..1_000, do: hex.("tx#{i}")
+
+    tx = fn id ->
+      vin =
+        for i <- 1..400,
+            do: %{"txid" => hex.("#{id}in#{i}"), "vout" => 0, "sequence" => 4_294_967_295}
+
+      stranger =
+        for i <- 1..770,
+            do: %{
+              "n" => i,
+              "valueZat" => 1_000,
+              "value" => 1.0e-5,
+              "scriptPubKey" => %{"addresses" => ["t1S#{i}"]}
+            }
+
+      ours = %{
+        "n" => 0,
+        "valueZat" => 5_000,
+        "value" => 5.0e-5,
+        "scriptPubKey" => %{"addresses" => [@addr]}
+      }
+
+      {:ok, %{"txid" => id, "height" => 3_000_000, "vin" => vin, "vout" => [ours | stranger]}}
+    end
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, ids} end,
+      tx: tx,
+      outputs: fn _ -> [] end,
+      walk: {:ok, ids, true},
+      own_inputs: true
+    ]
+
+    {pid, ref} =
+      spawn_monitor(fn ->
+        Process.flag(:max_heap_size, %{
+          size: div(64 * 1_048_576, 8),
+          kill: true,
+          error_logger: false,
+          include_shared_binaries: true
+        })
+
+        exit({:done, History.page(@addr, 3_000_001, 1_000, opts)})
+      end)
+
+    assert_receive {:DOWN, ^ref, :process, ^pid, reason}, 60_000
+    assert {:done, {:ok, rows, nil}} = reason
+    assert length(rows) == 1_000
+    assert Enum.all?(rows, &(&1["delta_zat"] == 5_000 and &1["kind"] == :transparent))
   end
 end

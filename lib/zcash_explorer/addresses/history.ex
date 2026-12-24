@@ -40,7 +40,8 @@ defmodule ZcashExplorer.Addresses.History do
 
   `own_inputs: true` (the address page and its CSV, which show no fee)
   resolves only the inputs funded by the address's own transactions, as wide
-  rows always do: the net stays exact and `fee_zat` may read nil. Without it
+  rows always do, and keeps only the outputs that pay it: the net stays exact
+  and rows carry no `fee_zat`. Without it
   (the API, which returns fees) every input of a row is resolved.
 
   Tests replace the node with `txids: fn addr, start, stop`, `tx: fn txid` and
@@ -169,14 +170,34 @@ defmodule ZcashExplorer.Addresses.History do
   # as unknown.
   @max_funding 25
 
+  # A CSV asks for 1,000 rows. Fetched at once, a wide address's transactions
+  # passed the request's memory cap and the CSV answered 503 (testnet: 900 of
+  # 901 in two days to Dec 24; mainnet: 1 in 4). In batches only one batch's
+  # transactions are held; the rows the page and its CSV keep are small.
+  @batch 100
+
   defp fetch(ids, addr, opts) do
+    lookups_end = System.monotonic_time(:millisecond) + @budget
+    deadline = Keyword.get(opts, :deadline, min(lookups_end, opts[:page_end] || lookups_end))
+
+    # Batches come newest first: the first that needs the address's history
+    # reads it up to a height that covers the older ones, once for the page.
+    {rows, _mine} =
+      ids
+      |> Enum.chunk_every(@batch)
+      |> Enum.flat_map_reduce(:unread, &fetch_batch(&1, addr, &2, deadline, opts))
+
+    rows
+  end
+
+  defp fetch_batch(ids, addr, mine, deadline, opts) do
     tx = Keyword.get(opts, :tx, &Zcashex.getrawtransaction(&1, 1))
     outputs = Keyword.get(opts, :outputs, &Prevouts.outputs/1)
     own? = Keyword.get(opts, :own_inputs, false)
 
     raws =
       ids
-      |> Task.async_stream(fn id -> lean(tx.(id), own?) end,
+      |> Task.async_stream(fn id -> lean(tx.(id), own? && addr) end,
         max_concurrency: @concurrency,
         timeout: 12_000,
         on_timeout: :kill_task
@@ -187,52 +208,63 @@ defmodule ZcashExplorer.Addresses.History do
       end)
 
     spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
-    mine = if spends? and (own? or Enum.any?(raws, &wide?/1)), do: own_txids(addr, raws, opts)
 
-    lookups_end = System.monotonic_time(:millisecond) + @budget
-    deadline = Keyword.get(opts, :deadline, min(lookups_end, opts[:page_end] || lookups_end))
+    mine =
+      if mine == :unread and spends? and (own? or Enum.any?(raws, &wide?/1)),
+        do: own_txids(addr, raws, opts),
+        else: mine
 
     # Each row gets the few of its own funding txids, not `mine`: a closure or
     # message carrying the address's whole history (up to 100,000 txids) was
     # copied into every row and input Task.
-    raws
-    |> Enum.map(fn raw -> {raw, mine && own_inputs(raw, mine)} end)
-    |> Task.async_stream(
-      fn {raw, wanted} -> raw |> row(addr, outputs, wanted, own?, deadline) |> shown(own?) end,
-      max_concurrency: @concurrency,
-      timeout: 30_000,
-      on_timeout: :kill_task
-    )
-    |> Enum.flat_map(fn
-      {:ok, row} -> [row]
-      _ -> []
-    end)
+    rows =
+      raws
+      |> Enum.map(fn raw -> {raw, if(is_struct(mine, MapSet), do: own_inputs(raw, mine))} end)
+      |> Task.async_stream(
+        fn {raw, wanted} -> raw |> row(addr, outputs, wanted, own?, deadline) |> shown(own?) end,
+        max_concurrency: @concurrency,
+        timeout: 30_000,
+        on_timeout: :kill_task
+      )
+      |> Enum.flat_map(fn
+        {:ok, row} -> [row]
+        _ -> []
+      end)
+
+    {rows, mine}
   end
 
   # The page and its CSV (own_inputs) read only the fields `shown/2` keeps.
   # The whole transactions, and every task's copy of them, held 150 to 376 MB
   # per page on testnet's wide transactions, and the explorer was killed at
   # its 2 GB limit (Dec 21). Both are cut in the task, before the copy.
-  defp lean({:ok, %{} = raw}, true) do
+  # Of the outputs only those paying the address stay, its kind read from them
+  # all first: a payout address's 1,000 rows had 2,000 outputs each (200 to
+  # 480 MB) and a testnet one's 6,000 (2.4 GB), so its CSV was refused (Dec 24).
+  # Without the others the fee can't be counted: the page shows none.
+  defp lean({:ok, %{} = raw}, addr) when is_binary(addr) do
+    paying =
+      raw
+      |> Kind.outputs()
+      |> Enum.filter(&match?(%{"scriptPubKey" => %{"addresses" => [^addr]}}, &1))
+      |> Enum.map(&lean_output/1)
+
     {:ok,
      raw
      |> Map.delete("hex")
      |> Map.replace_lazy("vin", &Enum.map(&1, fn input -> Map.delete(input, "scriptSig") end))
-     |> Map.replace_lazy("vout", &Enum.map(&1, fn output -> lean_output(output) end))}
+     |> Map.merge(%{"kind" => Kind.of(raw), "vout" => paying, "pqvout" => []})}
   end
 
-  defp lean(result, _own?), do: result
+  defp lean(result, _addr), do: result
 
   defp lean_output(%{"scriptPubKey" => %{} = script} = output),
     do: %{output | "scriptPubKey" => Map.take(script, ["addresses"])}
 
   defp lean_output(output), do: output
 
-  defp shown(row, true) do
-    row
-    |> Map.take(~w(txid height confirmations blocktime time delta_zat fee_zat))
-    |> Map.put("kind", Kind.of(row))
-  end
+  defp shown(row, true),
+    do: Map.take(row, ~w(txid height confirmations blocktime time delta_zat kind))
 
   defp shown(row, false), do: row
 
