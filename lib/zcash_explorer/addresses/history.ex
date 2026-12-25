@@ -40,7 +40,7 @@ defmodule ZcashExplorer.Addresses.History do
 
   `own_inputs: true` (the address page and its CSV, which show no fee)
   resolves only the inputs funded by the address's own transactions, as wide
-  rows always do, and keeps only the outputs that pay it: the net stays exact
+  rows always do, and keeps only those inputs and the outputs that pay it: the net stays exact
   and rows carry no `fee_zat`. Without it
   (the API, which returns fees) every input of a row is resolved.
 
@@ -50,7 +50,11 @@ defmodule ZcashExplorer.Addresses.History do
   """
   def page(addr, before, limit, opts \\ []) do
     txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
-    opts = Keyword.put_new(opts, :page_end, System.monotonic_time(:millisecond) + @page_budget)
+
+    opts =
+      opts
+      |> Keyword.put_new(:page_end, System.monotonic_time(:millisecond) + @page_budget)
+      |> Keyword.put(:below, before)
 
     with {:ok, ids, exhausted?} <- opts[:walk] || walk(addr, before, limit, opts),
          rows when rows != [] or ids == [] <- fetch(Enum.take(ids, limit), addr, opts) do
@@ -195,23 +199,33 @@ defmodule ZcashExplorer.Addresses.History do
     outputs = Keyword.get(opts, :outputs, &Prevouts.outputs/1)
     own? = Keyword.get(opts, :own_inputs, false)
 
-    raws =
+    # The page and its CSV read the address's history at the first spend that
+    # arrives, every row being below `before`, so each spend drops strangers'
+    # inputs as it comes (own_only/2). The API reads it once a batch has a wide row.
+    {raws, mine} =
       ids
       |> Task.async_stream(fn id -> lean(tx.(id), own? && addr) end,
         max_concurrency: @concurrency,
         timeout: 12_000,
         on_timeout: :kill_task
       )
-      |> Enum.flat_map(fn
-        {:ok, {:ok, %{} = raw}} -> [raw]
-        _ -> []
+      |> Enum.flat_map_reduce(mine, fn
+        {:ok, {:ok, %{} = raw}}, mine ->
+          mine =
+            if own? and mine == :unread and spends?(raw),
+              do: own_txids(addr, opts[:below] - 1, opts),
+              else: mine
+
+          {[own_only(raw, own? && mine)], mine}
+
+        _failed, mine ->
+          {[], mine}
       end)
 
-    spends? = Enum.any?(raws, fn raw -> Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"])) end)
-
     mine =
-      if mine == :unread and spends? and (own? or Enum.any?(raws, &wide?/1)),
-        do: own_txids(addr, raws, opts),
+      if mine == :unread and Enum.any?(raws, &spends?/1) and Enum.any?(raws, &wide?/1),
+        do:
+          own_txids(addr, raws |> Enum.map(&(&1["height"] || 0)) |> Enum.max(fn -> 0 end), opts),
         else: mine
 
     # Each row gets the few of its own funding txids, not `mine`: a closure or
@@ -258,6 +272,21 @@ defmodule ZcashExplorer.Addresses.History do
 
   defp lean(result, _addr), do: result
 
+  # Strangers' inputs don't count toward the net, so they go as each
+  # transaction arrives, before a batch's are held together: sweeps of
+  # ~10,000 inputs, 1 in 100 the address's own, held 2.3 MB each, and 13 CSVs
+  # still passed the cap (Dec 25). Not in the task: `mine` would be copied
+  # into each one. Without the address's history every input stays, to be resolved.
+  defp own_only(raw, %MapSet{} = mine),
+    do:
+      Map.replace_lazy(
+        raw,
+        "vin",
+        &Enum.filter(&1, fn input -> MapSet.member?(mine, input["txid"]) end)
+      )
+
+  defp own_only(raw, _no_history), do: raw
+
   defp lean_output(%{"scriptPubKey" => %{} = script} = output),
     do: %{output | "scriptPubKey" => Map.take(script, ["addresses"])}
 
@@ -291,6 +320,8 @@ defmodule ZcashExplorer.Addresses.History do
     end
   end
 
+  defp spends?(raw), do: Enum.any?(Kind.inputs(raw), &is_binary(&1["txid"]))
+
   defp wide?(raw) do
     raw
     |> Kind.inputs()
@@ -308,10 +339,9 @@ defmodule ZcashExplorer.Addresses.History do
         do: txid
   end
 
-  # Every txid of the address up to the newest row: a funding transaction is never newer than its spend.
-  defp own_txids(addr, raws, opts) do
+  # Every txid of the address up to `top`, at or above the newest row: a funding transaction is never newer than its spend.
+  defp own_txids(addr, top, opts) do
     txids = Keyword.get(opts, :txids, &Zcashex.getaddresstxids/3)
-    top = raws |> Enum.map(&(&1["height"] || 0)) |> Enum.max(fn -> 0 end)
 
     case top > 0 && txids.(addr, 1, top) do
       {:ok, ids} -> MapSet.new(ids)

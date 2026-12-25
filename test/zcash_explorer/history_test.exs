@@ -345,4 +345,58 @@ defmodule ZcashExplorer.Addresses.HistoryTest do
     assert length(rows) == 1_000
     assert Enum.all?(rows, &(&1["delta_zat"] == 5_000 and &1["kind"] == :transparent))
   end
+
+  # Shaped as the mainnet addresses whose CSVs the cap still killed (Dec 25):
+  # consolidations of ~10,000 inputs and one output to a stranger, 1 input in
+  # 100 funded by the address. Lean, each held 2.3 MB.
+  test "a CSV of sweeps that spend a few of the address's coins among thousands fits under the cap" do
+    pad = &String.pad_leading(&1, 64, "0")
+    ids = for i <- 1..200, do: pad.("sweep#{i}")
+    funding = Map.new(1..200, &{pad.("sweep#{&1}"), pad.("fund#{&1}")})
+
+    # 64-character txids, as zebra's.
+    tx = fn id ->
+      strangers =
+        for i <- 1..4_000,
+            do: %{"txid" => pad.("#{:erlang.phash2(id)}-#{i}"), "vout" => 0, "sequence" => 0}
+
+      own = %{"txid" => funding[id], "vout" => 0, "sequence" => 0}
+      out = %{"n" => 0, "valueZat" => 1, "scriptPubKey" => %{"addresses" => ["t1Stranger"]}}
+      {:ok, %{"txid" => id, "height" => 3_000_000, "vin" => [own | strangers], "vout" => [out]}}
+    end
+
+    opts = [
+      txids: fn @addr, _start, _stop -> {:ok, Map.values(funding) ++ ids} end,
+      tx: tx,
+      outputs: fn _funding ->
+        [
+          %{
+            "n" => 0,
+            "valueZat" => 6_000,
+            "value" => 6.0e-5,
+            "scriptPubKey" => %{"addresses" => [@addr]}
+          }
+        ]
+      end,
+      walk: {:ok, ids, true},
+      own_inputs: true
+    ]
+
+    {pid, ref} =
+      spawn_monitor(fn ->
+        Process.flag(:max_heap_size, %{
+          size: div(64 * 1_048_576, 8),
+          kill: true,
+          error_logger: false,
+          include_shared_binaries: true
+        })
+
+        exit({:done, History.page(@addr, 3_000_001, 1_000, opts)})
+      end)
+
+    assert_receive {:DOWN, ^ref, :process, ^pid, reason}, 60_000
+    assert {:done, {:ok, rows, nil}} = reason
+    assert length(rows) == 200
+    assert Enum.all?(rows, &(&1["delta_zat"] == -6_000 and &1["kind"] == :transparent))
+  end
 end
